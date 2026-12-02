@@ -21,15 +21,15 @@
     "test": "node --experimental-strip-types --no-warnings --test \"src/**/*.test.ts\""
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^6",
     "@tailwindcss/vite": "^4.3.3",
-    "@tauri-apps/cli": "^2.12.3",
+    "@tauri-apps/cli": "^2.13.0",
     "@tsconfig/svelte": "^5",
-    "svelte": "^5.57.2",
+    "svelte": "^5.59.2",
     "svelte-check": "^4",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.9",
