@@ -28,7 +28,8 @@ fn print_json(value: &impl serde::Serialize) -> Result<()> {
 fn measure(wait: Duration, processes: usize) -> (Sampler, Snapshot) {
     let mut sampler = Sampler::new();
     std::thread::sleep(wait);
-    let snapshot = sampler.sample(SampleOptions { processes: processes > 0, top_processes: processes });
+    let snapshot =
+        sampler.sample(SampleOptions { processes: processes > 0, top_processes: processes, ..Default::default() });
     (sampler, snapshot)
 }
 
