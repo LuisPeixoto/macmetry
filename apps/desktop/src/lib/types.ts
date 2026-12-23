@@ -117,6 +117,20 @@ export interface ProcessSample {
   path: string | null;
 }
 
+export type Refusal = "system" | "itself" | "not_yours" | "not_asked";
+
+/** What quitting would end, and what it will not. */
+export interface QuitPlan {
+  /** Empty when nothing can be ended. */
+  token: string;
+  force: boolean;
+  targets: { pid: number; name: string; app: boolean }[];
+  refused: { pid: number; name: string | null; reason: Refusal }[];
+}
+
+/** One process that was asked or forced to quit. */
+export interface QuitSent { pid: number; name: string; error: string | null }
+
 /** Who signed a program, as far as the Mac can tell. */
 export type Signer = { kind: "apple" | "ad_hoc" | "unverified" | "unsigned" } | { kind: "developer"; name: string };
 

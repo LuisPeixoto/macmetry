@@ -8,6 +8,7 @@
   import { live } from "../../stores/live.svelte.ts";
   import { signatures } from "../../stores/signatures.svelte.ts";
   import type { Column } from "../../table.ts";
+  import Quit from "../processes/Quit.svelte";
   import AppIcon from "../ui/AppIcon.svelte";
   import Card from "../ui/Card.svelte";
   import DataTable from "../ui/DataTable.svelte";
@@ -93,6 +94,9 @@
     ];
   });
 
+  /** Every process of the row: a group's children, or in the tree only the row itself. */
+  const chosen = $derived(selected ? (selected.group ? selected.children.map((c) => c.lead.pid) : [selected.lead.pid]) : []);
+
   $effect(() => {
     if (selected) signatures.want(selected.lead.pid, selected.lead.name);
   });
@@ -141,6 +145,7 @@
         <dl>
           {#each facts as [label, value] (label)}<div><dt class="muted">{label}</dt><dd title={value}>{value}</dd></div>{/each}
         </dl>
+        {#key selected.key}<Quit pids={chosen} name={selected.name} app={selected.group || !!selected.lead.app} />{/key}
       </Card>
     {/if}
     <p class="note muted">{t("proc.note")}</p>
@@ -156,5 +161,6 @@
   dl { margin: 0; }
   dl div { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
   dd { margin: 0; text-align: right; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  dl { margin-bottom: 10px; }
   .note { font-size: 12px; margin: 0 4px; }
 </style>
