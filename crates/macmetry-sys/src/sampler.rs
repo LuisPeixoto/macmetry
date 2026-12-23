@@ -7,6 +7,7 @@
 use crate::battery;
 use crate::cpu::CpuCollector;
 use crate::disk::DiskCollector;
+use crate::display;
 use crate::gpu;
 use crate::hid;
 use crate::ioreport::{EnergyCollector, IntelEnergyCollector};
@@ -18,7 +19,7 @@ use crate::smart;
 use crate::system;
 use crate::thermal::ThermalCollector;
 use macmetry_core::health::summarize;
-use macmetry_core::{Arch, Battery, DriveHealth, Gpu, PowerDraw, Snapshot, SystemInfo, busiest};
+use macmetry_core::{Arch, Battery, DriveHealth, Gpu, PowerDraw, Sleep, Snapshot, SystemInfo, busiest};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -81,6 +82,11 @@ pub struct Sampler {
     /// what "how long ago" means to a caller deciding whether to wait.
     last_done: Instant,
     last_processes: Instant,
+    /// The clock that keeps going in sleep, the time of day and the battery (charge, on the charger) at the previous
+    /// reading, to tell how long the Mac slept and what that cost.
+    last_continuous: u64,
+    last_wall_ms: u64,
+    last_battery: Option<(f64, bool)>,
     capabilities: Capabilities,
     drives: Vec<DriveHealth>,
     drives_read: Option<Instant>,
@@ -118,8 +124,12 @@ impl Sampler {
             thermal_pressure: thermal.is_some(),
             processes: true,
         };
+        let last_battery = has_battery.then(battery::read).and_then(Result::ok).map(|b| (b.percent, b.on_ac_power));
         let now = Instant::now();
         Self {
+            last_continuous: display::continuous_ms(),
+            last_wall_ms: wall_ms(),
+            last_battery,
             system,
             cpu,
             memory,
@@ -172,11 +182,12 @@ impl Sampler {
         self.last = now;
 
         let mut snapshot = Snapshot {
-            timestamp_ms: SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64),
+            timestamp_ms: wall_ms(),
             elapsed_ms: elapsed_ms.min(u64::from(u32::MAX)) as u32,
             thermal_pressure: self.thermal.as_ref().and_then(ThermalCollector::sample),
             ..Default::default()
         };
+        let continuous = display::continuous_ms();
         snapshot.cpu = self.cpu.as_mut().and_then(|c| keep("cpu", c.sample()));
         snapshot.memory = self.memory.as_mut().and_then(|m| keep("memory", m.sample(elapsed_ms)));
         snapshot.disks = keep("disk", self.disk.sample(elapsed_ms));
@@ -186,7 +197,20 @@ impl Sampler {
         }
         if self.has_battery {
             snapshot.battery = keep::<Battery>("battery", battery::read());
+            snapshot.display_on = Some(display::is_on());
         }
+
+        let battery = snapshot.battery.as_ref().map(|b| (b.percent, b.on_ac_power));
+        snapshot.sleep = slept_ms(elapsed_ms, continuous.saturating_sub(self.last_continuous)).map(|asleep_ms| Sleep {
+            start_ms: self.last_wall_ms,
+            end_ms: snapshot.timestamp_ms,
+            asleep_ms,
+            percent_before: self.last_battery.map(|(percent, _)| percent),
+            percent_after: battery.map(|(percent, _)| percent),
+            on_ac_before: self.last_battery.is_some_and(|(_, on_ac)| on_ac),
+            on_ac_after: battery.is_some_and(|(_, on_ac)| on_ac),
+        });
+        (self.last_continuous, self.last_wall_ms, self.last_battery) = (continuous, snapshot.timestamp_ms, battery);
 
         let (smc, system_w) = self.sensors.as_ref().and_then(|s| keep("sensors", s.sample())).unzip();
         let mut sensors = smc.unwrap_or_default();
@@ -262,6 +286,19 @@ fn complete_power(arch: Arch, power: &mut Option<PowerDraw>, gpus: &mut [Gpu]) {
     if let Some(power) = power {
         power.parts_w = power.cpu_w.map(|cpu| cpu + cards.unwrap_or(0.0));
     }
+}
+
+fn wall_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Shorter than this is a stall, not a sleep.
+const SHORTEST_SLEEP_MS: u64 = 30_000;
+
+/// How long the Mac slept between two readings: the clock that keeps going in sleep moved that much further than the
+/// one that stops. Neither is moved by setting the time of day.
+fn slept_ms(awake_ms: u64, continuous_ms: u64) -> Option<u64> {
+    continuous_ms.checked_sub(awake_ms).filter(|&asleep| asleep >= SHORTEST_SLEEP_MS)
 }
 
 /// Logs a failure once per kind of message instead of every second, and turns the result into an option.
@@ -385,6 +422,14 @@ mod tests {
 
     fn card(name: &str, power_w: Option<f64>) -> Gpu {
         Gpu { name: name.into(), power_w, ..Default::default() }
+    }
+
+    #[test]
+    fn sleep_is_what_one_clock_saw_and_the_other_did_not() {
+        assert_eq!(slept_ms(1_000, 1_001), None);
+        assert_eq!(slept_ms(1_000, 20_000), None, "a stall");
+        assert_eq!(slept_ms(1_000, 3_601_000), Some(3_600_000));
+        assert_eq!(slept_ms(5_000, 4_000), None, "the clocks never go back");
     }
 
     #[test]
