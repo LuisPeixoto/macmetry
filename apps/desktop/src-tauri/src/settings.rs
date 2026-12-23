@@ -33,6 +33,8 @@ pub struct Settings {
     pub keep_running: bool,
     /// Show system notifications for alerts.
     pub notifications: bool,
+    /// Remember the large folders of each disk scan, to say what grew.
+    pub remember_scans: bool,
     pub alerts: Vec<Rule>,
 }
 
@@ -48,6 +50,7 @@ impl Default for Settings {
             hide_dock_icon: false,
             keep_running: true,
             notifications: true,
+            remember_scans: true,
             alerts: presets(),
         }
     }

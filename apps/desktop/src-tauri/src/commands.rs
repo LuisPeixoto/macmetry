@@ -173,5 +173,6 @@ pub fn show_main_window(app: AppHandle) {
 #[tauri::command]
 pub fn quit_app(app: AppHandle) {
     app.state::<AppState>().shared.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    app.state::<crate::disk::DiskState>().shut_down();
     app.exit(0);
 }
