@@ -109,6 +109,8 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
     memory: {
       total: system.memory_bytes, used: memUsed, app: memUsed * 0.55, wired: memUsed * 0.2, compressed: memUsed * 0.25, cached: system.memory_bytes * 0.18,
       free: system.memory_bytes * 0.08, swap_total: 4 * GB, swap_used: m3 ? 1.3 * GB : 0.2 * GB, pressure: "normal", page_ins_per_s: 12 * noise(t, 12), page_outs_per_s: 3 * noise(t, 13),
+      compressed_original: memUsed * 0.25 * 2.8, compressions_per_s: 900 * noise(t, 14), decompressions_per_s: 400 * noise(t, 15),
+      swap_in_bps: 2 * MB * noise(t, 16), swap_out_bps: MB * noise(t, 17),
     },
     disks: {
       volumes: [

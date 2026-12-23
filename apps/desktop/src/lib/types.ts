@@ -49,6 +49,12 @@ export interface Memory {
   pressure: MemoryPressure;
   page_ins_per_s: number;
   page_outs_per_s: number;
+  /** The size the compressed memory had before compression. */
+  compressed_original: number;
+  compressions_per_s: number;
+  decompressions_per_s: number;
+  swap_in_bps: number;
+  swap_out_bps: number;
 }
 export interface Volume { name: string; mount_point: string; fs_type: string; total: number; free: number }
 export interface DiskIo { name: string; read_bps: number; write_bps: number; read_ops: number; write_ops: number }

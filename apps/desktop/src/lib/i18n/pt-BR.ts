@@ -119,7 +119,6 @@ const ptBR: Record<string, string> = {
   "mem.note": "Os arquivos em cache só ficam porque há espaço, e o macOS os devolve quando um app precisa da memória, então uma barra cheia não é um problema. Observe a pressão.",
   "mem.history": "Memória em uso ao longo do tempo",
   "mem.swap_history": "Swap ao longo do tempo",
-  "mem.busiest": "Usando mais memória",
 
   "disk.ops": "Operações",
   "disk.volumes": "Volumes",
@@ -699,6 +698,16 @@ const ptBR: Record<string, string> = {
   "cpu.heat": "Cada núcleo, última hora",
   "cpu.heat_hint": "Um quadrado por minuto; mais forte é mais uso. Quadrados vazios não foram medidos.",
   "cpu.wakers": "Quem mais acorda a CPU",
+  "mem.ratio": "Compressão",
+  "mem.holds": "{small} guardam {big}",
+  "mem.compressions": "Compressões",
+  "mem.decompressions": "{n}/s descompressões",
+  "mem.swapping": "Trocas com o disco",
+  "mem.swap_direction": "{read} entrando · {write} saindo",
+  "mem.by_app": "Memória somada por app",
+  "mem.growing": "Apps que só crescem",
+  "mem.none_growing": "Nenhum app cresceu sem parar nas últimas {hours} horas.",
+  "mem.growing_hint": "Subindo sem pausa nas últimas {hours} horas, pelo histórico de apps. Pode ser um vazamento, ou só mais trabalho.",
 };
 
 export default ptBR;

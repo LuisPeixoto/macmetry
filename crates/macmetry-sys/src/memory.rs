@@ -17,6 +17,12 @@ pub struct VmCounters {
     pub compressor: u64,
     pub page_ins: u64,
     pub page_outs: u64,
+    /// Pages held by the compressor, counted before compression.
+    pub uncompressed_in_compressor: u64,
+    pub compressions: u64,
+    pub decompressions: u64,
+    pub swap_ins: u64,
+    pub swap_outs: u64,
 }
 
 /// Swap space in bytes.
@@ -71,6 +77,11 @@ pub fn memory_from(counters: &VmCounters, page_size: u64, total: u64, swap: Swap
         pressure,
         page_ins_per_s: 0.0,
         page_outs_per_s: 0.0,
+        compressed_original: bytes(counters.uncompressed_in_compressor),
+        compressions_per_s: 0.0,
+        decompressions_per_s: 0.0,
+        swap_in_bps: 0.0,
+        swap_out_bps: 0.0,
     }
 }
 
@@ -100,6 +111,11 @@ pub fn read_counters() -> Result<VmCounters> {
         compressor: u64::from(stats.compressor_page_count),
         page_ins: stats.pageins,
         page_outs: stats.pageouts,
+        uncompressed_in_compressor: stats.total_uncompressed_pages_in_compressor,
+        compressions: stats.compressions,
+        decompressions: stats.decompressions,
+        swap_ins: stats.swapins,
+        swap_outs: stats.swapouts,
     })
 }
 
@@ -130,6 +146,11 @@ impl MemoryCollector {
         let mut memory = memory_from(&counters, self.page_size, self.total, read_swap(), pressure);
         memory.page_ins_per_s = per_second(self.previous.page_ins, counters.page_ins, elapsed_ms);
         memory.page_outs_per_s = per_second(self.previous.page_outs, counters.page_outs, elapsed_ms);
+        let rate = |before, now| per_second(before, now, elapsed_ms);
+        memory.compressions_per_s = rate(self.previous.compressions, counters.compressions);
+        memory.decompressions_per_s = rate(self.previous.decompressions, counters.decompressions);
+        memory.swap_in_bps = rate(self.previous.swap_ins, counters.swap_ins) * self.page_size as f64;
+        memory.swap_out_bps = rate(self.previous.swap_outs, counters.swap_outs) * self.page_size as f64;
         self.previous = counters;
         Ok(memory)
     }
@@ -151,6 +172,7 @@ mod tests {
             external: 3_000,
             internal: 5_100,
             compressor: 500,
+            uncompressed_in_compressor: 1_500,
             ..Default::default()
         };
         let m =
@@ -158,6 +180,7 @@ mod tests {
         assert_eq!(m.app, 5_000 * PAGE, "internal minus purgeable");
         assert_eq!(m.wired, 2_000 * PAGE);
         assert_eq!(m.compressed, 500 * PAGE);
+        assert_eq!(m.compressed_original, 1_500 * PAGE);
         assert_eq!(m.used, 7_500 * PAGE);
         assert_eq!(m.cached, 3_100 * PAGE, "external plus purgeable");
         assert_eq!(m.free, 800 * PAGE, "free minus speculative");
