@@ -534,7 +534,7 @@ const ptBR: Record<string, string> = {
   "table.reverse": "Inverter a ordem",
   "disk.small_open": "clique para listar",
 
-  "alerts.failing_drive": "Quando um disco avisa que vai falhar",
+  "alerts.failing_drive": "Quando um disco é avaliado como Trocar em breve",
   "disk.tab.health": "Saúde",
   "health.drives": "Saúde dos discos",
   "health.reading": "Consultando os discos…",
