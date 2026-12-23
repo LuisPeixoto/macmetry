@@ -120,6 +120,7 @@ pub fn run_command(command: Command) -> Result<()> {
             write_output(output.as_deref(), &text, force)
         }
         Command::Record { interval } => record(interval),
+        Command::Disk { command } => crate::disk::run_disk(command),
         Command::Mcp => {
             // Standard output belongs to the protocol from here on, so nothing else may print to it.
             let runtime =

@@ -2,6 +2,7 @@
 
 mod args;
 mod commands;
+mod disk;
 mod render;
 
 use clap::Parser;

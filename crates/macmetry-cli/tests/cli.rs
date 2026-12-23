@@ -230,3 +230,37 @@ fn serves_mcp_on_stdio_and_exits_when_the_client_leaves() {
     };
     assert!(status.success(), "exit status {status}");
 }
+
+#[test]
+fn disk_reports_a_folder_and_changes_nothing() {
+    let home = TempDir::new().unwrap();
+    let data = TempDir::new().unwrap();
+    std::fs::write(data.path().join("big.bin"), vec![1u8; 2_000_000]).unwrap();
+    std::fs::copy(data.path().join("big.bin"), data.path().join("same.bin")).unwrap();
+    let root = data.path().to_str().unwrap();
+
+    let scan = json(&macmetry(&home, &["disk", "scan", root, "--json"]));
+    assert!(scan["total"].as_u64().unwrap() >= 4_000_000, "{scan}");
+    let largest = json(&macmetry(&home, &["disk", "largest", root, "--min-mb", "1", "--json"]));
+    assert_eq!(largest.as_array().unwrap().len(), 2);
+    let duplicates = json(&macmetry(&home, &["disk", "duplicates", root, "--json"]));
+    assert_eq!(duplicates[0]["copies"].as_array().unwrap().len(), 2);
+    let growth = macmetry(&home, &["disk", "growth", root]);
+    assert!(stdout(&growth).contains("Two scans"));
+    assert!(!home.path().join("scans.sqlite").exists(), "the command line only reads");
+    assert_eq!(std::fs::read_dir(data.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn disk_refuses_bad_arguments() {
+    let home = TempDir::new().unwrap();
+    for (args, hint) in [
+        (&["disk", "largest", "--type", "music"][..], "not a type"),
+        (&["disk", "scan", "--limit", "0"], "limit"),
+        (&["disk", "activity", "--seconds", "0"], "seconds"),
+        (&["disk", "scan", "/no/such/folder"], "Could not read"),
+    ] {
+        let out = macmetry(&home, args);
+        assert!(!out.status.success() && stderr(&out).contains(hint), "{args:?}: {}", stderr(&out));
+    }
+}
