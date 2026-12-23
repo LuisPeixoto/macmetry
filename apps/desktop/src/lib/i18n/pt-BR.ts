@@ -620,6 +620,14 @@ const ptBR: Record<string, string> = {
   "health.attr.total_written": "Total gravado (unidade do fabricante)",
   "health.attr.total_read": "Total lido (unidade do fabricante)",
   "health.attr.unknown": "Atributo do fabricante",
+  "details.title": "Detalhes",
+  "range.title": "Mínimo, média e máximo dos últimos minutos",
+  "range.min": "mín",
+  "range.avg": "méd",
+  "range.max": "máx",
+  "range.trend.rising": "subindo",
+  "range.trend.steady": "estável",
+  "range.trend.falling": "descendo",
 };
 
 export default ptBR;

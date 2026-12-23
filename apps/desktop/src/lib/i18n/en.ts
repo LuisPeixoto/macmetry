@@ -620,6 +620,14 @@ const en: Record<string, string> = {
   "health.attr.total_written": "Total written (maker's unit)",
   "health.attr.total_read": "Total read (maker's unit)",
   "health.attr.unknown": "Maker-specific attribute",
+  "details.title": "Details",
+  "range.title": "Lowest, average and highest of the last minutes",
+  "range.min": "min",
+  "range.avg": "avg",
+  "range.max": "max",
+  "range.trend.rising": "rising",
+  "range.trend.steady": "steady",
+  "range.trend.falling": "falling",
 };
 
 export default en;
