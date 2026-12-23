@@ -144,6 +144,13 @@ pub struct Memory {
     pub pressure: MemoryPressure,
     pub page_ins_per_s: f64,
     pub page_outs_per_s: f64,
+    /// The size the compressed pages had before compression.
+    pub compressed_original: u64,
+    pub compressions_per_s: f64,
+    pub decompressions_per_s: f64,
+    /// Bytes moved from and to swap each second.
+    pub swap_in_bps: f64,
+    pub swap_out_bps: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
