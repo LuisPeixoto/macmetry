@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, HistoryStats, LivePoint, Series, Settings, Snapshot } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -16,6 +16,8 @@ export interface Backend {
   getSettings(): Promise<Settings>;
   setSettings(settings: Settings): Promise<Settings>;
   alertStatus(): Promise<string[]>;
+  /** The health of each physical drive, with its recorded days. */
+  driveHealth(): Promise<DriveReport[]>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -38,6 +40,7 @@ async function tauriBackend(): Promise<Backend> {
     getSettings: () => invoke("get_settings"),
     setSettings: (settings) => invoke("set_settings", { settings }),
     alertStatus: () => invoke("alert_status"),
+    driveHealth: () => invoke("drive_health"),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),

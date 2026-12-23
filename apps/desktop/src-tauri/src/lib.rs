@@ -4,6 +4,7 @@
 mod commands;
 mod disk;
 mod engine;
+mod health;
 mod settings;
 mod state;
 mod title;
@@ -40,6 +41,7 @@ pub fn run() {
             commands::alert_status,
             commands::show_main_window,
             commands::quit_app,
+            health::drive_health,
             disk::disk_scan_start,
             disk::disk_scan_cancel,
             disk::disk_scan_status,

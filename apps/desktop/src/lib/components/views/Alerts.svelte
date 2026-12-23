@@ -49,6 +49,7 @@
     const m = metricOf(r.metric);
     const f = fieldFor(m);
     const name = t(`metric.${r.metric}`);
+    if (r.metric === "disk.failing_drives" && r.comparator === "above" && r.threshold === 0.5) return t("alerts.failing_drive");
     const how = f.kind === "level"
       ? t("alerts.when_level", { metric: name, level: levelName(r.metric, thresholdToLevel(r.threshold)) })
       : t("alerts.when", { metric: name, cmp: t(`alerts.${r.comparator}`), value: `${fmt.num(toInput(r.threshold, f), 1)} ${f.suffix}`.trim() });

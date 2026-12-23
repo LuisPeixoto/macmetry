@@ -194,3 +194,40 @@ export interface AlertEvent {
   value: number;
   at_ms: number;
 }
+
+export type Grade = "good" | "attention" | "replace" | "unknown";
+
+export interface HealthAttribute { id: number | null; key: string; current: number | null; worst: number | null; threshold: number | null; raw: string }
+
+export interface DriveDay { day: number; written_bytes: number | null; percentage_used: number | null; spare_pct: number | null; media_errors: number | null }
+
+/** One physical drive as the Health tab gets it. A number the drive does not report is `null`. */
+export interface DriveReport {
+  id: string;
+  bsd_name: string;
+  model: string;
+  firmware: string;
+  link: string;
+  internal: boolean;
+  solid_state: boolean | null;
+  size: number;
+  volumes: string[];
+  status: { kind: "read" | "unsupported" | "failed"; message?: string };
+  percentage_used: number | null;
+  spare_pct: number | null;
+  spare_threshold_pct: number | null;
+  temperature_c: number | null;
+  written_bytes: number | null;
+  read_bytes: number | null;
+  power_on_hours: number | null;
+  power_cycles: number | null;
+  unsafe_shutdowns: number | null;
+  media_errors: number | null;
+  reallocated_sectors: number | null;
+  pending_sectors: number | null;
+  attributes: HealthAttribute[];
+  grade: Grade;
+  reasons: string[];
+  history: DriveDay[];
+  lifetime: { bytes_per_day: number; days_left: number | null } | null;
+}
