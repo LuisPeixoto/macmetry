@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { actionsFor } from "../../disk/actions.ts";
   import { getDisk } from "../../disk/api.ts";
   import { CATEGORY_COLOR, LEGEND } from "../../disk/colors.ts";
-  import { colors, nodeName, type ColorMode } from "../../disk/labels.ts";
+  import { colors, nodeName } from "../../disk/labels.ts";
   import { diskStore as store } from "../../stores/disk.svelte.ts";
   import { live } from "../../stores/live.svelte.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
@@ -21,13 +22,35 @@
   const scanning = $derived(status?.running ?? false);
 
   let hovered = $state("");
-  let colorMode = $state<ColorMode>("kind");
   let search = $state("");
   let hits = $state.raw<Entry[] | null>(null);
   let menu = $state.raw<{ x: number; y: number; path: string; name: string; id: number | null; size: number } | null>(null);
   let chosen = $state("/");
 
-  const color = $derived(folder ? colors(folder.map, colorMode) : new Map<MapNode, string>());
+  const color = $derived(folder ? colors(folder.map, store.colorMode) : new Map<MapNode, string>());
+  // The list and the tree take the colour each thing has on the map.
+  const byPath = $derived(new Map((folder?.map.children ?? []).map((n) => [n.path, color.get(n) ?? "var(--text-3)"])));
+  const colorOf = (e: Entry) => (store.colorMode === "kind" ? CATEGORY_COLOR[e.category] : (byPath.get(e.path) ?? "var(--text-3)"));
+
+  let split = $state<HTMLDivElement>();
+  function dragSplit(event: PointerEvent) {
+    const handle = event.currentTarget as HTMLElement;
+    handle.setPointerCapture(event.pointerId);
+    const move = (e: PointerEvent) => store.setListWidth(split!.getBoundingClientRect().right - e.clientX);
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("lostpointercapture", () => handle.removeEventListener("pointermove", move), { once: true });
+    event.preventDefault();
+  }
+  function splitKeys(event: KeyboardEvent) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    store.setListWidth(store.listWidth + (event.key === "ArrowLeft" ? 24 : -24));
+  }
+
+  const hover = $derived.by(() => {
+    const find = (node: MapNode): MapNode | null => (node.path === hovered ? node : node.children.reduce<MapNode | null>((found, c) => found ?? find(c), null));
+    return hovered && folder ? find(folder.map) : null;
+  });
   const places = $derived.by(() => {
     const volumes = live.snapshot?.disks?.volumes ?? [];
     const list = volumes.map((v) => ({ path: v.mount_point, name: v.name }));
@@ -61,28 +84,13 @@
   }
 
   function openNode(node: MapNode) {
-    if (node.id !== null) void store.open(node.id);
-    else if (node.kind === "small" && folder) void store.open(folder.id, true);
+    // The merged smaller items open their folder with every one of them listed.
+    if (node.id !== null) void store.open(node.id, node.kind === "small");
   }
   const nodeMenu = (node: MapNode, x: number, y: number) => { if (node.path) menu = { x, y, path: node.path, name: node.name, id: node.id, size: node.size }; };
   const entryMenu = (e: Entry, x: number, y: number) => { if (e.path) menu = { x, y, path: e.path, name: e.name, id: e.id, size: e.size }; };
 
-  const actions = $derived.by(() => {
-    const m = menu;
-    if (!m) return [];
-    const out: { label: string; run: () => void }[] = [];
-    const call = async (f: (d: Awaited<ReturnType<typeof getDisk>>) => Promise<void>) => {
-      try { await f(await getDisk()); } catch (e) { store.error = String(e); }
-    };
-    if (m.id !== null) out.push({ label: t("disk.menu.open"), run: () => void store.open(m.id!) });
-    out.push({ label: t("disk.menu.reveal"), run: () => void call((d) => d.reveal(m.path)) });
-    out.push({ label: t("disk.menu.look"), run: () => void call((d) => d.quickLook(m.path)) });
-    out.push({ label: t("disk.menu.copy"), run: () => void navigator.clipboard?.writeText(m.path) });
-    if (!store.locked.has(m.path)) {
-      out.push({ label: store.isMarked(m.path) ? t("disk.menu.unadd") : t("disk.menu.add"), run: () => store.toggle({ path: m.path, size: m.size, name: m.name }) });
-    }
-    return out;
-  });
+  const actions = $derived(menu ? actionsFor(menu) : []);
 
   function keys(e: KeyboardEvent) {
     const typing = (e.target as HTMLElement | null)?.closest("input, select, [role=menu], [role=dialog]");
@@ -139,7 +147,7 @@
       <div class="card note"><b class="warn">!</b><span>{t("disk.no_access", { n: fmt.num(result.denied) })}</span><Button onclick={async () => (await getDisk()).openFullAccess()}>{t("disk.open_settings")}</Button></div>
     {/if}
     {#if result.shared > 0}<div class="muted small">{t("disk.shared", { size: fmt.disk(result.shared) })}</div>{/if}
-    <div class="split">
+    <div class="split" bind:this={split} style="--list:{store.listWidth}px">
       <section class="card map">
         <div class="draw">
           {#if store.style === "sun"}
@@ -147,22 +155,25 @@
           {:else if store.style === "blocks"}
             <Treemap root={folder.map} {color} {hovered} onhover={(p) => (hovered = p)} onopen={openNode} onmenu={nodeMenu} />
           {:else}
-            <TreeList {folder} onopen={(id) => store.open(id)} onmenu={entryMenu} />
+            <TreeList {folder} {colorOf} />
           {/if}
         </div>
         <footer>
           {#if store.style !== "tree"}
             <span class="muted">{t("disk.color_by")}</span>
-            <Segmented label={t("disk.color_by")} value={colorMode} onchange={(v) => (colorMode = v)}
-              options={[{ value: "kind", label: t("disk.color.kind") }, { value: "folder", label: t("disk.color.folder") }]} />
+            <Segmented label={t("disk.color_by")} value={store.colorMode} onchange={(v) => store.setColorMode(v)}
+              options={[{ value: "folder", label: t("disk.color.folder") }, { value: "kind", label: t("disk.color.kind") }]} />
           {/if}
-          {#if colorMode === "kind" || store.style === "tree"}
+          {#if store.colorMode === "kind" && store.style !== "tree"}
             {#each LEGEND as c (c)}<span class="key"><i style="background:{CATEGORY_COLOR[c]}"></i>{t(`disk.cat.${c}`)}</span>{/each}
           {/if}
+          {#if hover}<span class="hover"><b>{nodeName(hover)}</b> · {fmt.disk(hover.size)} · {fmt.percent(folder.size ? (hover.size / folder.size) * 100 : 0, 1)}</span>{/if}
           <span class="muted total">{t("disk.scanned", { size: fmt.disk(result.total), n: fmt.num(result.items), time: ago(result.scanned_at_ms) })}</span>
         </footer>
       </section>
-      <EntryList {folder} {hovered} onhover={(p) => (hovered = p)} onopen={(id) => store.open(id)} onmenu={entryMenu} />
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div class="divider" role="separator" aria-orientation="vertical" aria-label={t("disk.resize_list")} aria-valuenow={store.listWidth} tabindex="0" onpointerdown={dragSplit} onkeydown={splitKeys}></div>
+      <EntryList {folder} {hovered} {colorOf} onhover={(p) => (hovered = p)} onopen={(id) => store.open(id)} onmenu={entryMenu} />
     </div>
   {:else}
     <div class="card center">
@@ -198,7 +209,10 @@
   .note { display: flex; align-items: center; gap: 12px; padding: 9px 14px; }
   .note span { flex: 1; }
   .warn { color: var(--warn); }
-  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 32%); gap: 12px; }
+  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 12px min(var(--list), 46%); }
+  .divider { cursor: col-resize; touch-action: none; margin: 0 3px; border-radius: 3px; }
+  .divider:hover, .divider:focus-visible { background: var(--accent); }
+  .hover { color: var(--text); max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .map { display: flex; flex-direction: column; min-height: 0; padding: 10px; gap: 8px; }
   .draw { flex: 1; min-height: 0; }
   footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; color: var(--text-2); }

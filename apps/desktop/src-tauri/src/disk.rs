@@ -279,7 +279,7 @@ pub async fn disk_search(disk: State<'_, DiskState>, text: String) -> Result<Vec
 
 #[tauri::command]
 pub async fn disk_files(disk: State<'_, DiskState>, filter: FileFilter) -> Result<Vec<FileHit>, String> {
-    with_tree(&disk, |tree| files(tree, filter, now_secs(), 200))
+    with_tree(&disk, |tree| files(tree, filter, now_secs(), 2000))
 }
 
 #[tauri::command]

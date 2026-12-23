@@ -5,10 +5,12 @@ use crate::tree::{Entry, EntryKind, Tree};
 use serde::Serialize;
 use std::path::Path;
 
-/// Parts smaller than this share of the opened folder are drawn together.
-const SMALLEST: f64 = 0.004;
-/// The most parts of one folder on the map.
-const MOST: usize = 40;
+/// Parts smaller than this share of the opened folder are too small to see, and are drawn together. It is a share of
+/// the whole map, not of their own folder, so a big folder of many middling files still shows them.
+const SMALLEST: f64 = 0.0002;
+/// The most parts of the opened folder, and of each folder below it.
+const MOST: usize = 400;
+const MOST_BELOW: usize = 120;
 
 /// One piece of the map.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -39,24 +41,25 @@ impl Tree {
             kind: EntryKind::Folder,
             size: folder.size,
             category: folder.category,
-            children: self.map_children(id, depth, smallest),
+            children: self.map_children(id, depth, smallest, MOST),
         })
     }
 
-    fn map_children(&self, id: u32, depth: u8, smallest: u64) -> Vec<MapNode> {
+    fn map_children(&self, id: u32, depth: u8, smallest: u64, most: usize) -> Vec<MapNode> {
         if depth == 0 {
             return Vec::new();
         }
         let entries = self.list(id, false);
         let (mut out, mut rest, mut merged) = (Vec::new(), 0u64, 0u64);
         for e in entries {
-            let keep = e.kind != EntryKind::Small && e.size >= smallest.max(1) && out.len() < MOST;
+            let keep = e.kind != EntryKind::Small && e.size >= smallest.max(1) && out.len() < most;
             if !keep {
                 rest += e.size;
                 merged += e.items.max(1);
                 continue;
             }
-            let children = e.id.map_or_else(Vec::new, |child| self.map_children(child, depth - 1, smallest));
+            let children =
+                e.id.map_or_else(Vec::new, |child| self.map_children(child, depth - 1, smallest, MOST_BELOW));
             out.push(MapNode {
                 name: e.name,
                 path: e.path,
@@ -71,7 +74,8 @@ impl Tree {
             out.push(MapNode {
                 name: merged.to_string(),
                 path: String::new(),
-                id: None,
+                // The folder that holds them, to list them one by one.
+                id: Some(id),
                 kind: EntryKind::Small,
                 size: rest,
                 category: self.folder(id).map_or(Category::Other, |f| f.category),

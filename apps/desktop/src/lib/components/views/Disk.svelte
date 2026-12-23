@@ -15,7 +15,12 @@
   import RemoveDialogs from "../disk/RemoveDialogs.svelte";
   import VolumesTab from "../disk/VolumesTab.svelte";
 
-  const startup = $derived(live.snapshot?.disks?.volumes.find((v) => v.mount_point === "/"));
+  // The volume that holds what was analyzed, else the startup disk.
+  const volume = $derived.by(() => {
+    const volumes = live.snapshot?.disks?.volumes ?? [];
+    const root = store.status?.root || "/";
+    return volumes.filter((v) => v.mount_point === root || root.startsWith(`${v.mount_point.replace(/\/$/, "")}/`)).sort((a, b) => b.mount_point.length - a.mount_point.length)[0];
+  });
 
   onMount(() => void store.init());
 
@@ -28,7 +33,7 @@
   ]);
 </script>
 
-<ViewHeader title={t("nav.disk")} subtitle={startup ? `${startup.name} · ${t("overview.free_of", { free: fmt.disk(startup.free), total: fmt.disk(startup.total) })}` : ""}>
+<ViewHeader title={t("nav.disk")} subtitle={volume ? `${volume.name} · ${t("overview.free_of", { free: fmt.disk(volume.free), total: fmt.disk(volume.total) })}` : ""}>
   {#snippet actions()}
     <Segmented label={t("disk.tabs")} value={store.tab} onchange={(v) => (store.tab = v)} options={tabs} />
   {/snippet}

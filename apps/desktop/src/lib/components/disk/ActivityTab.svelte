@@ -9,6 +9,8 @@
   import type { DiskProcess, FileEvent } from "../../disk/types.ts";
   import LineChart from "../charts/LineChart.svelte";
   import Button from "../ui/Button.svelte";
+  import DataTable from "../ui/DataTable.svelte";
+  import type { Column } from "../../table.ts";
   import Dialog from "./Dialog.svelte";
 
   /** The newest events kept on screen. */
@@ -94,6 +96,27 @@
     };
   });
 
+  const title = (p: DiskProcess) => (p.service ? t(`disk.service.${p.service}`) : p.title);
+  const processColumns = $derived<Column<DiskProcess>[]>([
+    { key: "name", label: t("disk.act.who"), width: 320, grow: true, fixed: true, value: title },
+    { key: "technical", label: t("disk.act.technical"), width: 200, value: (p) => p.name },
+    { key: "pid", label: "PID", width: 90, right: true, value: (p) => p.pid },
+    { key: "count", label: t("disk.act.count"), width: 100, right: true, value: (p) => p.processes },
+    { key: "read", label: t("overview.read"), width: 110, right: true, value: (p) => p.read_bps, text: (p) => fmt.rate(p.read_bps) },
+    { key: "write", label: t("overview.write"), width: 110, right: true, value: (p) => p.write_bps, text: (p) => fmt.rate(p.write_bps) },
+    { key: "files", label: t("disk.act.open_files"), width: 100, right: true, value: (p) => p.files.length },
+  ]);
+
+  type Seen = FileEvent & { key: number };
+  const eventColumns = $derived<Column<Seen>[]>([
+    { key: "time", label: t("disk.act.time"), width: 90, value: (e) => e.key, text: (e) => e.time.slice(0, 8) },
+    { key: "who", label: t("disk.act.who"), width: 220, fixed: true, value: (e) => (e.service ? `${t(`disk.service.${e.service}`)} (${e.process})` : e.process) },
+    { key: "action", label: t("disk.act.action"), width: 90, value: (e) => (e.op === "read" ? t("disk.act.read") : t("disk.act.write")) },
+    { key: "file", label: t("disk.act.file"), width: 420, grow: true, fixed: true, value: (e) => e.path },
+    { key: "bytes", label: t("disk.act.bytes"), width: 90, right: true, value: (e) => e.bytes, text: (e) => fmt.disk(e.bytes) },
+    { key: "from", label: t("disk.act.from"), width: 90, right: true, value: (e) => (e.source === "disk" ? t("disk.act.from_disk") : t("disk.act.from_cache")) },
+  ]);
+
   const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 </script>
 
@@ -123,25 +146,8 @@
         <Button kind="danger" onclick={stop}>{t("disk.act.stop")}</Button>
       </div>
       <div class="card">
-        {#if !events.length}
-          <p class="muted">{t("disk.act.waiting")}</p>
-        {:else}
-          <table class="table events">
-            <thead><tr><th>{t("disk.act.time")}</th><th>{t("disk.act.who")}</th><th>{t("disk.act.action")}</th><th>{t("disk.act.file")}</th><th class="r">{t("disk.act.bytes")}</th><th class="r">{t("disk.act.from")}</th></tr></thead>
-            <tbody>
-              {#each events as e (e.key)}
-                <tr>
-                  <td class="muted num">{e.time.slice(0, 8)}</td>
-                  <td class="who" title={e.process}>{e.service ? `${t(`disk.service.${e.service}`)} (${e.process})` : e.process}</td>
-                  <td>{e.op === "read" ? t("disk.act.read") : t("disk.act.write")}</td>
-                  <td class="file" title={e.path}><bdi>{e.path}</bdi></td>
-                  <td class="r num">{fmt.disk(e.bytes)}</td>
-                  <td class="r muted">{e.source === "disk" ? t("disk.act.from_disk") : t("disk.act.from_cache")}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        {/if}
+        <DataTable id="trace" columns={eventColumns} rows={events} rowKey={(e) => e.key} sort={{ key: "time", desc: true }} page={SHOWN} empty={t("disk.act.waiting")}
+          item={(e) => (e.path.startsWith("/") ? { path: e.path, size: 0, name: e.path.slice(e.path.lastIndexOf("/") + 1) } : null)} />
       </div>
     {:else}
       {#if ended}<div class="muted">{t(ended === "cancelled" ? "disk.act.cancelled" : "disk.act.time_up")}</div>{/if}
@@ -152,34 +158,25 @@
       <div class="card">
         {#if processes === null}
           <p class="muted">{t("disk.act.measuring")}</p>
-        {:else if !processes.length}
-          <p class="muted">{t("disk.act.quiet")}</p>
         {:else}
-          <table class="table">
-            <thead><tr><th></th><th>{t("disk.act.who")}</th><th class="r">{t("overview.read")}</th><th class="r">{t("overview.write")}</th></tr></thead>
-            <tbody>
-              {#each processes as p (p.title)}
-                {@const title = p.service ? t(`disk.service.${p.service}`) : p.title}
-                <tr>
-                  <td class="icon"><span aria-hidden="true">{title.charAt(0).toUpperCase()}</span></td>
-                  <td class="name">
-                    <button type="button" aria-expanded={open === p.title} onclick={() => (open = open === p.title ? null : p.title)}>
-                      <b>{title} {open === p.title ? "▾" : "▸"}</b>
-                      <span class="muted">{p.processes > 1 ? t("disk.act.tech_many", { name: p.name, pid: p.pid, n: p.processes }) : t("disk.act.tech", { name: p.name, pid: p.pid })}</span>
-                    </button>
-                    {#if open === p.title}
-                      <div class="open">
-                        <div class="eyebrow">{t("disk.act.open_files")}</div>
-                        {#each p.files as f (f)}<div class="path" title={f}>{f}</div>{:else}<div class="muted">{t("disk.act.no_files")}</div>{/each}
-                      </div>
-                    {/if}
-                  </td>
-                  <td class="r num">{fmt.rate(p.read_bps)}</td>
-                  <td class="r num">{fmt.rate(p.write_bps)}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
+          <DataTable id="processes-disk" columns={processColumns} rows={processes} rowKey={(p) => p.title} sort={null} empty={t("disk.act.quiet")}
+            isOpen={(p) => open === p.title} toggle={(p) => (open = open === p.title ? null : p.title)}>
+            {#snippet cell(p, c)}
+              {#if c.key === "name"}
+                <button type="button" class="who-button" tabindex="-1" aria-expanded={open === p.title} onclick={() => (open = open === p.title ? null : p.title)}>
+                  <span class="icon" aria-hidden="true">{title(p).charAt(0).toUpperCase()}</span><b>{title(p)}</b> {open === p.title ? "▾" : "▸"}
+                </button>
+              {:else}
+                {c.text ? c.text(p) : c.value(p)}
+              {/if}
+            {/snippet}
+            {#snippet detail(p)}
+              <div class="open">
+                <div class="eyebrow">{t("disk.act.open_files")}</div>
+                {#each p.files as f (f)}<div class="path">{f}</div>{:else}<div class="muted">{t("disk.act.no_files")}</div>{/each}
+              </div>
+            {/snippet}
+          </DataTable>
         {/if}
       </div>
     {/if}
@@ -206,15 +203,10 @@
   .banner i { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; }
   .text { flex: 1; }
   p { margin: 0; }
-  .icon { width: 40px; vertical-align: top; }
-  .icon span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; font-weight: 700; background: var(--card-2); border: 1px solid var(--line-2); }
-  .table td.name { max-width: 0; width: 100%; white-space: normal; }
-  .name button { display: block; border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; }
-  .name button span { display: block; font-size: 11px; }
-  .open { margin-top: 8px; user-select: text; -webkit-user-select: text; }
+  .who-button { border: 0; background: transparent; padding: 0; cursor: pointer; }
+  .icon { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; font-weight: 700; font-size: 11px; background: var(--card-2); border: 1px solid var(--line-2); }
+  .open { padding-left: 30px; user-select: text; -webkit-user-select: text; }
   .path { font: 11.5px var(--mono); color: var(--text-2); padding-top: 3px; overflow-wrap: anywhere; }
-  .events .who { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
-  .events .file { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; font: 11.5px var(--mono); user-select: text; -webkit-user-select: text; }
   .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   p + p { margin-top: 10px; }
 </style>

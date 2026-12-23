@@ -19,6 +19,13 @@ several. You can cancel at any time.
 | **Cleanup** | Rust `target` folders, `node_modules` of idle projects, Xcode DerivedData, iOS simulators, old installers and app caches, each with how it comes back. Nothing is preselected. |
 | **Volumes** | Free space, what grew since the previous analysis, and the speed of each physical disk. |
 
+Colours follow the folder a thing belongs to; switch to **Kind** to colour by what it is. Very small items are drawn
+together as a hatched block: click it to list them.
+
+Every table sorts by clicking a heading, resizes by dragging the edge of a heading (double-click to reset), hides
+columns, filters, selects several rows (Shift-click for a range) and copies as CSV. Drag the divider beside the map to
+make the list wider.
+
 Right-click an item (or press Shift+F10 on it) to show it in Finder, preview it with Quick Look, copy its path or add it
 to the removal list.
 
