@@ -23,7 +23,7 @@ async function systemPrefersDark(): Promise<boolean> {
 class SettingsStore {
   value = $state.raw<Settings>(defaultSettings());
   /** The theme in effect, after resolving "system". */
-  theme = $state<"dark" | "light">("dark");
+  theme = $state<"dark" | "light">("light");
   loaded = $state(false);
   private systemDark = true;
   private watching = false;
