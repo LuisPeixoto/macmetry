@@ -10,6 +10,7 @@
   import Basket from "../disk/Basket.svelte";
   import CleanTab from "../disk/CleanTab.svelte";
   import FilesTab from "../disk/FilesTab.svelte";
+  import HealthTab from "../disk/HealthTab.svelte";
   import NeedScan from "../disk/NeedScan.svelte";
   import MapTab from "../disk/MapTab.svelte";
   import RemoveDialogs from "../disk/RemoveDialogs.svelte";
@@ -30,6 +31,7 @@
     { value: "clean", label: t("disk.tab.clean") },
     { value: "activity", label: t("disk.tab.activity") },
     { value: "volumes", label: t("disk.tab.volumes") },
+    { value: "health", label: t("disk.tab.health") },
   ]);
 </script>
 
@@ -42,6 +44,7 @@
 {#if store.error}<p class="error" role="alert">{store.error}</p>{/if}
 
 {#if store.tab === "volumes"}<VolumesTab />
+{:else if store.tab === "health"}<HealthTab />
 {:else if store.tab === "map"}<MapTab />
 {:else if store.tab === "activity"}<ActivityTab />
 {:else if !store.status?.result || store.status.running}<NeedScan />

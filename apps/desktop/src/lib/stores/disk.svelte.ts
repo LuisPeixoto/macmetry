@@ -5,7 +5,7 @@ import { inApp } from "../api.ts";
 import { getDisk } from "../disk/api.ts";
 import type { Entry, FolderView, Outcome, Plan, RemoveMode, ScanStatus } from "../disk/types.ts";
 
-export type DiskTab = "map" | "files" | "clean" | "activity" | "volumes";
+export type DiskTab = "map" | "files" | "clean" | "activity" | "volumes" | "health";
 export type MapStyle = "sun" | "blocks" | "tree";
 
 const STYLE_KEY = "macmetry.disk.map";
