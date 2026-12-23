@@ -102,6 +102,9 @@ pub fn render_battery(b: &Battery) -> String {
     if let Some(h) = b.health_pct {
         facts.push(format!("health {h:.0}%"));
     }
+    if let (Some(now), Some(new)) = (b.capacity_mah, b.design_mah) {
+        facts.push(format!("{now} of {new} mAh"));
+    }
     if let Some(c) = b.cycle_count {
         facts.push(format!("{c} cycles"));
     }
@@ -117,48 +120,83 @@ pub fn render_battery(b: &Battery) -> String {
     if !facts.is_empty() {
         let _ = writeln!(out, "  {}", facts.join("  ·  "));
     }
+    if !b.cell_voltages_v.is_empty() {
+        let cells: Vec<String> = b.cell_voltages_v.iter().map(|v| format!("{v:.2} V")).collect();
+        let _ = writeln!(out, "  cells {}", cells.join("  "));
+    }
     out
 }
 
+/// A column of watts that is only there when something reports it.
+fn power_cell(any: bool, watts: Option<f64>) -> String {
+    match (any, watts) {
+        (false, _) => String::new(),
+        (true, None) => format!(" {:>8}", "-"),
+        (true, Some(w)) => format!(" {w:>6.1} W"),
+    }
+}
+
+fn power_head(any: bool) -> String {
+    if any { format!(" {:>8}", "POWER") } else { String::new() }
+}
+
 pub fn render_processes(processes: &[ProcessSample]) -> String {
+    let power = processes.iter().any(|p| p.power_w.is_some());
     let mut out = format!(
-        "{:>7}  {:<30} {:>7} {:>10} {:>5}  {:>10} {:>10}\n",
-        "PID", "NAME", "CPU", "MEMORY", "THR", "READ", "WRITE"
+        "{:>7}  {:<30} {:>7} {:>10} {:>5}  {:>10} {:>10}{}\n",
+        "PID",
+        "NAME",
+        "CPU",
+        "MEMORY",
+        "THR",
+        "READ",
+        "WRITE",
+        power_head(power)
     );
     for p in processes {
         let name: String = p.name.chars().take(30).collect();
         let _ = writeln!(
             out,
-            "{:>7}  {:<30} {:>6.1}% {:>10} {:>5}  {:>10} {:>10}",
+            "{:>7}  {:<30} {:>6.1}% {:>10} {:>5}  {:>10} {:>10}{}",
             p.pid,
             name,
             p.cpu_pct,
             format_bytes(p.memory_bytes),
             p.threads,
             format_rate(p.disk_read_bps),
-            format_rate(p.disk_write_bps)
+            format_rate(p.disk_write_bps),
+            power_cell(power, p.power_w)
         );
     }
     out
 }
 
 pub fn render_apps(apps: &[macmetry_core::AppGroup]) -> String {
+    let power = apps.iter().any(|a| a.power_w.is_some());
     let mut out = format!(
-        "{:<30} {:>5} {:>7} {:>10} {:>5}  {:>10} {:>10}\n",
-        "APP", "PROCS", "CPU", "MEMORY", "THR", "READ", "WRITE"
+        "{:<30} {:>5} {:>7} {:>10} {:>5}  {:>10} {:>10}{}\n",
+        "APP",
+        "PROCS",
+        "CPU",
+        "MEMORY",
+        "THR",
+        "READ",
+        "WRITE",
+        power_head(power)
     );
     for a in apps {
         let name: String = a.name.chars().take(30).collect();
         let _ = writeln!(
             out,
-            "{:<30} {:>5} {:>6.1}% {:>10} {:>5}  {:>10} {:>10}",
+            "{:<30} {:>5} {:>6.1}% {:>10} {:>5}  {:>10} {:>10}{}",
             name,
             a.processes,
             a.cpu_pct,
             format_bytes(a.memory_bytes),
             a.threads,
             format_rate(a.disk_read_bps),
-            format_rate(a.disk_write_bps)
+            format_rate(a.disk_write_bps),
+            power_cell(power, a.power_w)
         );
     }
     out
@@ -170,21 +208,29 @@ pub fn render_app_totals(totals: &[macmetry_store::AppTotal]) -> String {
     if totals.is_empty() {
         return NO_APPS.to_string();
     }
+    let energy = totals.iter().any(|a| a.energy_j.is_some());
     let mut out = format!(
-        "{:<30} {:>8} {:>8} {:>12} {:>10} {:>10}\n",
-        "APP", "CPU AVG", "CPU MAX", "MEMORY MAX", "READ", "WRITTEN"
+        "{:<30} {:>8} {:>8} {:>12} {:>10} {:>10}{}\n",
+        "APP",
+        "CPU AVG",
+        "CPU MAX",
+        "MEMORY MAX",
+        "READ",
+        "WRITTEN",
+        energy_head(energy)
     );
     for a in totals {
         let name: String = a.name.chars().take(30).collect();
         let _ = writeln!(
             out,
-            "{:<30} {:>7.1}% {:>7.1}% {:>12} {:>10} {:>10}",
+            "{:<30} {:>7.1}% {:>7.1}% {:>12} {:>10} {:>10}{}",
             name,
             a.cpu_avg,
             a.cpu_max,
             format_bytes(a.memory_max),
             format_bytes(a.read_bytes),
-            format_bytes(a.written_bytes)
+            format_bytes(a.written_bytes),
+            energy_cell(energy, a.energy_j)
         );
     }
     out
@@ -194,18 +240,90 @@ pub fn render_app_points(app: &str, points: &[macmetry_store::AppPoint]) -> Stri
     if points.is_empty() {
         return NO_APPS.to_string();
     }
-    let mut out =
-        format!("{app}\n{:<22} {:>8} {:>12} {:>10} {:>10}\n", "TIME (UTC)", "CPU AVG", "MEMORY MAX", "READ", "WRITTEN");
+    let energy = points.iter().any(|p| p.energy_j.is_some());
+    let mut out = format!(
+        "{app}\n{:<22} {:>8} {:>12} {:>10} {:>10}{}\n",
+        "TIME (UTC)",
+        "CPU AVG",
+        "MEMORY MAX",
+        "READ",
+        "WRITTEN",
+        energy_head(energy)
+    );
     for p in points {
         let _ = writeln!(
             out,
-            "{:<22} {:>7.1}% {:>12} {:>10} {:>10}",
+            "{:<22} {:>7.1}% {:>12} {:>10} {:>10}{}",
             macmetry_core::series::rfc3339(p.ts_ms),
             p.cpu_avg,
             format_bytes(p.memory_max),
             format_bytes(p.read_bytes),
-            format_bytes(p.written_bytes)
+            format_bytes(p.written_bytes),
+            energy_cell(energy, p.energy_j)
         );
+    }
+    out
+}
+
+fn energy_head(any: bool) -> String {
+    if any { format!(" {:>10}", "ENERGY") } else { String::new() }
+}
+
+fn energy_cell(any: bool, joules: Option<f64>) -> String {
+    match (any, joules) {
+        (false, _) => String::new(),
+        (true, None) => format!(" {:>10}", "-"),
+        (true, Some(j)) => format!(" {:>7.1} Wh", j / 3600.0),
+    }
+}
+
+pub fn render_energy(report: &macmetry_store::EnergyReport) -> String {
+    if report.days.is_empty() {
+        return "No power was recorded in these days. The app or `macmetry record` must have been running.\n"
+            .to_string();
+    }
+    let mut out = format!("{:<12} {:>10} {:>9}\n", "DATE", "ENERGY", "RECORDED");
+    for d in &report.days {
+        let parts = if d.basis == macmetry_store::EnergyBasis::Parts { "  CPU and GPU only" } else { "" };
+        let _ = writeln!(out, "{:<12} {:>6.3} kWh {:>7.1} h{parts}", d.date, d.kwh, d.hours_recorded);
+    }
+    let _ = write!(out, "{:<12} {:>6.3} kWh", "TOTAL", report.total_kwh);
+    if let Some(cost) = report.cost {
+        let _ = write!(out, "   cost {cost:.2} {}", report.currency.as_deref().unwrap_or_default());
+    }
+    out.truncate(out.trim_end().len());
+    out.push('\n');
+    if report.partial {
+        out.push_str("Where it says CPU and GPU only, the Mac drew more than this from the wall.\n");
+    }
+    out
+}
+
+pub fn render_awake(found: &[macmetry_core::KeepingAwake], now_ms: u64) -> String {
+    if found.is_empty() {
+        return "Nothing is keeping this Mac awake.\n".to_string();
+    }
+    let mut out = format!("{:<28} {:<14} {:>8}  {}\n", "APP", "KEEPS AWAKE", "FOR", "REASON");
+    for k in found {
+        let name: String = k.app.chars().take(28).collect();
+        let kinds: Vec<&str> = k
+            .kinds
+            .iter()
+            .map(|kind| match kind {
+                macmetry_core::AwakeKind::System => "Mac",
+                macmetry_core::AwakeKind::Display => "screen",
+            })
+            .collect();
+        let since = k.since_ms.map_or_else(
+            || "-".to_string(),
+            |at| {
+                let minutes = now_ms.saturating_sub(at) / 60_000;
+                if minutes >= 60 { format!("{}h {:02}m", minutes / 60, minutes % 60) } else { format!("{minutes}m") }
+            },
+        );
+        // A reason is another program's text: control characters are not passed to the terminal.
+        let reason: String = k.reason.as_deref().unwrap_or("-").chars().filter(|c| !c.is_control()).collect();
+        let _ = writeln!(out, "{name:<28} {:<14} {since:>8}  {reason}", kinds.join(", "));
     }
     out
 }
