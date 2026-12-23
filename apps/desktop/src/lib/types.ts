@@ -122,6 +122,8 @@ export interface ProcessSample {
   cpu_time_ms: number;
   peak_memory_bytes: number;
   wakeups_per_s: number;
+  /** Watts from the kernel's energy counter; `null` where it is not counted. */
+  power_w: number | null;
   /** Running under Rosetta; `null` where that does not exist. */
   translated: boolean | null;
   /** The app it belongs to, by name. */
@@ -152,6 +154,8 @@ export interface AppPoint {
   memory_max: number;
   read_bytes: number;
   written_bytes: number;
+  /** Joules; `null` where the Mac does not count energy. */
+  energy_j: number | null;
 }
 
 /** An app whose memory only climbed. */

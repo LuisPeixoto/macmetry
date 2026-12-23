@@ -63,3 +63,12 @@ test("the chip name drops trademarks and clocks, and survives a placeholder", ()
   assert.equal(f.chipLabel("Genuine Intel(R) 0000 @ 3.40GHz", 8), "Intel · 8 cores");
   assert.equal(f.chipLabel("", 0), "Intel");
 });
+
+test("energy is given in watt-hours, then kilowatt-hours, and unknown is a dash", () => {
+  assert.equal(f.energy(18_000, "en"), "5.0 Wh");
+  assert.equal(f.energy(720_000, "en"), "200 Wh");
+  assert.equal(f.energy(5_400_000, "en"), "1.50 kWh");
+  assert.equal(f.energy(5_400_000, "pt-BR"), "1,50 kWh");
+  assert.equal(f.energy(null, "en"), "–");
+  assert.equal(f.energy(Number.NaN, "en"), "–");
+});

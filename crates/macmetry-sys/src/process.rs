@@ -35,6 +35,8 @@ pub struct ProcessCounters {
     pub peak_footprint: u64,
     /// Times the process has woken the processor from idle.
     pub wakeups: u64,
+    /// Energy used since it started, in nanojoules; stays 0 where the kernel does not count it.
+    pub energy_nj: u64,
     pub translated: Option<bool>,
     pub path: Option<String>,
 }
@@ -61,6 +63,8 @@ pub fn samples_from(
     elapsed_ms: u64,
     mut user_name: impl FnMut(u32) -> String,
 ) -> Vec<ProcessSample> {
+    // Where the kernel does not count energy every counter stays at zero, and then nothing is said about power.
+    let counted = elapsed_ms > 0 && current.iter().any(|p| p.energy_nj > 0);
     current
         .iter()
         .map(|now| {
@@ -79,6 +83,11 @@ pub fn samples_from(
                 cpu_time_ms: now.cpu_ns / 1_000_000,
                 peak_memory_bytes: now.peak_footprint.max(now.footprint),
                 wakeups_per_s: before.map_or(0.0, |b| per_second(b.wakeups, now.wakeups, elapsed_ms)),
+                // Watts are joules per second: a nanojoule per millisecond is a microwatt.
+                power_w: before
+                    .filter(|_| counted)
+                    .and_then(|b| now.energy_nj.checked_sub(b.energy_nj))
+                    .map(|nj| nj as f64 / elapsed_ms as f64 / 1e6),
                 translated: now.translated,
                 app: now.path.as_deref().and_then(app_of).map(str::to_string),
                 path: now.path.clone(),
@@ -148,16 +157,42 @@ fn executable_name(pid: i32, path: Option<&str>) -> String {
     if len > 0 { String::from_utf8_lossy(&short[..len as usize]).into_owned() } else { format!("pid {pid}") }
 }
 
-/// Reads one process, or `None` when the kernel refuses (another user's process) or it has already exited.
-fn read_process(pid: i32, numer: u32, denom: u32) -> Option<ProcessCounters> {
+/// `struct rusage_info_v6`, which the `libc` crate does not have. It starts as `rusage_info_v4`; the energy counter is
+/// among what came after. The sizes are checked by a test against the system header.
+#[repr(C)]
+struct UsageV6 {
+    v4: libc::rusage_info_v4,
+    _before_energy: [u64; 5],
+    energy_nj: u64,
+    _after_energy: [u64; 15],
+}
+
+const RUSAGE_INFO_V6: libc::c_int = 6;
+
+/// The resource usage of a process and its energy counter, or `None` when the kernel refuses.
+fn usage_of(pid: i32) -> Option<(libc::rusage_info_v4, u64)> {
+    // SAFETY: a zeroed `UsageV6` is a valid value of plain integers.
+    let mut usage: UsageV6 = unsafe { std::mem::zeroed() };
+    // SAFETY: `usage` is a writable `rusage_info_v6`, which is what the V6 flavor fills.
+    let rc = unsafe { libc::proc_pid_rusage(pid, RUSAGE_INFO_V6, (&mut usage as *mut UsageV6).cast()) };
+    if rc == 0 {
+        return Some((usage.v4, usage.energy_nj));
+    }
+    // Only an older macOS, which does not know the flavor, is worth a second try.
+    if std::io::Error::last_os_error().raw_os_error() != Some(libc::EINVAL) {
+        return None;
+    }
     // SAFETY: a zeroed `rusage_info_v4` is a valid value of plain integers.
     let mut usage: libc::rusage_info_v4 = unsafe { std::mem::zeroed() };
     // SAFETY: `usage` is a writable `rusage_info_v4`, which is what the V4 flavor fills.
     let rc =
         unsafe { libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V4, (&mut usage as *mut libc::rusage_info_v4).cast()) };
-    if rc != 0 {
-        return None;
-    }
+    (rc == 0).then_some((usage, 0))
+}
+
+/// Reads one process, or `None` when the kernel refuses (another user's process) or it has already exited.
+fn read_process(pid: i32, numer: u32, denom: u32) -> Option<ProcessCounters> {
+    let (usage, energy_nj) = usage_of(pid)?;
     // SAFETY: a zeroed `proc_taskinfo` is a valid value of plain integers.
     let mut task: libc::proc_taskinfo = unsafe { std::mem::zeroed() };
     let task_size = std::mem::size_of::<libc::proc_taskinfo>() as libc::c_int;
@@ -196,6 +231,7 @@ fn read_process(pid: i32, numer: u32, denom: u32) -> Option<ProcessCounters> {
         },
         peak_footprint: usage.ri_lifetime_max_phys_footprint,
         wakeups: usage.ri_pkg_idle_wkups,
+        energy_nj,
         translated: translated(pid),
         path,
     })
@@ -354,6 +390,31 @@ mod tests {
         assert_eq!(out[0].wakeups_per_s, 15.0);
         assert_eq!((out[0].cpu_time_ms, out[0].peak_memory_bytes), (3, 5 << 20));
         assert_eq!(out[0].app.as_deref(), Some("Tool"));
+    }
+
+    #[test]
+    fn the_hand_written_usage_struct_matches_the_system_header() {
+        assert_eq!(std::mem::size_of::<libc::rusage_info_v4>(), 296);
+        assert_eq!(std::mem::size_of::<UsageV6>(), 464);
+        assert_eq!(std::mem::offset_of!(UsageV6, energy_nj), 336);
+    }
+
+    #[test]
+    fn power_is_the_energy_used_over_the_time() {
+        let with = |pid, energy_nj| ProcessCounters { energy_nj, ..counters(pid, 1, 0, 0) };
+        let before: HashMap<_, _> =
+            [with(1, 1_000_000_000), with(2, 500), with(3, 9_000)].into_iter().map(|c| (c.key(), c)).collect();
+        // 3 J in 2 s; an idle one; one whose counter went back; one seen for the first time.
+        let now = [with(1, 4_000_000_000), with(2, 500), with(3, 1), with(4, 7_000)];
+        let out = samples_from(&before, &now, 2_000, |_| String::new());
+        assert_eq!(out.iter().map(|p| p.power_w).collect::<Vec<_>>(), [Some(1.5), Some(0.0), None, None]);
+    }
+
+    #[test]
+    fn a_mac_that_does_not_count_energy_reports_no_power() {
+        let before: HashMap<_, _> = [counters(1, 1, 0, 0)].into_iter().map(|c| (c.key(), c)).collect();
+        let out = samples_from(&before, &[counters(1, 1, 5_000_000, 0)], 1_000, |_| String::new());
+        assert_eq!(out[0].power_w, None, "not 0 W");
     }
 
     #[test]

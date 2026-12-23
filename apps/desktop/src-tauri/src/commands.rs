@@ -5,7 +5,7 @@ use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{HeatColumn, Metric, Series, Snapshot, SystemInfo, Unit};
-use macmetry_store::{AppGrowth, AppPoint, AppTotal, DayBytes, DayEnergy};
+use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, DayBytes, DayEnergy};
 use macmetry_sys::sampler::Capabilities;
 use macmetry_sys::space::{self, Snapshots};
 use serde::Serialize;
@@ -142,6 +142,14 @@ pub fn app_history(
     let guard = state.shared.store.lock();
     let store = guard.as_ref().ok_or("The history is not available.")?;
     store.app_series(&name, from_ms, to_ms, max_points).map_err(|e| e.to_string())
+}
+
+/// The apps that used the most energy between two times, where the Mac counts it.
+#[tauri::command]
+pub fn app_energy(state: State<AppState>, from_ms: u64, to_ms: u64) -> Result<Vec<AppEnergy>, String> {
+    let guard = state.shared.store.lock();
+    let store = guard.as_ref().ok_or("The history is not available.")?;
+    store.app_energy(from_ms, to_ms, 8).map_err(|e| e.to_string())
 }
 
 /// The apps whose memory only climbed between two times.

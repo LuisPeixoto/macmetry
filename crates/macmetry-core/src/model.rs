@@ -374,6 +374,9 @@ pub struct ProcessSample {
     pub peak_memory_bytes: u64,
     /// Times per second it woke the processor from idle.
     pub wakeups_per_s: f64,
+    /// Power the process draws, in watts, from the kernel's energy counter. `None` where the kernel does not count it
+    /// (Intel), and for a process seen for the first time.
+    pub power_w: Option<f64>,
     /// Whether it runs through Rosetta (Apple silicon only).
     pub translated: Option<bool>,
     /// The app bundle it is part of, such as `Google Chrome`.

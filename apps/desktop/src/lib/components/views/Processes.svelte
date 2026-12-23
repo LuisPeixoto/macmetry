@@ -63,6 +63,8 @@
     { key: "cputime", label: t("proc.cpu_time"), width: 118, right: true, value: (r) => r.cpu_time_ms, text: (r) => duration(r.cpu_time_ms / 1000) },
     { key: "open", label: t("proc.open_for"), width: 96, right: true, value: (r) => (r.started_ms ? -r.started_ms : -Number.MAX_SAFE_INTEGER), text: open },
     { key: "wakeups", label: t("proc.wakeups"), width: 122, right: true, value: (r) => r.wakeups_per_s, text: (r) => fmt.num(r.wakeups_per_s) },
+    // Only some Macs count the energy of each process.
+    ...(live.processes.some((p) => p.power_w !== null) ? [{ key: "power", label: t("proc.power"), width: 80, right: true, value: (r: Row) => r.power_w ?? -1, text: (r: Row) => (r.power_w === null ? "–" : fmt.watts(r.power_w)) }] : []),
     // Only Apple silicon can run another processor's programs, so elsewhere there is nothing to say.
     ...(live.processes.some((p) => p.translated !== null) ? [{ key: "type", label: t("proc.type"), width: 70, value: kind }] : []),
     { key: "signature", label: t("proc.signature"), width: 130, value: signer },

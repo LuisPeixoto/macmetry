@@ -49,6 +49,7 @@ pub fn run() {
             commands::clear_apps,
             commands::app_history,
             commands::app_growth,
+            commands::app_energy,
             commands::set_all_processes,
             commands::export_history,
             commands::get_settings,

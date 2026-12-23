@@ -26,6 +26,7 @@ pub(crate) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS app_usage (
     memory_avg REAL NOT NULL, memory_max INTEGER NOT NULL,
     read_bytes INTEGER NOT NULL, written_bytes INTEGER NOT NULL,
     n INTEGER NOT NULL,
+    energy_mj INTEGER,
     PRIMARY KEY (slot, app)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS app_usage_by_app ON app_usage (app, slot);";
@@ -40,6 +41,8 @@ pub struct AppPoint {
     pub memory_max: u64,
     pub read_bytes: u64,
     pub written_bytes: u64,
+    /// Joules; `None` where the Mac does not count energy.
+    pub energy_j: Option<f64>,
 }
 
 /// An app's figures added over a range.
@@ -51,6 +54,16 @@ pub struct AppTotal {
     pub memory_max: u64,
     pub read_bytes: u64,
     pub written_bytes: u64,
+    pub energy_j: Option<f64>,
+}
+
+/// The energy of one app over a range.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppEnergy {
+    pub name: String,
+    pub energy_j: f64,
+    /// How long the app was recorded, for its average power.
+    pub seconds: u64,
 }
 
 /// An app whose memory only climbed.
@@ -86,14 +99,33 @@ impl Store {
         )?)
     }
 
+    /// The energy column, or `NULL` for a history last written by an older version, opened read only.
+    fn energy_column(&self) -> Result<&'static str> {
+        let recorded: bool = self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('app_usage') WHERE name = 'energy_mj')",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(if recorded { "energy_mj" } else { "NULL" })
+    }
+
+    /// Adds what an older version's table lacks.
+    pub(crate) fn migrate_apps(&self) -> Result<()> {
+        self.conn.execute_batch(SCHEMA)?;
+        if self.energy_column()? == "NULL" {
+            self.conn.execute_batch("ALTER TABLE app_usage ADD COLUMN energy_mj INTEGER")?;
+        }
+        Ok(())
+    }
+
     /// Adds one reading of the busiest apps to the slot `ts_ms` falls in.
     pub fn record_apps(&self, ts_ms: u64, apps: &[AppReading]) -> Result<()> {
         let slot = int(ts_ms / SLOT_MS * SLOT_MS);
         let transaction = self.conn.unchecked_transaction()?;
         {
             let mut statement = transaction.prepare_cached(
-                "INSERT INTO app_usage (slot, app, cpu_avg, cpu_max, memory_avg, memory_max, read_bytes, written_bytes, n)
-                 VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, 1)
+                "INSERT INTO app_usage (slot, app, cpu_avg, cpu_max, memory_avg, memory_max, read_bytes, written_bytes, n, energy_mj)
+                 VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, ?7, 1, ?8)
                  ON CONFLICT (slot, app) DO UPDATE SET
                     cpu_avg = (cpu_avg * n + excluded.cpu_avg) / (n + 1),
                     cpu_max = max(cpu_max, excluded.cpu_max),
@@ -101,6 +133,8 @@ impl Store {
                     memory_max = max(memory_max, excluded.memory_max),
                     read_bytes = read_bytes + excluded.read_bytes,
                     written_bytes = written_bytes + excluded.written_bytes,
+                    energy_mj = CASE WHEN energy_mj IS NULL AND excluded.energy_mj IS NULL THEN NULL
+                        ELSE COALESCE(energy_mj, 0) + COALESCE(excluded.energy_mj, 0) END,
                     n = n + 1",
             )?;
             for app in apps.iter().filter(|a| a.cpu_pct.is_finite()) {
@@ -112,6 +146,7 @@ impl Store {
                     int(app.memory_bytes),
                     int(app.read_bytes),
                     int(app.written_bytes),
+                    app.energy_j.filter(|j| j.is_finite()).map(|j| int((j.max(0.0) * 1000.0).round() as u64)),
                 ])?;
             }
         }
@@ -129,11 +164,12 @@ impl Store {
         }
         let max_points = max_points.clamp(1, MAX_ROWS) as u64;
         let step = (to_ms - from_ms).div_ceil(max_points).max(SLOT_MS).div_ceil(SLOT_MS) * SLOT_MS;
-        let mut statement = self.conn.prepare(
+        let energy = self.energy_column()?;
+        let mut statement = self.conn.prepare(&format!(
             "SELECT (slot / ?1) * ?1, SUM(cpu_avg * n) / SUM(n), MAX(cpu_max), SUM(memory_avg * n) / SUM(n),
-                    MAX(memory_max), SUM(read_bytes), SUM(written_bytes)
-             FROM app_usage WHERE app = ?2 AND slot >= ?3 AND slot <= ?4 GROUP BY slot / ?1 ORDER BY 1",
-        )?;
+                    MAX(memory_max), SUM(read_bytes), SUM(written_bytes), SUM({energy})
+             FROM app_usage WHERE app = ?2 AND slot >= ?3 AND slot <= ?4 GROUP BY slot / ?1 ORDER BY 1"
+        ))?;
         let rows = statement.query_map(params![int(step), app, int(from_ms), int(to_ms)], |row| {
             Ok(AppPoint {
                 ts_ms: unsigned(row.get(0)?),
@@ -143,6 +179,7 @@ impl Store {
                 memory_max: unsigned(row.get(4)?),
                 read_bytes: unsigned(row.get(5)?),
                 written_bytes: unsigned(row.get(6)?),
+                energy_j: row.get::<_, Option<i64>>(7)?.map(|mj| unsigned(mj) as f64 / 1000.0),
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -153,11 +190,13 @@ impl Store {
         if !self.has_apps()? {
             return Ok(Vec::new());
         }
-        let mut statement = self.conn.prepare(
-            "SELECT app, SUM(cpu_avg * n) / SUM(n), MAX(cpu_max), MAX(memory_max), SUM(read_bytes), SUM(written_bytes)
+        let energy = self.energy_column()?;
+        let mut statement = self.conn.prepare(&format!(
+            "SELECT app, SUM(cpu_avg * n) / SUM(n), MAX(cpu_max), MAX(memory_max), SUM(read_bytes), SUM(written_bytes),
+                    SUM({energy})
              FROM app_usage WHERE slot >= ?1 AND slot <= ?2 GROUP BY app
-             ORDER BY SUM(written_bytes) DESC, app LIMIT ?3",
-        )?;
+             ORDER BY SUM(written_bytes) DESC, app LIMIT ?3"
+        ))?;
         let rows = statement.query_map(
             params![int(from_ms / SLOT_MS * SLOT_MS), int(to_ms), int(limit.clamp(1, MAX_ROWS) as u64)],
             |row| {
@@ -168,6 +207,31 @@ impl Store {
                     memory_max: unsigned(row.get(3)?),
                     read_bytes: unsigned(row.get(4)?),
                     written_bytes: unsigned(row.get(5)?),
+                    energy_j: row.get::<_, Option<i64>>(6)?.map(|mj| unsigned(mj) as f64 / 1000.0),
+                })
+            },
+        )?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// The apps that used the most energy between two times. Empty where the Mac does not count it.
+    pub fn app_energy(&self, from_ms: u64, to_ms: u64, limit: usize) -> Result<Vec<AppEnergy>> {
+        if !self.has_apps()? || self.energy_column()? == "NULL" {
+            return Ok(Vec::new());
+        }
+        let mut statement = self.conn.prepare(
+            "SELECT app, SUM(energy_mj), SUM(n) FROM app_usage
+             WHERE slot >= ?1 AND slot <= ?2 AND energy_mj IS NOT NULL GROUP BY app
+             HAVING SUM(energy_mj) > 0 ORDER BY SUM(energy_mj) DESC, app LIMIT ?3",
+        )?;
+        let rows = statement.query_map(
+            params![int(from_ms / SLOT_MS * SLOT_MS), int(to_ms), int(limit.clamp(1, MAX_ROWS) as u64)],
+            |row| {
+                Ok(AppEnergy {
+                    name: row.get(0)?,
+                    energy_j: unsigned(row.get(1)?) as f64 / 1000.0,
+                    // Each reading covers the minute between two of them.
+                    seconds: unsigned(row.get(2)?) * 60,
                 })
             },
         )?;
@@ -238,7 +302,14 @@ mod tests {
     const MIN: u64 = 60_000;
 
     fn reading(name: &str, cpu: f64, memory: u64, written: u64) -> AppReading {
-        AppReading { name: name.into(), cpu_pct: cpu, memory_bytes: memory, read_bytes: 1, written_bytes: written }
+        AppReading {
+            name: name.into(),
+            cpu_pct: cpu,
+            memory_bytes: memory,
+            read_bytes: 1,
+            written_bytes: written,
+            energy_j: None,
+        }
     }
 
     fn open() -> (tempfile::TempDir, Store) {
@@ -315,6 +386,38 @@ mod tests {
         assert!(store.app_series("A", 0, 1_000_000, 10).unwrap().is_empty());
         assert!(store.app_totals(0, 1_000_000, 10).unwrap().is_empty());
         assert!(store.growing_apps(0, 1_000_000).unwrap().is_empty());
+    }
+
+    #[test]
+    fn energy_is_added_where_counted_and_stays_unknown_elsewhere() {
+        let (_dir, store) = open();
+        let used = |name: &str, joules: Option<f64>| AppReading { energy_j: joules, ..reading(name, 1.0, 1, 0) };
+        store.record_apps(SLOT_MS * 10, &[used("A", Some(30.0)), used("B", None), used("C", Some(5.0))]).unwrap();
+        store.record_apps(SLOT_MS * 10 + MIN, &[used("A", Some(12.5)), used("B", None)]).unwrap();
+        let totals = store.app_energy(0, SLOT_MS * 20, 10).unwrap();
+        assert_eq!(
+            totals.iter().map(|a| (a.name.as_str(), a.energy_j, a.seconds)).collect::<Vec<_>>(),
+            [("A", 42.5, 120), ("C", 5.0, 60)]
+        );
+        assert_eq!(store.app_series("A", 0, SLOT_MS * 20, 10).unwrap()[0].energy_j, Some(42.5));
+        assert_eq!(store.app_series("B", 0, SLOT_MS * 20, 10).unwrap()[0].energy_j, None);
+    }
+
+    #[test]
+    fn a_history_without_the_energy_column_is_read_and_then_upgraded() {
+        let (dir, store) = open();
+        store.record_apps(SLOT_MS * 10, &[reading("A", 1.0, 1, 0)]).unwrap();
+        store.conn.execute("ALTER TABLE app_usage DROP COLUMN energy_mj", []).unwrap();
+        drop(store);
+        let path = dir.path().join("h.sqlite");
+        let old = Store::open_read_only(&path).unwrap();
+        assert_eq!(old.app_series("A", 0, SLOT_MS * 20, 10).unwrap()[0].energy_j, None);
+        assert_eq!(old.app_totals(0, SLOT_MS * 20, 10).unwrap()[0].energy_j, None);
+        assert!(old.app_energy(0, SLOT_MS * 20, 10).unwrap().is_empty());
+        drop(old);
+        let upgraded = Store::open(&path).unwrap();
+        upgraded.record_apps(SLOT_MS * 10, &[AppReading { energy_j: Some(2.0), ..reading("A", 1.0, 1, 0) }]).unwrap();
+        assert_eq!(upgraded.app_series("A", 0, SLOT_MS * 20, 10).unwrap()[0].energy_j, Some(2.0));
     }
 
     #[test]
