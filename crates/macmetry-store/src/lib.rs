@@ -9,17 +9,20 @@
 //!   they come from (so averages stay right when minutes are combined).
 //!
 //! Raw rows older than [`RAW_RETENTION_MS`] and minutes older than [`MINUTE_RETENTION_MS`] are deleted by
-//! [`Store::maintain`], which aggregates first so nothing is lost on the way.
+//! [`Store::maintain`], which aggregates first so nothing is lost on the way. The power minutes that the energy per day
+//! comes from are kept for [`ENERGY_RETENTION_MS`].
 //! - `drive_days`: one row per drive and day for the health history, kept for [`DRIVE_RETENTION_DAYS`].
 //! - `app_usage`: what the busiest apps used in each five-minute slot, kept as long as the minutes.
 
 mod apps;
 mod drives;
+mod energy;
 mod error;
 mod paths;
 
 pub use apps::{APP_RETENTION_MS, AppGrowth, AppPoint, AppTotal, DayBytes, SLOT_MS};
 pub use drives::DRIVE_RETENTION_DAYS;
+pub use energy::{DayEnergy, ENERGY_RETENTION_MS, EnergyBasis};
 pub use error::{Result, StoreError};
 pub use paths::{HOME_ENV, app_recording_allowed, data_dir, history_path, scans_path, settings_path};
 
@@ -189,9 +192,15 @@ impl Store {
         }
         result.raw_deleted =
             self.conn.execute("DELETE FROM raw WHERE ts < ?1", [now_ms.saturating_sub(RAW_RETENTION_MS) as i64])?;
-        result.minutes_deleted = self
-            .conn
-            .execute("DELETE FROM minutes WHERE ts < ?1", [now_ms.saturating_sub(MINUTE_RETENTION_MS) as i64])?;
+        result.minutes_deleted = self.conn.execute(
+            "DELETE FROM minutes WHERE ts < ?1 AND (metric NOT IN (?2, ?3) OR ts < ?4)",
+            params![
+                now_ms.saturating_sub(MINUTE_RETENTION_MS) as i64,
+                Metric::PowerSystem.key(),
+                Metric::PowerParts.key(),
+                now_ms.saturating_sub(ENERGY_RETENTION_MS) as i64
+            ],
+        )?;
         self.conn.execute("DELETE FROM app_usage WHERE slot < ?1", [now_ms.saturating_sub(APP_RETENTION_MS) as i64])?;
         Ok(result)
     }
