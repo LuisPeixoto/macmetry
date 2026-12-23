@@ -7,6 +7,9 @@
   import Segmented from "../ui/Segmented.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
   import Basket from "../disk/Basket.svelte";
+  import CleanTab from "../disk/CleanTab.svelte";
+  import FilesTab from "../disk/FilesTab.svelte";
+  import NeedScan from "../disk/NeedScan.svelte";
   import MapTab from "../disk/MapTab.svelte";
   import RemoveDialogs from "../disk/RemoveDialogs.svelte";
   import VolumesTab from "../disk/VolumesTab.svelte";
@@ -17,6 +20,8 @@
 
   const tabs = $derived<{ value: DiskTab; label: string }[]>([
     { value: "map", label: t("disk.tab.map") },
+    { value: "files", label: t("disk.tab.files") },
+    { value: "clean", label: t("disk.tab.clean") },
     { value: "volumes", label: t("disk.tab.volumes") },
   ]);
 </script>
@@ -29,7 +34,11 @@
 
 {#if store.error}<p class="error" role="alert">{store.error}</p>{/if}
 
-{#if store.tab === "volumes"}<VolumesTab />{:else}<MapTab />{/if}
+{#if store.tab === "volumes"}<VolumesTab />
+{:else if store.tab === "map"}<MapTab />
+{:else if !store.status?.result || store.status.running}<NeedScan />
+{:else if store.tab === "files"}<FilesTab />
+{:else}<CleanTab />{/if}
 
 <Basket />
 <RemoveDialogs />
