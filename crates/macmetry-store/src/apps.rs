@@ -92,11 +92,7 @@ fn unsigned(v: i64) -> u64 {
 
 impl Store {
     fn has_apps(&self) -> Result<bool> {
-        Ok(self.conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_usage')",
-            [],
-            |row| row.get(0),
-        )?)
+        self.has_table("app_usage")
     }
 
     /// The energy column, or `NULL` for a history last written by an older version, opened read only.

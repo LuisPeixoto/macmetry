@@ -80,6 +80,11 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                     if let Err(e) = store.record_drives(snapshot.timestamp_ms, sampler.drives()) {
                         tracing::warn!("Could not record the drives' health: {e}");
                     }
+                    if let Some(battery) = &snapshot.battery
+                        && let Err(e) = store.record_battery(snapshot.timestamp_ms, battery)
+                    {
+                        tracing::warn!("Could not record the battery's health: {e}");
+                    }
                     if let Err(e) = store.maintain(snapshot.timestamp_ms) {
                         tracing::warn!("Could not tidy the history: {e}");
                     }

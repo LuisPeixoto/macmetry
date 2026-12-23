@@ -38,12 +38,7 @@ impl Store {
 
     /// The days kept for one drive, oldest first. A history made before this existed has none.
     pub fn drive_history(&self, id: &str) -> Result<Vec<DriveDay>> {
-        let exists: bool = self.conn.query_row(
-            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'drive_days')",
-            [],
-            |row| row.get(0),
-        )?;
-        if !exists {
+        if !self.has_table("drive_days")? {
             return Ok(Vec::new());
         }
         let mut statement = self
