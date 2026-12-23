@@ -53,11 +53,13 @@ pub struct SampleOptions {
     pub processes: bool,
     /// How many processes to keep, sorted by CPU.
     pub top_processes: usize,
+    /// Keep every process instead, for a screen that lists and groups them all.
+    pub all_processes: bool,
 }
 
 impl Default for SampleOptions {
     fn default() -> Self {
-        Self { processes: true, top_processes: TOP_PROCESSES }
+        Self { processes: true, top_processes: TOP_PROCESSES, all_processes: false }
     }
 }
 
@@ -212,7 +214,7 @@ impl Sampler {
             if let Some(all) = keep("processes", self.processes.sample(process_ms)) {
                 // The busiest by CPU, by memory and by disk, so a table sorted by any of them is complete.
                 let n = options.top_processes;
-                snapshot.processes = busiest(&all, n / 2, n * 2 / 5, n / 10);
+                snapshot.processes = if options.all_processes { all } else { busiest(&all, n / 2, n * 2 / 5, n / 10) };
             }
         }
         if self.drives_read.is_none_or(|at| at.elapsed() >= HEALTH_EVERY) {

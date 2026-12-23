@@ -215,7 +215,11 @@ impl MacmetryServer {
             if let Some(missing) = wait.checked_sub(sampler.idle_for()) {
                 std::thread::sleep(missing);
             }
-            let snapshot = sampler.sample(SampleOptions { processes: processes > 0, top_processes: processes });
+            let snapshot = sampler.sample(SampleOptions {
+                processes: processes > 0,
+                top_processes: processes,
+                ..Default::default()
+            });
             (sampler.system().clone(), sampler.capabilities(), snapshot)
         })
         .await

@@ -9,7 +9,7 @@
   import Button from "./Button.svelte";
 
   let {
-    id, columns, rows, rowKey, sort = null, cell, detail, isOpen, toggle, children, item, trailing, trailingWidth = 120, onopen, empty, page = 200, fill = false,
+    id, columns, rows, rowKey, sort = null, cell, detail, isOpen, toggle, children, item, trailing, trailingWidth = 120, onopen, empty, page = 200, fill = false, hidden = [], filter = $bindable(""), picked = null, onpick,
   }: {
     /** Names the table, so its columns and order are remembered. */
     id: string;
@@ -32,16 +32,22 @@
     page?: number;
     /** Takes the height of its parent and scrolls inside it. */
     fill?: boolean;
+    /** Columns that start hidden. */
+    hidden?: string[];
+    /** What the person typed to filter. */
+    filter?: string;
+    /** The row chosen with a click, to show more about it. */
+    picked?: string | number | null;
+    onpick?: (row: R) => void;
   } = $props();
 
   // A table is one table for its whole life, so its preferences are read once.
   // svelte-ignore state_referenced_locally
-  let prefs = $state(loadPrefs(id, sort));
+  let prefs = $state(loadPrefs(id, sort, hidden));
   // svelte-ignore state_referenced_locally
   const start = sort;
   // svelte-ignore state_referenced_locally
   let limit = $state(page);
-  let filter = $state("");
   let choosing = $state(false);
   let selected = $state.raw<Set<string | number>>(new Set());
   let menu = $state.raw<{ x: number; y: number; item: Item } | null>(null);
@@ -100,7 +106,7 @@
   }
 
   function restore() {
-    prefs = { widths: {}, hidden: [], sort: start };
+    prefs = { widths: {}, hidden: [...hidden], sort: start };
     save();
   }
 
@@ -150,7 +156,8 @@
       toggle(row);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      (onopen ?? toggle)?.(row);
+      if (onpick) onpick(row);
+      else (onopen ?? toggle)?.(row);
     } else if (it?.path && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
       event.preventDefault();
       const box = at.getBoundingClientRect();
@@ -207,8 +214,8 @@
       <tbody>
         {#each drawn as { row, depth }, index (rowKey(row))}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-          <tr tabindex="0" class:selected={selected.has(rowKey(row))} class:marked={!!item?.(row)?.path && store.isMarked(item(row)!.path)}
-            oncontextmenu={(e) => context(e, row)} onkeydown={(e) => rowKeys(e, row)} ondblclick={() => onopen?.(row)}>
+          <tr tabindex="0" class:selected={selected.has(rowKey(row)) || (picked !== null && rowKey(row) === picked)} class:marked={!!item?.(row)?.path && store.isMarked(item(row)!.path)}
+            oncontextmenu={(e) => context(e, row)} onkeydown={(e) => rowKeys(e, row)} ondblclick={() => onopen?.(row)} onclick={() => onpick?.(row)}>
             {#if item}
               <td><input type="checkbox" aria-label={t("table.select")} checked={selected.has(rowKey(row))} onclick={(e) => select(index, e.currentTarget.checked, e.shiftKey)} /></td>
             {/if}

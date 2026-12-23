@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  Snapshot, SystemInfo, DriveReport,
+  Signer, Snapshot, SystemInfo, DriveReport,
 } from "./types.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -48,6 +48,29 @@ const APPS = [
   ["Mail", 1, 410], ["Safari", 3, 980], ["Notes", 0.5, 160], ["backupd", 0.6, 80], ["coreaudiod", 0.8, 40], ["Music", 1, 330],
 ] as const;
 
+/** The app each demo process belongs to, its parent, and figures that grow with its place in the list. */
+const HELPERS: Record<string, [app: string, parent: number]> = {
+  "Google Chrome Helper (Renderer)": ["Google Chrome", 1],
+  "Code Helper (Renderer)": ["Visual Studio Code", 12],
+  "Docker Desktop": ["Docker", -1],
+};
+const COMMAND_LINE = ["node", "WindowServer", "kernel_task", "mds_stores", "backupd", "coreaudiod"];
+
+function details(name: string, i: number, t: number, m3: boolean, memory: number) {
+  const helper = HELPERS[name];
+  const app = helper?.[0] ?? (COMMAND_LINE.includes(name) ? null : name);
+  return {
+    ppid: helper && helper[1] >= 0 ? 300 + helper[1] * 37 : 1,
+    started_ms: Math.floor(t / 3600_000 - 1 - i * 7) * 3600_000,
+    cpu_time_ms: (20 - i) * 421_000,
+    peak_memory_bytes: Math.round(memory * (1.1 + (i % 4) * 0.2)),
+    wakeups_per_s: (i * 37) % 420,
+    translated: m3 ? name === "Spotify" : null,
+    app,
+    path: app ? `/Applications/${app}.app/Contents/MacOS/${name}` : `/usr/libexec/${name}`,
+  };
+}
+
 export function snapshotAt(profile: Profile, t: number): Snapshot {
   const { system, capabilities: caps } = PROFILES[profile];
   const m3 = profile === "m3";
@@ -71,6 +94,7 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
     pid: 300 + i * 37, name, user: name === "WindowServer" || name === "kernel_task" ? "_windowserver" : "luis",
     cpu_pct: Math.max(0, cpu * (0.5 + noise(t, 60 + i) + 0.35 * wave(t, 17 + i))), memory_bytes: memMb * MB * (0.97 + 0.06 * noise(t, 90 + i)),
     threads: 4 + (i * 7) % 40, disk_read_bps: noise(t, 120 + i) > 0.8 ? 2 * MB * noise(t, 140 + i) : 0, disk_write_bps: noise(t, 160 + i) > 0.85 ? MB * noise(t, 180 + i) : 0,
+    ...details(name, i, t, m3, memMb * MB),
   })).sort((a, b) => b.cpu_pct - a.cpu_pct);
 
   const state: ChargeState = "discharging";
@@ -172,6 +196,11 @@ export class MockBackend {
     const square = (hue: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect x="1" y="1" width="18" height="18" rx="5" fill="hsl(${hue} 60% 52%)"/><circle cx="10" cy="10" r="4" fill="white"/></svg>`)}`;
     return Object.fromEntries(pids.map((pid) => [pid, pid % 2 ? square((pid * 47) % 360) : null]));
   }
+  async processSignatures(pids: number[]): Promise<Record<number, Signer | null>> {
+    const signers: Signer[] = [{ kind: "apple" }, { kind: "developer", name: "Example Software, Inc." }, { kind: "ad_hoc" }];
+    return Object.fromEntries(pids.map((pid) => [pid, signers[pid % 3]]));
+  }
+  async setAllProcesses() {}
   async latest() { return snapshotAt(this.profile, Date.now()); }
   async recent(count: number): Promise<LivePoint[]> {
     const now = Date.now();

@@ -1,37 +1,47 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultDirection, filterProcesses, sortProcesses } from "./processes.ts";
+import { findRow, location, rowsFor, type Row } from "./processes.ts";
 import type { ProcessSample } from "./types.ts";
 
-const p = (pid: number, name: string, over: Partial<ProcessSample> = {}): ProcessSample => ({
-  pid, name, user: "luis", cpu_pct: 0, memory_bytes: 0, threads: 1, disk_read_bps: 0, disk_write_bps: 0, ...over,
+const p = (pid: number, ppid: number, app: string | null, over: Partial<ProcessSample> = {}): ProcessSample => ({
+  pid, ppid, app, name: `p${pid}`, user: "luis", cpu_pct: 1, memory_bytes: 100, threads: 1, disk_read_bps: 0,
+  disk_write_bps: 0, started_ms: 1000 * pid, cpu_time_ms: 10, peak_memory_bytes: 150, wakeups_per_s: 2,
+  translated: null, path: null, ...over,
 });
-const list = [p(3, "Safari", { cpu_pct: 5, memory_bytes: 900 }), p(1, "xcode", { cpu_pct: 40, memory_bytes: 300 }), p(2, "Mail", { cpu_pct: 5, memory_bytes: 100, user: "_root" })];
-const pids = (l: ProcessSample[]) => l.map((x) => x.pid);
+const keys = (rows: Row[]): string[] => rows.map((r) => r.key);
+const count = (rows: Row[]): number => rows.reduce((a, r) => a + 1 + count(r.children), 0);
 
-test("numbers sort biggest first by default and text sorts A to Z", () => {
-  assert.equal(defaultDirection("cpu"), "desc");
-  assert.equal(defaultDirection("name"), "asc");
-  assert.deepEqual(pids(sortProcesses(list, "cpu", "desc")), [1, 2, 3], "a tie in CPU is broken by pid");
-  assert.deepEqual(pids(sortProcesses(list, "memory", "desc")), [3, 1, 2]);
-  assert.deepEqual(pids(sortProcesses(list, "memory", "asc")), [2, 1, 3]);
-});
-
-test("names sort without regard to case", () => {
-  assert.deepEqual(sortProcesses(list, "name", "asc").map((x) => x.name), ["Mail", "Safari", "xcode"]);
-  assert.deepEqual(sortProcesses(list, "user", "asc").map((x) => x.user), ["_root", "luis", "luis"]);
-});
-
-test("sorting does not change the list it was given", () => {
-  const before = pids(list);
-  sortProcesses(list, "cpu", "desc");
-  assert.deepEqual(pids(list), before);
+test("an app's processes are added together, and a peak is not invented", () => {
+  const rows = rowsFor([p(2, 1, "Chrome", { started_ms: 500 }), p(3, 2, "Chrome"), p(4, 1, "Notes"), p(5, 1, null)], "apps");
+  assert.deepEqual(keys(rows).sort(), ["aChrome", "p4", "p5"]);
+  const chrome = findRow(rows, "aChrome")!;
+  assert.deepEqual([chrome.count, chrome.cpu_pct, chrome.memory_bytes, chrome.wakeups_per_s], [2, 2, 200, 4]);
+  assert.equal(chrome.peak_memory_bytes, null);
+  assert.equal(chrome.started_ms, 500);
+  assert.equal(chrome.lead.pid, 2);
+  assert.equal(chrome.translated, null);
+  assert.equal(findRow(rows, "p3")!.name, "p3");
+  assert.equal(findRow(rows, "p4")!.name, "Notes", "a lone process takes the app's name");
 });
 
-test("the search matches names, users and an exact pid, ignoring case", () => {
-  assert.deepEqual(pids(filterProcesses(list, "SAF")), [3]);
-  assert.deepEqual(pids(filterProcesses(list, "_root")), [2]);
-  assert.deepEqual(pids(filterProcesses(list, "1")), [1], "a pid must match exactly, so 1 is not 10 or 21");
-  assert.equal(filterProcesses(list, "   ").length, 3, "a blank search keeps everything");
-  assert.equal(filterProcesses(list, "nothing here").length, 0);
+test("the tree follows the parents", () => {
+  const rows = rowsFor([p(10, 1, null), p(11, 10, null), p(12, 11, null), p(13, 999, null)], "tree");
+  assert.deepEqual(keys(rows), ["p10", "p13"]);
+  assert.deepEqual(keys(rows[0].children), ["p11"]);
+  assert.deepEqual(keys(rows[0].children[0].children), ["p12"]);
+});
+
+test("a loop of parents does not hang and loses no process", () => {
+  const rows = rowsFor([p(1, 2, null), p(2, 1, null), p(3, 3, null), p(4, 2, null)], "tree");
+  assert.equal(count(rows), 4);
+  assert.equal(findRow(rows, "p4")!.name, "p4");
+});
+
+test("the list is one row for each process", () => {
+  assert.deepEqual(keys(rowsFor([p(1, 0, "A"), p(2, 1, "A")], "list")), ["p1", "p2"]);
+});
+
+test("the location of a program in an app is the app", () => {
+  assert.equal(location("/Applications/A.app/Contents/MacOS/A"), "/Applications/A.app");
+  assert.equal(location("/usr/libexec/thing"), "/usr/libexec/thing");
 });

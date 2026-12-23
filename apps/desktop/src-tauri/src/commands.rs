@@ -7,6 +7,7 @@ use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{Metric, Series, Snapshot, SystemInfo, Unit};
 use macmetry_sys::sampler::Capabilities;
 use serde::Serialize;
+use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -113,6 +114,12 @@ pub fn clear_history(state: State<AppState>) -> Result<(), String> {
 pub fn clear_apps(state: State<AppState>) -> Result<(), String> {
     let guard = state.shared.store.lock();
     guard.as_ref().ok_or("The history is not available.")?.clear_apps().map_err(|e| e.to_string())
+}
+
+/// Whether the open screen lists every process, or only needs the busiest ones.
+#[tauri::command]
+pub fn set_all_processes(state: State<AppState>, on: bool) {
+    state.shared.all_processes.store(on, Ordering::Relaxed);
 }
 
 /// Asks where to save, then writes the file. Returns the path, or nothing when the person cancelled. The file is

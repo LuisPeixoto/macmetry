@@ -58,8 +58,11 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
             };
             let visible = any_window_visible(&app);
             // Processes cost the most to read, so they are read every other tick, and only when someone can see them.
-            let snapshot =
-                sampler.sample(SampleOptions { processes: visible && tick.is_multiple_of(2), ..Default::default() });
+            let snapshot = sampler.sample(SampleOptions {
+                processes: visible && tick.is_multiple_of(2),
+                all_processes: shared.all_processes.load(Ordering::Relaxed),
+                ..Default::default()
+            });
             tick += 1;
 
             shared.live.lock().push(LivePoint::from_snapshot(&snapshot));

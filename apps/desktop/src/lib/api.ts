@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, Signer } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -22,6 +22,10 @@ export interface Backend {
   driveHealth(): Promise<DriveReport[]>;
   /** For each process, its app's icon as a data URL, or `null` when it is not part of an app. */
   processIcons(pids: number[]): Promise<Record<number, string | null>>;
+  /** For each process, who signed it, or `null` when that cannot be read. */
+  processSignatures(pids: number[]): Promise<Record<number, Signer | null>>;
+  /** Asks for every process rather than only the busiest, while a screen that lists them all is open. */
+  setAllProcesses(on: boolean): Promise<void>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -47,6 +51,8 @@ async function tauriBackend(): Promise<Backend> {
     alertStatus: () => invoke("alert_status"),
     driveHealth: () => invoke("drive_health"),
     processIcons: (pids) => invoke("process_icons", { pids }),
+    processSignatures: (pids) => invoke("process_signatures", { pids }),
+    setAllProcesses: (on) => invoke("set_all_processes", { on }),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),

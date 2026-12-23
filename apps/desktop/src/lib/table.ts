@@ -58,8 +58,8 @@ export function csv<R>(rows: R[], columns: Column<R>[]): string {
 
 export interface Prefs { widths: Record<string, number>; hidden: string[]; sort: Sort | null }
 
-export function loadPrefs(id: string, sort: Sort | null): Prefs {
-  const prefs: Prefs = { widths: {}, hidden: [], sort };
+export function loadPrefs(id: string, sort: Sort | null, hidden: string[] = []): Prefs {
+  const prefs: Prefs = { widths: {}, hidden: [...hidden], sort };
   try {
     const saved = JSON.parse(localStorage.getItem(`macmetry.table.${id}`) ?? "null") as Partial<Prefs> | null;
     for (const [k, w] of Object.entries(saved?.widths ?? {})) if (typeof w === "number") prefs.widths[k] = clampWidth(w);
