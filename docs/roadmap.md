@@ -30,18 +30,21 @@ scan · removal through the Trash or, after a second confirmation, for good · l
 and open files, and an optional full trace of every read and write that asks for an administrator password for the
 session · the same readings on the command line, and in the MCP server only when asked for.
 
-## Phase 3: Confirmed on every Mac, and a home on the web (v0.3)
+## Phase 3: Is the disk healthy? (v0.3)
+
+The health of each physical drive as macOS reports it (NVMe and SATA SMART, read only, no password): wear, spare,
+temperature, bytes written and errors, with a plain verdict and the reason · a daily history and a cautious lifetime
+estimate · health alerts · the same on the command line and in the MCP server · real application icons for processes
+and canvas disk maps.
+
+## Phase 4: Confirmed on every Mac, and a home on the web (v0.4)
 
 Fixtures and fixes from real Apple silicon Macs and from laptops, signed and notarized builds, and a website built from
 the same Markdown as the repository, with a sitemap and a link checker.
 
-## Phase 4: Deeper energy (v0.4)
+## Phase 5: Deeper energy (v0.5)
 
 Energy impact per process and per app, power over time with cost estimates, and a battery drain timeline.
-
-## Phase 5: Storage health (v0.5)
-
-SMART and NVMe health, wear and written bytes.
 
 ## Phase 6: Network detail (v0.6)
 
