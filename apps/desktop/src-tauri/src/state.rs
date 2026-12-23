@@ -39,6 +39,8 @@ pub struct Shared {
     pub store: Mutex<Option<Store>>,
     pub alerts: Mutex<Engine>,
     pub stop: AtomicBool,
+    /// Set while a screen that lists every process is open.
+    pub all_processes: AtomicBool,
 }
 
 pub struct AppState {
@@ -70,6 +72,7 @@ impl AppState {
             settings_path,
             store: Mutex::new(store),
             stop: AtomicBool::new(false),
+            all_processes: AtomicBool::new(false),
         });
         (Self { shared }, sampler)
     }
