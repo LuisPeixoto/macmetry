@@ -1,40 +1,114 @@
 <script lang="ts">
-  import { live } from "../../stores/live.svelte.ts";
+  import { onMount } from "svelte";
+  import { getBackend } from "../../api.ts";
+  import { duration } from "../../format.ts";
+  import { findRow, location, MODES, rowsFor, type Mode, type Row } from "../../processes.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
-  import { C } from "../../colors.ts";
-  import { defaultDirection, filterProcesses, sortProcesses, type SortKey } from "../../processes.ts";
+  import { live } from "../../stores/live.svelte.ts";
+  import { signatures } from "../../stores/signatures.svelte.ts";
+  import type { Column } from "../../table.ts";
   import AppIcon from "../ui/AppIcon.svelte";
   import Card from "../ui/Card.svelte";
-  import Icon from "../ui/Icon.svelte";
+  import DataTable from "../ui/DataTable.svelte";
   import EmptyState from "../ui/EmptyState.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
 
-  let search = $state("");
-  let key = $state<SortKey>("cpu");
-  let direction = $state<"asc" | "desc">("desc");
+  const saved = localStorage.getItem("macmetry.processes.mode") as Mode | null;
+  let mode = $state<Mode>(saved && MODES.includes(saved) ? saved : "apps");
+  let filter = $state("");
+  let picked = $state<string | null>(null);
+  /** Rows the person opened in the app list, or closed in the tree. */
+  let toggled = $state.raw(new Set<string>());
 
-  const rows = $derived(sortProcesses(filterProcesses(live.processes, search), key, direction));
-  // The bars are relative to the busiest row on screen, so they stay readable when the whole Mac is quiet.
-  const topCpu = $derived(Math.max(5, ...rows.map((p) => p.cpu_pct)));
+  // Every process is read only while this screen is open.
+  onMount(() => {
+    const ask = (on: boolean) => void getBackend().then((b) => b.setAllProcesses(on)).catch(() => {});
+    ask(true);
+    return () => ask(false);
+  });
 
-  function sortBy(next: SortKey) {
-    if (next === key) direction = direction === "asc" ? "desc" : "asc";
-    else { key = next; direction = defaultDirection(next); }
+  const rows = $derived(rowsFor(live.processes, mode));
+  const selected = $derived(picked === null ? null : findRow(rows, picked));
+  const isOpen = (r: Row) => (mode === "tree") !== toggled.has(r.key);
+  // While filtering, everything is searched, open or not.
+  const children = (r: Row) => (r.children.length && (filter.trim() || isOpen(r)) ? r.children : null);
+
+  function toggle(r: Row) {
+    if (!r.children.length) return;
+    const next = new Set(toggled);
+    if (!next.delete(r.key)) next.add(r.key);
+    toggled = next;
   }
-  const columns: { key: SortKey; label: string; right?: boolean }[] = [
-    { key: "name", label: "proc.name" }, { key: "pid", label: "proc.pid", right: true }, { key: "user", label: "proc.user" },
-    { key: "cpu", label: "proc.cpu", right: true }, { key: "memory", label: "proc.memory", right: true }, { key: "threads", label: "proc.threads", right: true },
-    { key: "read", label: "proc.read", right: true }, { key: "write", label: "proc.write", right: true },
-  ];
+
+  function setMode(next: Mode) {
+    mode = next;
+    toggled = new Set();
+    picked = null;
+    localStorage.setItem("macmetry.processes.mode", next);
+  }
+
+  function signer(r: Row): string {
+    const s = signatures.get(r.lead.pid, r.lead.name);
+    if (!s) return "–";
+    return s.kind === "developer" ? s.name : t(`proc.signer.${s.kind}`);
+  }
+  const kind = (r: Row) => (r.translated === null ? "–" : t(r.translated ? "proc.translated" : "proc.native"));
+  const rate = (v: number) => (v > 0 ? fmt.rate(v) : "–");
+  const open = (r: Row) => (r.started_ms ? duration(Math.max(0, (live.snapshot?.timestamp_ms ?? 0) - r.started_ms) / 1000) : "–");
+
+  const columns = $derived<Column<Row>[]>([
+    { key: "name", label: t("proc.name"), width: 190, grow: true, fixed: true, value: (r) => r.name },
+    { key: "cpu", label: t("proc.cpu"), width: 66, right: true, value: (r) => r.cpu_pct, text: (r) => `${fmt.num(r.cpu_pct, 1)}%` },
+    { key: "memory", label: t("proc.memory"), width: 84, right: true, value: (r) => r.memory_bytes, text: (r) => fmt.bytes(r.memory_bytes) },
+    { key: "peak", label: t("proc.peak"), width: 80, right: true, value: (r) => r.peak_memory_bytes ?? -1, text: (r) => (r.peak_memory_bytes === null ? "–" : fmt.bytes(r.peak_memory_bytes)) },
+    { key: "cputime", label: t("proc.cpu_time"), width: 118, right: true, value: (r) => r.cpu_time_ms, text: (r) => duration(r.cpu_time_ms / 1000) },
+    { key: "open", label: t("proc.open_for"), width: 96, right: true, value: (r) => (r.started_ms ? -r.started_ms : -Number.MAX_SAFE_INTEGER), text: open },
+    { key: "wakeups", label: t("proc.wakeups"), width: 122, right: true, value: (r) => r.wakeups_per_s, text: (r) => fmt.num(r.wakeups_per_s) },
+    // Only Apple silicon can run another processor's programs, so elsewhere there is nothing to say.
+    ...(live.processes.some((p) => p.translated !== null) ? [{ key: "type", label: t("proc.type"), width: 70, value: kind }] : []),
+    { key: "signature", label: t("proc.signature"), width: 130, value: signer },
+    { key: "pid", label: t("proc.pid"), width: 70, right: true, value: (r) => r.lead.pid },
+    { key: "user", label: t("proc.user"), width: 100, value: (r) => r.lead.user },
+    { key: "threads", label: t("proc.threads"), width: 76, right: true, value: (r) => r.threads },
+    { key: "read", label: t("proc.read"), width: 96, right: true, value: (r) => r.disk_read_bps, text: (r) => rate(r.disk_read_bps) },
+    { key: "write", label: t("proc.write"), width: 96, right: true, value: (r) => r.disk_write_bps, text: (r) => rate(r.disk_write_bps) },
+  ]);
+
+  const parent = $derived(selected ? live.processes.find((p) => p.pid === selected.lead.ppid) : undefined);
+  const facts = $derived.by<[string, string][]>(() => {
+    if (!selected) return [];
+    const p = selected.lead;
+    const disk = [
+      selected.disk_read_bps > 0 ? t("proc.reading", { rate: fmt.rate(selected.disk_read_bps) }) : "",
+      selected.disk_write_bps > 0 ? t("proc.writing", { rate: fmt.rate(selected.disk_write_bps) }) : "",
+    ].filter(Boolean).join(" · ");
+    return [
+      [t("proc.path"), p.path ? (selected.group ? location(p.path) : p.path) : "–"],
+      [t("proc.parent"), p.ppid > 0 ? `${parent?.name ?? (p.ppid === 1 ? "launchd" : "–")} (PID ${p.ppid})` : "–"],
+      [selected.group ? t("proc.in_group") : t("proc.pid"), String(selected.group ? selected.count : p.pid)],
+      [t("proc.user"), p.user],
+      [t("proc.signature"), signer(selected)],
+      [t("proc.disk_now"), disk || t("proc.disk_idle")],
+    ];
+  });
+
+  $effect(() => {
+    if (selected) signatures.want(selected.lead.pid, selected.lead.name);
+  });
+
+  /** Asks for the signature of a row once it is on screen. */
+  function want(_: Element, r: Row) {
+    signatures.want(r.lead.pid, r.lead.name);
+    return { update: (next: Row) => signatures.want(next.lead.pid, next.lead.name) };
+  }
 </script>
 
-<ViewHeader title={t("nav.processes")} subtitle={t("proc.subtitle", { n: rows.length })}>
+<ViewHeader title={t("nav.processes")} subtitle={t("proc.subtitle", { n: live.processes.length })}>
   {#snippet actions()}
-    <label class="search">
-      <Icon name="search" size={14} />
-      <input type="search" placeholder={t("proc.search")} bind:value={search} aria-label={t("proc.search")} spellcheck="false" autocomplete="off" />
-    </label>
+    <select aria-label={t("proc.view_as")} value={mode} onchange={(e) => setMode(e.currentTarget.value as Mode)}>
+      {#each MODES as m (m)}<option value={m}>{t(`proc.mode.${m}`)}</option>{/each}
+    </select>
   {/snippet}
 </ViewHeader>
 
@@ -42,53 +116,45 @@
   {#if !live.processes.length}
     <EmptyState icon="processes" title={t("proc.waiting")} />
   {:else}
-    <Card pad={false}>
-      <div class="wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              {#each columns as c (c.key)}
-                <th class:r={c.right} aria-sort={key === c.key ? (direction === "asc" ? "ascending" : "descending") : "none"}>
-                  <button type="button" class:on={key === c.key} onclick={() => sortBy(c.key)}>
-                    {t(c.label)}{#if key === c.key}<span aria-hidden="true">{direction === "asc" ? " ↑" : " ↓"}</span>{/if}
-                  </button>
-                </th>
-              {/each}
-            </tr>
-          </thead>
-          <tbody>
-            {#each rows as p (p.pid)}
-              <tr>
-                <td class="name" title={p.name}><AppIcon pid={p.pid} name={p.name} />{p.name}</td>
-                <td class="r num muted">{p.pid}</td>
-                <td class="muted">{p.user}</td>
-                <td class="r num"><span class="cpu"><i style="width:{Math.min(100, (p.cpu_pct / topCpu) * 100)}%;background:{C.cpu}"></i><b>{fmt.num(p.cpu_pct, 1)}%</b></span></td>
-                <td class="r num">{fmt.bytes(p.memory_bytes)}</td>
-                <td class="r num muted">{p.threads}</td>
-                <td class="r num muted">{p.disk_read_bps > 0 ? fmt.rate(p.disk_read_bps) : "–"}</td>
-                <td class="r num muted">{p.disk_write_bps > 0 ? fmt.rate(p.disk_write_bps) : "–"}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-        {#if !rows.length}<p class="none muted">{t("proc.no_match")}</p>{/if}
+    <Card>
+      <div class="list" class:short={selected}>
+        <DataTable id="processes" {columns} {rows} rowKey={(r) => r.key} sort={{ key: "cpu", desc: true }} fill bind:filter
+          hidden={["pid", "user", "threads", "read", "write"]} {picked} onpick={(r) => (picked = String(r.key))} {isOpen} {toggle} {children}>
+          {#snippet cell(r: Row, c: Column<Row>, depth: number)}
+            {#if c.key === "name"}
+              <span class="name" style="padding-left:{depth * 18}px" use:want={r}>
+                {#if r.children.length}
+                  <button type="button" class="twist" aria-expanded={isOpen(r)} aria-label={t("proc.show_inside", { name: r.name })}
+                    onclick={(e) => { e.stopPropagation(); toggle(r); }}>{isOpen(r) ? "▾" : "▸"}</button>
+                {:else}<span class="twist"></span>{/if}
+                <AppIcon pid={r.lead.pid} name={r.lead.name} />{r.name}{#if r.group}<span class="muted"> · {r.count}</span>{/if}
+              </span>
+            {:else}
+              {c.text ? c.text(r) : c.value(r)}
+            {/if}
+          {/snippet}
+        </DataTable>
       </div>
     </Card>
+    {#if selected}
+      <Card title={t("proc.selected", { name: selected.name })}>
+        <dl>
+          {#each facts as [label, value] (label)}<div><dt class="muted">{label}</dt><dd title={value}>{value}</dd></div>{/each}
+        </dl>
+      </Card>
+    {/if}
     <p class="note muted">{t("proc.note")}</p>
   {/if}
 </div>
 
 <style>
-  .wrap { overflow: auto; max-height: calc(100vh - 150px); padding: 0 18px 8px; }
-  thead th { position: sticky; top: 0; background: var(--card); padding-top: 14px; z-index: 1; }
-  th button { all: unset; cursor: pointer; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
-  th button:hover, th button.on { color: var(--text); }
-  .search { display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 30px; border-radius: 9px; background: var(--card); border: 1px solid var(--line); color: var(--text-3); min-width: 220px; }
-  .search:focus-within { border-color: var(--accent); }
-  input { all: unset; flex: 1; color: var(--text); font-size: 12.5px; user-select: text; -webkit-user-select: text; }
-  .cpu { display: block; position: relative; min-width: 130px; padding: 2px 8px; text-align: right; }
-  .cpu i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; opacity: 0.2; }
-  .cpu b { position: relative; font-weight: 600; }
-  .none { text-align: center; padding: 28px 0 22px; margin: 0; }
-  .note { font-size: 12px; margin: 12px 4px 0; }
+  .list { height: max(320px, calc(100vh - 210px)); }
+  .list.short { height: max(300px, calc(100vh - 400px)); }
+  .name { display: inline-flex; align-items: center; max-width: 100%; }
+  .twist { display: inline-block; width: 18px; flex: none; border: 0; background: transparent; padding: 0; color: var(--text-3); cursor: pointer; }
+  select { height: 30px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--card-2); color: var(--text); font: inherit; padding: 0 8px; }
+  dl { margin: 0; }
+  dl div { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+  dd { margin: 0; text-align: right; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  .note { font-size: 12px; margin: 0 4px; }
 </style>

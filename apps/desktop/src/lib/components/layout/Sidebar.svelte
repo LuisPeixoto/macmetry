@@ -8,7 +8,7 @@
   import Icon from "../ui/Icon.svelte";
 
   const items = $derived(availableViews(live.info?.capabilities ?? null));
-  const groups = ["monitor", "data"] as const;
+  const groups = ["monitor", "understand"] as const;
   const system = $derived(live.info?.system);
 </script>
 
