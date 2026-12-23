@@ -5,10 +5,12 @@
 
 mod bulk;
 mod category;
+mod remove;
 mod scan;
 mod tree;
 
 pub use bulk::{Kind, Meta, read_folder};
 pub use category::Category;
+pub use remove::{Mode, Outcome, Plan, PlanItem, Refusal, Remover, Rules};
 pub use scan::{Progress, ScanError, ScanOptions, scan};
 pub use tree::{Entry, EntryKind, FileEntry, Folder, Tree, VolumeSpace};
