@@ -17,6 +17,7 @@
   import { C, tone } from "../../colors.ts";
   import { loadLevel } from "../../chart.ts";
   import Card from "../ui/Card.svelte";
+  import Details from "../ui/Details.svelte";
   import StatTile from "../ui/StatTile.svelte";
   import LineChart from "../charts/LineChart.svelte";
   import CoreBars from "../charts/CoreBars.svelte";
@@ -118,6 +119,7 @@
         </Card>
       {/each}
 
+      <Details id="cpu">
       {#if heat.length}
         <Card title={t("cpu.heat")}>
           <HeatMap columns={heat} {names} {now} label={t("cpu.heat")} />
@@ -129,6 +131,7 @@
         <Card title={t("cpu.busiest")} icon="processes"><Ranks items={busiest} color={C.cpu} /></Card>
         <Card title={t("cpu.wakers")}><Ranks items={wakers} color={C.cpuSystem} /></Card>
       </div>
+      </Details>
     </div>
   {/if}
 </div>

@@ -5,6 +5,7 @@
   import { C } from "../../colors.ts";
   import type { SensorKind, Temperature } from "../../types.ts";
   import Card from "../ui/Card.svelte";
+  import Details from "../ui/Details.svelte";
   import StatTile from "../ui/StatTile.svelte";
   import EmptyState from "../ui/EmptyState.svelte";
   import LineChart from "../charts/LineChart.svelte";
@@ -59,16 +60,6 @@
         </div>
       </Card>
 
-      {#if together.length}
-        <Card title={t("sensors.together")} icon="sensors">
-          {#each together as m (m.key)}
-            <p class="muted chart-name">{t(`metric.${m.key}`)}</p>
-            <LineChart times={live.times} height={96} unit={m.unit} legend={false} table={false} label={t(`metric.${m.key}`)}
-              series={[{ key: m.key, label: t(`metric.${m.key}`), color: m.color, values: series[m.key] ?? [] }]} />
-          {/each}
-        </Card>
-      {/if}
-
       {#if s?.sensors?.fans.length}
         <Card title={t("sensors.fans")} icon="fan">
           <ul class="list">
@@ -79,22 +70,6 @@
                 <b class="num">{fmt.rpm(f.rpm)}</b>
                 <span class="muted num">{f.max_rpm ? `max ${fmt.rpm(f.max_rpm)}` : ""}</span>
               </li>
-            {/each}
-          </ul>
-        </Card>
-      {/if}
-
-      {#if powerSegments.length}
-        <Card title={t("sensors.power")} icon="bolt">
-          <StackedBar segments={powerSegments} />
-        </Card>
-      {/if}
-
-      {#if electrical.length}
-        <Card title={t("sensors.electrical")} icon="bolt">
-          <ul class="list">
-            {#each electrical as e (e.key)}
-              <li><span class="name" title={e.key}>{e.label}</span><span></span><b class="num">{e.text}</b><span></span></li>
             {/each}
           </ul>
         </Card>
@@ -117,6 +92,34 @@
           </ul>
         </Card>
       {/each}
+
+      <Details id="sensors">
+      {#if together.length}
+        <Card title={t("sensors.together")} icon="sensors">
+          {#each together as m (m.key)}
+            <p class="muted chart-name">{t(`metric.${m.key}`)}</p>
+            <LineChart times={live.times} height={96} unit={m.unit} legend={false} table={false} label={t(`metric.${m.key}`)}
+              series={[{ key: m.key, label: t(`metric.${m.key}`), color: m.color, values: series[m.key] ?? [] }]} />
+          {/each}
+        </Card>
+      {/if}
+
+      {#if powerSegments.length}
+        <Card title={t("sensors.power")} icon="bolt">
+          <StackedBar segments={powerSegments} />
+        </Card>
+      {/if}
+
+      {#if electrical.length}
+        <Card title={t("sensors.electrical")} icon="bolt">
+          <ul class="list">
+            {#each electrical as e (e.key)}
+              <li><span class="name" title={e.key}>{e.label}</span><span></span><b class="num">{e.text}</b><span></span></li>
+            {/each}
+          </ul>
+        </Card>
+      {/if}
+      </Details>
     </div>
   {/if}
 </div>
