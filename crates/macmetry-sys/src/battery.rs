@@ -55,8 +55,24 @@ pub fn battery_from(props: &Value) -> Option<Battery> {
         .filter(|&m| m != TIME_UNKNOWN)
         .and_then(|m| u32::try_from(m).ok());
 
+    let mah = |v: f64| (v >= 1.0 && v <= f64::from(u32::MAX)).then_some(v.round() as u32);
+    // Newer Macs keep the cells inside `BatteryData`; a cell that reads outside any lithium cell's range is not one.
+    let cell_voltages_v = props
+        .path(&["BatteryData", "CellVoltage"])
+        .or_else(|| props.get("CellVoltage"))
+        .and_then(Value::as_array)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(Value::as_f64)
+        .filter(|mv| (1_000.0..=5_000.0).contains(mv))
+        .map(|mv| mv / 1000.0)
+        .collect();
+
     Some(Battery {
         percent,
+        capacity_mah: full.and_then(mah),
+        design_mah: design.and_then(mah),
+        cell_voltages_v,
         state,
         on_ac_power: plugged,
         health_pct,
@@ -138,6 +154,21 @@ mod tests {
         assert_eq!(b.cycle_count, None);
         assert_eq!(b.temperature_c, None);
         assert_eq!(b.power_w, None);
+    }
+
+    #[test]
+    fn reads_the_capacity_and_the_cells() {
+        let b = battery_from(&load(PERCENT)).unwrap();
+        assert_eq!((b.capacity_mah, b.design_mah), (Some(5079), Some(6249)));
+        assert!(b.cell_voltages_v.is_empty(), "this fixture reports no cells");
+        let inside = with(
+            "<key>BatteryData</key><dict><key>CellVoltage</key><array><integer>4190</integer><integer>4201</integer><integer>0</integer></array></dict>",
+        );
+        assert_eq!(battery_from(&inside).unwrap().cell_voltages_v, [4.19, 4.201]);
+        let outside = with("<key>CellVoltage</key><array><integer>3800</integer></array>");
+        assert_eq!(battery_from(&outside).unwrap().cell_voltages_v, [3.8]);
+        let bare = battery_from(&with("")).unwrap();
+        assert_eq!((bare.capacity_mah, bare.design_mah, bare.cell_voltages_v.len()), (None, None, 0));
     }
 
     #[test]

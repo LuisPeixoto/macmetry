@@ -362,6 +362,11 @@ pub struct Battery {
     pub on_ac_power: bool,
     /// Maximum capacity as a percentage of the design capacity.
     pub health_pct: Option<f64>,
+    /// What a full charge holds now, and held when the battery was new.
+    pub capacity_mah: Option<u32>,
+    pub design_mah: Option<u32>,
+    /// The voltage of each cell, where the battery reports them.
+    pub cell_voltages_v: Vec<f64>,
     pub cycle_count: Option<u32>,
     pub temperature_c: Option<f64>,
     pub voltage_v: Option<f64>,
