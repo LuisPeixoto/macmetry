@@ -48,6 +48,14 @@ processes), so you can see every card. They are not readings of a real Mac.
 | ![Sensors](docs/images/demo-sensors.png) <br> **Sensors**, fans and power by part | ![Processes](docs/images/demo-processes.png) <br> **Processes**, sortable and searchable |
 | ![History](docs/images/demo-history.png) <br> **History**, up to 30 days | ![Alerts](docs/images/demo-alerts.png) <br> **Alerts** |
 
+The disk view (also demo data):
+
+<p align="center"><img src="docs/images/demo-disk-map.png" alt="The disk map as rings, beside the list of the opened folder" width="760"></p>
+
+| | |
+|---|---|
+| ![Largest files](docs/images/demo-disk-files.png) <br> **Files**, in sortable and resizable tables | ![Disk activity](docs/images/demo-disk-activity.png) <br> **Activity**, who is reading and writing |
+
 <p align="center"><img src="docs/images/demo-overview-light.png" alt="The light theme" width="760"></p>
 
 ## Install
