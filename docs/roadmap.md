@@ -74,7 +74,7 @@ Not in v0.4, because no reading was found or it is not written yet: **time at ea
 temperature limit** (the Mac reports no limit) and the **size** of Time Machine snapshots. The Apple silicon readings
 are tested with fixtures only.
 
-## Phase 5: Deeper energy (v0.5)
+## ✅ Phase 5: Deeper energy (v0.5)
 
 Design:
 [Energy and battery](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM#artboard-Energia) ·
@@ -84,6 +84,9 @@ Design:
 - **Battery**: a drain timeline, capacity in mAh (now and by design), health over time, voltage per cell, time since the
   last charge, and drain with the screen on and asleep.
 - **What keeps the Mac awake**: which app is holding off sleep, and for how long.
+
+Not in v0.5: **energy per app on Intel**, where the kernel counts none and nothing is estimated. The battery and the
+Apple silicon energy readings are tested with made-up data only, and still need a real laptop.
 
 ## Phase 6: Why is my Mac slow? (v0.6)
 
