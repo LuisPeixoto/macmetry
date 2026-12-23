@@ -25,7 +25,7 @@ const PREFERRED: Record<string, number> = {
   "memory.used_pct": 7, "memory.used": 7, "memory.pressure": 7, "memory.swap_used": 4, "memory.page_outs": 2,
   "disk.read_bps": 4, "disk.write_bps": 5, "disk.free_pct": 6, "net.rx_bps": 2, "net.tx_bps": 6,
   "gpu.utilization": 3, "gpu.temperature": 5, "temp.cpu": 2, "temp.max": 8, "fan.rpm": 1,
-  "power.cpu": 5, "power.gpu": 3, "power.system": 4, "power.parts": 6, "battery.percent": 3, "battery.temperature": 4,
+  "power.cpu": 5, "power.gpu": 3, "power.system": 4, "power.parts": 6, "battery.percent": 3, "battery.temperature": 4, "power.on_ac": 6, "display.on": 1,
 };
 
 /** The most series one chart can carry: the eight slots of the validated palette. */

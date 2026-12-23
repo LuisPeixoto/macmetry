@@ -30,6 +30,8 @@ export const METRICS: MetricInfo[] = [
   { key: "power.parts", label: "Measured parts power", unit: "watts" },
   { key: "battery.percent", label: "Battery charge", unit: "percent" },
   { key: "battery.temperature", label: "Battery temperature", unit: "celsius" },
+  { key: "power.on_ac", label: "On the charger", unit: "level" },
+  { key: "display.on", label: "Screen on", unit: "level" },
   { key: "disk.failing_drives", label: "Drives predicted to fail", unit: "level" },
   { key: "disk.wear_pct", label: "Highest drive wear", unit: "percent" },
   { key: "disk.spare_pct", label: "Lowest drive spare", unit: "percent" },
@@ -76,6 +78,8 @@ export function metricValue(key: string, s: Snapshot): number | null {
     case "power.parts": return s.power?.parts_w ?? null;
     case "battery.percent": return s.battery?.percent ?? null;
     case "battery.temperature": return s.battery?.temperature_c ?? null;
+    case "power.on_ac": return s.battery ? Number(s.battery.on_ac_power) : null;
+    case "display.on": return s.display_on == null ? null : Number(s.display_on);
     case "disk.failing_drives": return s.drive_health?.failing ?? null;
     case "disk.wear_pct": return s.drive_health?.worst_used_pct ?? null;
     case "disk.spare_pct": return s.drive_health?.lowest_spare_pct ?? null;
