@@ -9,11 +9,13 @@
 
   export interface ChartSeries { key: string; label: string; color: string; values: Value[]; /** The lowest and highest value of each point, drawn as a faint band behind the line. */ band?: { min: Value[]; max: Value[] } }
   let {
-    times, series, unit, height = 220, yMax, fill = true, legend = true, table = true, resolutionMs = 1000, label = "",
+    times, series, unit, height = 220, yMax, fill = true, legend = true, table = true, resolutionMs = 1000, label = "", stamp: ownStamp, format,
   }: {
     times: number[]; series: ChartSeries[]; unit: Unit; height?: number; yMax?: number; fill?: boolean; legend?: boolean; table?: boolean;
     /** How much time one point covers; decides whether the axis shows seconds and whether a tooltip shows the date. */
     resolutionMs?: number; label?: string;
+    /** Say times and values differently from the unit's default. */
+    stamp?: (ms: number) => string; format?: (v: number) => string;
   } = $props();
 
   const M = { l: 56, r: 12, t: 10, b: 24 };
@@ -44,8 +46,8 @@
     const count = Math.max(2, Math.min(6, Math.floor(innerW / 110)));
     return Array.from({ length: count }, (_, k) => Math.round((k / (count - 1)) * (n - 1)));
   });
-  const stamp = (ms: number) => (longRange ? fmt.dateTime(ms) : fmt.clock(ms, showSeconds));
-  const fmtValue = (v: Value) => fmt.value(unit, v);
+  const stamp = (ms: number) => (ownStamp ? ownStamp(ms) : longRange ? fmt.dateTime(ms) : fmt.clock(ms, showSeconds));
+  const fmtValue = (v: Value) => (format && v !== null ? format(v) : fmt.value(unit, v));
 
   function move(e: PointerEvent) {
     const box = (e.currentTarget as SVGElement).getBoundingClientRect();
