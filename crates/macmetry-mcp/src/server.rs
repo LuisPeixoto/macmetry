@@ -3,7 +3,7 @@
 
 use crate::args;
 use crate::disk::DiskAccess;
-use crate::privacy::for_assistant;
+use crate::privacy::{for_assistant, without_paths};
 use crate::watch::{DEFAULT_KEPT, MAX_KEPT, WatchHub};
 use macmetry_core::alerts::format_value;
 use macmetry_core::health::lifetime;
@@ -325,7 +325,9 @@ impl MacmetryServer {
                 .await
                 .map_err(|e| e.to_string())?
                 .map_err(|e| e.to_string())?;
-                json(&top(&all, sort, limit, a.filter.as_deref()))
+                let mut picked = top(&all, sort, limit, a.filter.as_deref());
+                without_paths(&mut picked);
+                json(&picked)
             }
             .await,
         )
