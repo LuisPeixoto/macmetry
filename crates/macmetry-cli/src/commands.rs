@@ -121,12 +121,15 @@ pub fn run_command(command: Command) -> Result<()> {
         }
         Command::Record { interval } => record(interval),
         Command::Disk { command } => crate::disk::run_disk(command),
-        Command::Mcp => {
+        Command::Mcp { allow_disk_paths } => {
             // Standard output belongs to the protocol from here on, so nothing else may print to it.
             let runtime =
                 tokio::runtime::Builder::new_multi_thread().enable_all().build().context("Could not start")?;
             runtime
-                .block_on(macmetry_mcp::serve(macmetry_store::history_path()))
+                .block_on(macmetry_mcp::serve(
+                    macmetry_store::history_path(),
+                    allow_disk_paths.then(macmetry_store::scans_path),
+                ))
                 .map_err(|e| anyhow::anyhow!("The MCP server stopped: {e}"))
         }
         Command::Metrics => {

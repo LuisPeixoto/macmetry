@@ -85,3 +85,62 @@ Stop a watch started with watch_start and free it. Call it when you have the rea
 |---|---|---|---|
 | `id` | string | yes | The id watch_start returned. |
 
+# Disk tools
+
+These answer with file and folder paths, so they exist only when the server is started with `macmetry mcp --allow-disk-paths`.
+
+## `disk_activity`: Disk activity
+
+Which processes are reading and writing the disk right now, and files they have open. Only the person's own processes: those of macOS need the full trace in the app.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `seconds` | integer | no | Seconds to measure (1 to 10, default 2). |
+
+## `disk_cleanup`: Cleanup suggestions
+
+Things that are usually safe to remove or worth a look: build folders, dependencies, simulators, old installers and caches. It only lists them; the person removes them in the macmetry app.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `path` | string | no | The absolute path of the folder to look in (default: the home folder). |
+
+## `disk_duplicates`: Duplicate files
+
+Files with identical content under a folder, compared byte by byte. Apps, caches, the Library, photo libraries and files only in iCloud are left out. It reads the files, so it can take minutes.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `limit` | integer | no | How many groups to return (1 to 100, default 20). |
+| `min_mb` | integer | no | Only files of at least this many megabytes (default 1, at least 1). |
+| `path` | string | no | The absolute path of the folder to compare (default: the home folder). A large folder takes minutes. |
+
+## `disk_growth`: What grew
+
+Which folders grew between the last two analyses the person ran in the macmetry app or with `macmetry disk scan`.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `path` | string | no | The folder or volume that was analyzed before (default `/`). |
+
+## `disk_largest`: Largest files
+
+The largest files under a folder, optionally only old ones or one kind.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `category` | string | no | Only one kind: apps, developer, video, photos, documents, caches, other or system. |
+| `limit` | integer | no | How many files to return (1 to 100, default 20). |
+| `min_mb` | integer | no | Only files of at least this many megabytes (1 MB is 1000000 bytes, default 100, at least 1). |
+| `older_than_days` | integer | no | Only files not changed for this many days. |
+| `path` | string | no | The absolute path of the folder to look in (default: the home folder). |
+
+## `disk_scan`: Measure a folder
+
+What fills a folder or a disk: its biggest folders and files, with their sizes. Reading a whole startup disk takes some seconds; other disks can take minutes.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `limit` | integer | no | How many entries to return (1 to 100, default 20). |
+| `path` | string | no | The absolute path of the folder or volume to measure (default `/`, the startup disk). |
+

@@ -6,6 +6,7 @@
 //! addresses are never sent to the assistant.
 
 mod args;
+mod disk;
 mod privacy;
 mod prompts;
 mod resources;
@@ -17,9 +18,16 @@ pub use server::MacmetryServer;
 use rmcp::ServiceExt;
 use std::path::PathBuf;
 
-/// Serves the tools on stdin and stdout until the client disconnects, then ends every watch it started.
-pub async fn serve(history: PathBuf) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let server = MacmetryServer::new(history);
+/// Serves the tools on stdin and stdout until the client disconnects, then ends every watch it started. The disk
+/// tools are added only when `disk_scans` is given.
+pub async fn serve(
+    history: PathBuf,
+    disk_scans: Option<PathBuf>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let mut server = MacmetryServer::new(history);
+    if let Some(scans) = disk_scans {
+        server = server.with_disk(scans);
+    }
     let handle = server.clone();
     let service = server.serve(rmcp::transport::stdio()).await?;
     // The client closing standard input ends the session, and so does Ctrl+C or a termination signal.

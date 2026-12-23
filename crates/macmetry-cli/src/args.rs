@@ -145,7 +145,11 @@ pub enum Command {
     },
     /// Start the MCP server on standard input and output, so an AI assistant can read how this Mac is doing.
     /// Every tool only reads.
-    Mcp,
+    Mcp {
+        /// Also offer the disk tools, which tell the assistant the names and paths of your files and folders.
+        #[arg(long)]
+        allow_disk_paths: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]

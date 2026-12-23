@@ -33,7 +33,17 @@ fn generate() -> String {
         "# MCP tools\n\n<!-- Generated from the server by `UPDATE_MCP_DOCS=1 cargo test -p macmetry-mcp --test docs`. Do not edit by hand. -->\n\n\
          Every tool only reads. Start the server with `macmetry mcp`; see [the MCP guide](mcp.md).\n\n",
     );
-    for tool in &tools {
+    let mut disk = MacmetryServer::disk_tool_definitions();
+    disk.sort_by(|a, b| a.name.cmp(&b.name));
+    let others = tools.len();
+    tools.extend(disk);
+    for (i, tool) in tools.iter().enumerate() {
+        if i == others {
+            out.push_str(
+                "# Disk tools\n\nThese answer with file and folder paths, so they exist only when the server is started \
+                 with `macmetry mcp --allow-disk-paths`.\n\n",
+            );
+        }
         let _ = writeln!(out, "## `{}`: {}\n", tool.name, tool.title.clone().unwrap_or_default());
         let _ = writeln!(out, "{}\n", tool.description.clone().unwrap_or_default());
         let properties = tool.input_schema.get("properties").and_then(Value::as_object);
