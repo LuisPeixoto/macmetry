@@ -15,6 +15,7 @@
   import Sensors from "./lib/components/views/Sensors.svelte";
   import Battery from "./lib/components/views/Battery.svelte";
   import Processes from "./lib/components/views/Processes.svelte";
+  import AppPage from "./lib/components/views/AppPage.svelte";
   import History from "./lib/components/views/History.svelte";
   import Alerts from "./lib/components/views/Alerts.svelte";
   import Settings from "./lib/components/views/Settings.svelte";
@@ -59,6 +60,8 @@
       <Battery />
     {:else if nav.view === "processes"}
       <Processes />
+    {:else if nav.view === "app"}
+      <AppPage />
     {:else if nav.view === "history"}
       <History />
     {:else if nav.view === "alerts"}

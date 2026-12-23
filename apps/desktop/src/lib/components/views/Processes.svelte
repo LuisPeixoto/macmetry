@@ -1,15 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { getBackend } from "../../api.ts";
   import { duration } from "../../format.ts";
   import { findRow, location, MODES, rowsFor, type Mode, type Row } from "../../processes.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
   import { live } from "../../stores/live.svelte.ts";
+  import { nav } from "../../stores/nav.svelte.ts";
+  import { watchAllProcesses } from "../../stores/processes.ts";
   import { signatures } from "../../stores/signatures.svelte.ts";
   import type { Column } from "../../table.ts";
   import Quit from "../processes/Quit.svelte";
   import AppIcon from "../ui/AppIcon.svelte";
+  import Button from "../ui/Button.svelte";
   import Card from "../ui/Card.svelte";
   import DataTable from "../ui/DataTable.svelte";
   import EmptyState from "../ui/EmptyState.svelte";
@@ -22,12 +24,7 @@
   /** Rows the person opened in the app list, or closed in the tree. */
   let toggled = $state.raw(new Set<string>());
 
-  // Every process is read only while this screen is open.
-  onMount(() => {
-    const ask = (on: boolean) => void getBackend().then((b) => b.setAllProcesses(on)).catch(() => {});
-    ask(true);
-    return () => ask(false);
-  });
+  onMount(watchAllProcesses);
 
   const rows = $derived(rowsFor(live.processes, mode));
   const selected = $derived(picked === null ? null : findRow(rows, picked));
@@ -145,6 +142,7 @@
         <dl>
           {#each facts as [label, value] (label)}<div><dt class="muted">{label}</dt><dd title={value}>{value}</dd></div>{/each}
         </dl>
+        {#if selected.lead.app}<div class="open"><Button kind="primary" onclick={() => nav.openApp(selected!.lead.app!)}>{t("app.open")}</Button></div>{/if}
         {#key selected.key}<Quit pids={chosen} name={selected.name} app={selected.group || !!selected.lead.app} />{/key}
       </Card>
     {/if}
@@ -162,5 +160,6 @@
   dl div { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
   dd { margin: 0; text-align: right; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
   dl { margin-bottom: 10px; }
+  .open { margin-bottom: 8px; }
   .note { font-size: 12px; margin: 0 4px; }
 </style>

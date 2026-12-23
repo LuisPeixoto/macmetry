@@ -1,7 +1,7 @@
 <script lang="ts">
   // Line icons, drawn on a 24px grid. Decorative unless a `label` is given.
   type Name =
-    | "overview" | "cpu" | "memory" | "disk" | "network" | "gpu" | "sensors" | "battery" | "processes" | "history"
+    | "overview" | "cpu" | "memory" | "disk" | "network" | "gpu" | "sensors" | "battery" | "processes" | "app" | "history"
     | "alerts" | "settings" | "search" | "download" | "upload" | "check" | "chevron" | "fan" | "bolt" | "table" | "chart" | "trash" | "info";
   let { name, size = 18, label }: { name: Name; size?: number; label?: string } = $props();
 
@@ -15,6 +15,7 @@
     sensors: "M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0zM12 9v7",
     battery: "M3 8h15v8H3zM18 11h2.5v2H18zM6 11v2",
     processes: "M4 6h16M4 12h16M4 18h10",
+    app: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 9h16",
     history: "M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8",
     alerts: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 21h4",
     settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.6a7 7 0 0 1-1.6 1l-.4 2h-4l-.4-2a7 7 0 0 1-1.6-1l-1.9.6-2-3.4 1.6-1.2a7 7 0 0 1 0-2l-1.6-1.2 2-3.4 1.9.6a7 7 0 0 1 1.6-1l.4-2h4l.4 2a7 7 0 0 1 1.6 1l1.9-.6 2 3.4-1.6 1.2a7 7 0 0 1 0 2z",

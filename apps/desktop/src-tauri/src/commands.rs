@@ -5,6 +5,7 @@ use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{Metric, Series, Snapshot, SystemInfo, Unit};
+use macmetry_store::{AppGrowth, AppPoint};
 use macmetry_sys::sampler::Capabilities;
 use serde::Serialize;
 use std::sync::atomic::Ordering;
@@ -120,6 +121,28 @@ pub fn clear_apps(state: State<AppState>) -> Result<(), String> {
 #[tauri::command]
 pub fn set_all_processes(state: State<AppState>, on: bool) {
     state.shared.all_processes.store(on, Ordering::Relaxed);
+}
+
+/// What one app used between two times.
+#[tauri::command]
+pub fn app_history(
+    state: State<AppState>,
+    name: String,
+    from_ms: u64,
+    to_ms: u64,
+    max_points: usize,
+) -> Result<Vec<AppPoint>, String> {
+    let guard = state.shared.store.lock();
+    let store = guard.as_ref().ok_or("The history is not available.")?;
+    store.app_series(&name, from_ms, to_ms, max_points).map_err(|e| e.to_string())
+}
+
+/// The apps whose memory only climbed between two times.
+#[tauri::command]
+pub fn app_growth(state: State<AppState>, from_ms: u64, to_ms: u64) -> Result<Vec<AppGrowth>, String> {
+    let guard = state.shared.store.lock();
+    let store = guard.as_ref().ok_or("The history is not available.")?;
+    store.growing_apps(from_ms, to_ms).map_err(|e| e.to_string())
 }
 
 /// Asks where to save, then writes the file. Returns the path, or nothing when the person cancelled. The file is

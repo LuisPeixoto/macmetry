@@ -4,8 +4,9 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
+  AppGrowth, AppPoint, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
 } from "./types.ts";
+import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
 
 export type Profile = "intel" | "m3";
@@ -201,6 +202,20 @@ export class MockBackend {
     return Object.fromEntries(pids.map((pid) => [pid, signers[pid % 3]]));
   }
   async setAllProcesses() {}
+  async appHistory(name: string, fromMs: number, toMs: number, maxPoints: number): Promise<AppPoint[]> {
+    const step = appStep(fromMs, toMs, maxPoints);
+    const seed = name.length;
+    const points: AppPoint[] = [];
+    for (let ts = Math.ceil(fromMs / step) * step, i = 0; ts <= toMs; ts += step, i++) {
+      const cpu = 4 + 30 * noise(ts, seed) ** 3;
+      const memory = (600 + i * 2 + 80 * noise(ts, seed + 1)) * MB;
+      points.push({ ts_ms: ts, cpu_avg: cpu, cpu_max: cpu * 1.6, memory_avg: memory, memory_max: Math.round(memory * 1.1), read_bytes: Math.round(noise(ts, 3) * 20 * MB), written_bytes: Math.round(noise(ts, 4) * 40 * MB) });
+    }
+    return points;
+  }
+  async appGrowth(): Promise<AppGrowth[]> {
+    return [{ name: "Docker", growth_bytes: 900 * MB, memory_bytes: 2 * GB }];
+  }
   async quitPlan(pids: number[], force: boolean): Promise<QuitPlan> {
     return { token: "demo", force, targets: pids.map((pid) => ({ pid, name: `pid ${pid}`, app: false })), refused: [] };
   }
