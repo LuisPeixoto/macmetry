@@ -4,7 +4,7 @@ import type { Settings } from "./types.ts";
 export function defaultSettings(): Settings {
   return {
     language: "system",
-    theme: "system",
+    theme: "light",
     interval_ms: 1000,
     record_history: true,
     menu_bar_enabled: true,

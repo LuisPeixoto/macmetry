@@ -2,10 +2,36 @@
 
 /*
  * macmetry design tokens.
- * Dark is the default and light is its own selection, not an inversion. The series colours are the validated
+ * Light is the default and dark is its own selection, not an inversion. The series colours are the validated
  * categorical palette (docs/design.md): one fixed order, assigned by what is measured, never by rank.
  */
 :root {
+  color-scheme: light;
+  --panel: #f4f5f9;
+  --card: #ffffff;
+  --card-2: #f0f2f8;
+  --sidebar-tint: rgba(246, 247, 251, 0.62);
+  --line: rgba(15, 20, 35, 0.08);
+  --line-2: rgba(15, 20, 35, 0.15);
+  --text: #12161f;
+  --text-2: #475068;
+  --text-3: #727b90;
+  --accent: #4f5bd5;
+  --accent-2: #0fb8a0;
+  --good: #1a9a62;
+  --warn: #b97800;
+  --bad: #d23a40;
+  --grid: rgba(15, 20, 35, 0.07);
+  --shadow: 0 1px 2px rgba(20, 28, 50, 0.06), 0 8px 24px -12px rgba(20, 28, 50, 0.18);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --grad: linear-gradient(135deg, #7c6cff 0%, #3aa0ff 55%, #2ee6c8 100%);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+:root[data-theme="dark"] {
   color-scheme: dark;
   --panel: #10131a;
   --card: #161a24;
@@ -26,36 +52,11 @@
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px -14px rgba(0, 0, 0, 0.6);
   /* categorical series, dark steps */
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
-  --radius: 16px;
-  --radius-sm: 10px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-  --panel: #f4f5f9;
-  --card: #ffffff;
-  --card-2: #f0f2f8;
-  --sidebar-tint: rgba(246, 247, 251, 0.62);
-  --line: rgba(15, 20, 35, 0.08);
-  --line-2: rgba(15, 20, 35, 0.15);
-  --text: #12161f;
-  --text-2: #475068;
-  --text-3: #727b90;
-  --accent: #4f5bd5;
-  --accent-2: #0fb8a0;
-  --good: #1a9a62;
-  --warn: #b97800;
-  --bad: #d23a40;
-  --grid: rgba(15, 20, 35, 0.07);
-  --shadow: 0 1px 2px rgba(20, 28, 50, 0.06), 0 8px 24px -12px rgba(20, 28, 50, 0.18);
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
 }
 
 /* In a plain browser there is no frosted glass behind the page, so the sidebar gets a solid colour. */
-:root.no-glass { --sidebar-tint: #0c0f15; }
-:root.no-glass[data-theme="light"] { --sidebar-tint: #e9ecf4; }
+:root.no-glass { --sidebar-tint: #e9ecf4; }
+:root.no-glass[data-theme="dark"] { --sidebar-tint: #0c0f15; }
 
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
