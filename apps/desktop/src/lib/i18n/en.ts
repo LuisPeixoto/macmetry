@@ -119,7 +119,6 @@ const en: Record<string, string> = {
   "mem.note": "Cached files are kept only because there is room, and macOS gives them back when an app needs the memory, so a full bar is not a problem. Watch the pressure instead.",
   "mem.history": "Memory used over time",
   "mem.swap_history": "Swap over time",
-  "mem.busiest": "Using the most memory",
 
   "disk.ops": "Operations",
   "disk.volumes": "Volumes",
@@ -699,6 +698,16 @@ const en: Record<string, string> = {
   "cpu.heat": "Each core, last hour",
   "cpu.heat_hint": "One square per minute; stronger means busier. Empty squares were not measured.",
   "cpu.wakers": "What wakes the CPU most",
+  "mem.ratio": "Compression",
+  "mem.holds": "{small} hold {big}",
+  "mem.compressions": "Compressions",
+  "mem.decompressions": "{n}/s decompressed",
+  "mem.swapping": "Swapping with the disk",
+  "mem.swap_direction": "{read} in · {write} out",
+  "mem.by_app": "Memory added up by app",
+  "mem.growing": "Apps that only grow",
+  "mem.none_growing": "No app kept growing in the last {hours} hours.",
+  "mem.growing_hint": "Climbing without pause over the last {hours} hours, from the app history. It can be a leak, or just more work.",
 };
 
 export default en;
