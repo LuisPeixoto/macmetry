@@ -14,6 +14,8 @@ export function defaultSettings(): Settings {
     keep_running: true,
     notifications: true,
     remember_scans: true,
+    kwh_price: null,
+    currency: "",
     alerts: [
       { id: "disk_low", name: "Startup disk almost full", metric: "disk.free_pct", comparator: "below", threshold: 10, for_secs: 60, cooldown_secs: 21600, enabled: true },
       { id: "temp_critical", name: "Very hot sensor", metric: "temp.max", comparator: "above", threshold: 95, for_secs: 30, cooldown_secs: 900, enabled: true },

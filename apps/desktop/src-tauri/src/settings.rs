@@ -11,6 +11,7 @@ const MAX_MENU_ITEMS: usize = 4;
 const MAX_RULES: usize = 50;
 pub const MIN_INTERVAL_MS: u32 = 500;
 pub const MAX_INTERVAL_MS: u32 = 5_000;
+const MAX_KWH_PRICE: f64 = 1_000_000.0;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -38,6 +39,10 @@ pub struct Settings {
     pub record_apps: bool,
     /// Remember the large folders of each disk scan, to say what grew.
     pub remember_scans: bool,
+    /// What a kilowatt hour costs. Without it only the energy is shown, never a cost.
+    pub kwh_price: Option<f64>,
+    /// The ISO 4217 code of the price's currency, such as `BRL`, or empty.
+    pub currency: String,
     pub alerts: Vec<Rule>,
     /// Which suggested rules this file has already been offered.
     #[serde(default = "first_presets")]
@@ -68,6 +73,8 @@ impl Default for Settings {
             keep_running: true,
             notifications: true,
             remember_scans: true,
+            kwh_price: None,
+            currency: String::new(),
             alerts: presets(),
             presets_version: PRESETS_VERSION,
         }
@@ -104,6 +111,14 @@ impl Settings {
                 "The Dock icon can only be hidden while the menu bar item is shown, or macmetry could not be opened."
                     .into(),
             );
+        }
+        if self.kwh_price.is_some_and(|p| !(0.0..=MAX_KWH_PRICE).contains(&p)) {
+            return Err(format!("The price of a kilowatt hour must be a number from 0 to {MAX_KWH_PRICE}."));
+        }
+        if !self.currency.is_empty()
+            && !(self.currency.len() == 3 && self.currency.bytes().all(|b| b.is_ascii_uppercase()))
+        {
+            return Err(format!("`{}` is not a currency code. Use three capital letters, such as USD.", self.currency));
         }
         self.interval_ms = self.interval_ms.clamp(MIN_INTERVAL_MS, MAX_INTERVAL_MS);
         if let Some(bad) = self.menu_bar_items.iter().find(|i| !MENU_ITEMS.contains(&i.as_str())) {
@@ -177,6 +192,22 @@ mod tests {
                 .unwrap_err()
                 .contains("cpu, memory")
         );
+    }
+
+    #[test]
+    fn a_price_is_optional_and_must_make_sense() {
+        let s = Settings::default();
+        assert_eq!((s.kwh_price, s.currency.as_str()), (None, ""), "no price until the person gives one");
+        let priced = Settings { kwh_price: Some(0.96), currency: "BRL".into(), ..Default::default() };
+        assert!(priced.validated().is_ok());
+        for price in [-1.0, f64::NAN, f64::INFINITY, 2e6] {
+            let bad = Settings { kwh_price: Some(price), ..Default::default() };
+            assert!(bad.validated().unwrap_err().contains("kilowatt hour"), "{price}");
+        }
+        for code in ["r$", "brl", "EURO"] {
+            let bad = Settings { currency: code.into(), ..Default::default() };
+            assert!(bad.validated().unwrap_err().contains("currency code"), "{code}");
+        }
     }
 
     #[test]

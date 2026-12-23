@@ -5,7 +5,7 @@ use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{HeatColumn, Metric, Series, Snapshot, SystemInfo, Unit};
-use macmetry_store::{AppGrowth, AppPoint, AppTotal, DayBytes};
+use macmetry_store::{AppGrowth, AppPoint, AppTotal, DayBytes, DayEnergy};
 use macmetry_sys::sampler::Capabilities;
 use macmetry_sys::space::{self, Snapshots};
 use serde::Serialize;
@@ -174,6 +174,14 @@ pub async fn disk_summary(state: State<'_, AppState>, offset_ms: i64, midnight_m
         apps = store.app_totals(midnight_ms, u64::MAX / 2, 6).map_err(|e| e.to_string())?;
     }
     Ok(DiskSummary { purgeable, snapshots, days, apps })
+}
+
+/// The energy of each recorded day. `offset_ms` is what to add to UTC for the person's time.
+#[tauri::command]
+pub fn daily_energy(state: State<AppState>, offset_ms: i64) -> Result<Vec<DayEnergy>, String> {
+    let guard = state.shared.store.lock();
+    let store = guard.as_ref().ok_or("The history is not available.")?;
+    store.daily_energy(0, offset_ms).map_err(|e| e.to_string())
 }
 
 /// Asks where to save, then writes the file. Returns the path, or nothing when the person cancelled. The file is
