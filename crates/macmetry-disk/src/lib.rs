@@ -5,12 +5,17 @@
 
 mod bulk;
 mod category;
+mod insights;
 mod remove;
 mod scan;
 mod tree;
 
 pub use bulk::{Kind, Meta, read_folder};
 pub use category::Category;
+pub use insights::{
+    Copy, DuplicateGroup, FileFilter, FileHit, Found, Rule, Suggestion, check_duplicates, cleanup, duplicates, files,
+    same_content,
+};
 pub use remove::{Mode, Outcome, Plan, PlanItem, Refusal, Remover, Rules};
 pub use scan::{Progress, ScanError, ScanOptions, scan};
 pub use tree::{Entry, EntryKind, FileEntry, Folder, Tree, VolumeSpace};
