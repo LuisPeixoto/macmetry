@@ -72,3 +72,27 @@ fn finds_identical_files_and_keeps_one() {
     let cancelled = duplicates(&tree, &home, MB as u64, &AtomicBool::new(true), &AtomicU64::new(0));
     assert!(cancelled.is_empty());
 }
+
+#[test]
+fn the_map_search_and_forgetting_agree_with_the_tree() {
+    let (_dir, home, mut tree) = home();
+    let map = tree.map(0, 3).unwrap();
+    assert_eq!(map.size, tree.total());
+    assert_eq!(map.children.iter().map(|c| c.size).sum::<u64>(), map.size, "the parts add up to the whole");
+
+    let hits = tree.search("MOV", 10);
+    assert!(hits.iter().any(|h| h.name == "Movies") && hits.iter().any(|h| h.name == "a.mov"), "{hits:?}");
+    assert!(tree.search("  ", 10).is_empty());
+
+    let before = tree.total();
+    let movies = tree.find(&home.join("Movies")).unwrap();
+    let size = tree.folder(movies).unwrap().size;
+    tree.forget(&home.join("Movies"));
+    assert_eq!(tree.total(), before - size);
+    assert!(tree.search("b.mov", 10).is_empty() && tree.find(&home.join("Movies")).is_none());
+    let dmg = tree.list(tree.find(&home.join("Downloads")).unwrap(), false)[0].size;
+    tree.forget(&home.join("Downloads/tool.dmg"));
+    assert_eq!(tree.total(), before - size - dmg);
+    tree.forget(&home.join("never/existed"));
+    assert_eq!(tree.total(), before - size - dmg);
+}
