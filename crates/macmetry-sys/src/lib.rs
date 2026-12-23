@@ -45,6 +45,8 @@ pub mod sampler;
 #[cfg(target_os = "macos")]
 pub mod sensors;
 #[cfg(target_os = "macos")]
+pub mod smart;
+#[cfg(target_os = "macos")]
 pub mod smc;
 #[cfg(target_os = "macos")]
 pub mod sysctl;
