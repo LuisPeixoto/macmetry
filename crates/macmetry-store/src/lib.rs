@@ -12,15 +12,18 @@
 //! [`Store::maintain`], which aggregates first so nothing is lost on the way. The power minutes that the energy per day
 //! comes from are kept for [`ENERGY_RETENTION_MS`].
 //! - `drive_days`: one row per drive and day for the health history, kept for [`DRIVE_RETENTION_DAYS`].
+//! - `battery_days`: one row per day of the battery's health, kept for [`BATTERY_RETENTION_DAYS`].
 //! - `app_usage`: what the busiest apps used in each five-minute slot, kept as long as the minutes.
 
 mod apps;
+mod battery;
 mod drives;
 mod energy;
 mod error;
 mod paths;
 
 pub use apps::{APP_RETENTION_MS, AppEnergy, AppGrowth, AppPoint, AppTotal, DayBytes, SLOT_MS};
+pub use battery::{BATTERY_RETENTION_DAYS, BatteryDay};
 pub use drives::DRIVE_RETENTION_DAYS;
 pub use energy::{DayEnergy, ENERGY_RETENTION_MS, EnergyBasis};
 pub use error::{Result, StoreError};
@@ -107,6 +110,15 @@ impl Store {
         &self.path
     }
 
+    /// Whether the history has a table. One written by an older version and opened read only may lack the newer ones.
+    fn has_table(&self, name: &str) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+            [name],
+            |row| row.get(0),
+        )?)
+    }
+
     fn migrate(&self) -> Result<()> {
         self.conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -118,6 +130,7 @@ impl Store {
              ) WITHOUT ROWID;",
         )?;
         self.conn.execute_batch(drives::SCHEMA)?;
+        self.conn.execute_batch(battery::SCHEMA)?;
         self.migrate_apps()?;
         let existing: HashSet<String> = self
             .conn
@@ -274,7 +287,7 @@ impl Store {
     pub fn clear(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM raw; DELETE FROM minutes; DELETE FROM meta WHERE key = 'aggregated_to';")?;
-        self.conn.execute_batch("DELETE FROM drive_days; DELETE FROM app_usage;")?;
+        self.conn.execute_batch("DELETE FROM drive_days; DELETE FROM app_usage; DELETE FROM battery_days;")?;
         // Hand the freed pages back to the file system so the history really shrinks.
         self.conn.execute_batch("VACUUM;")?;
         Ok(())

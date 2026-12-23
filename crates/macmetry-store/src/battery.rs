@@ -1,0 +1,99 @@
+//! The battery's health over the years: one row per day with the last reading of it.
+
+use crate::{DAY_MS, Result, Store};
+use macmetry_core::Battery;
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+
+/// How long daily battery rows are kept.
+pub const BATTERY_RETENTION_DAYS: u32 = 5 * 365;
+
+pub(crate) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS battery_days (
+    day INTEGER PRIMARY KEY,
+    health REAL, capacity INTEGER, cycles INTEGER
+);";
+
+/// The battery on one day, counted from the Unix epoch.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BatteryDay {
+    pub day: u32,
+    pub health_pct: Option<f64>,
+    pub capacity_mah: Option<u32>,
+    pub cycles: Option<u32>,
+}
+
+impl Store {
+    /// Keeps today's row. A later reading of the same day replaces the earlier one, and a reading that says nothing
+    /// about the battery's wear is not kept.
+    pub fn record_battery(&self, now_ms: u64, battery: &Battery) -> Result<()> {
+        let day = (now_ms / DAY_MS) as u32;
+        if battery.health_pct.is_some() || battery.capacity_mah.is_some() || battery.cycle_count.is_some() {
+            self.conn.execute(
+                "INSERT OR REPLACE INTO battery_days (day, health, capacity, cycles) VALUES (?1, ?2, ?3, ?4)",
+                params![day, battery.health_pct, battery.capacity_mah, battery.cycle_count],
+            )?;
+        }
+        self.conn.execute("DELETE FROM battery_days WHERE day < ?1", [day.saturating_sub(BATTERY_RETENTION_DAYS)])?;
+        Ok(())
+    }
+
+    /// The recorded days, oldest first. A history made before this existed has none.
+    pub fn battery_history(&self) -> Result<Vec<BatteryDay>> {
+        if !self.has_table("battery_days")? {
+            return Ok(Vec::new());
+        }
+        let mut statement = self.conn.prepare("SELECT day, health, capacity, cycles FROM battery_days ORDER BY day")?;
+        let rows = statement.query_map([], |row| {
+            Ok(BatteryDay { day: row.get(0)?, health_pct: row.get(1)?, capacity_mah: row.get(2)?, cycles: row.get(3)? })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn open() -> (tempfile::TempDir, Store) {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("h.sqlite")).unwrap();
+        (dir, store)
+    }
+
+    fn battery(health: f64, cycles: u32) -> Battery {
+        Battery { health_pct: Some(health), capacity_mah: Some(6000), cycle_count: Some(cycles), ..Default::default() }
+    }
+
+    #[test]
+    fn one_row_per_day_with_the_latest_reading() {
+        let (_dir, store) = open();
+        store.record_battery(DAY_MS * 100, &battery(92.0, 10)).unwrap();
+        store.record_battery(DAY_MS * 100 + 5, &battery(91.5, 11)).unwrap();
+        store.record_battery(DAY_MS * 101, &battery(91.0, 12)).unwrap();
+        let days = store.battery_history().unwrap();
+        assert_eq!(
+            days.iter().map(|d| (d.day, d.health_pct, d.cycles)).collect::<Vec<_>>(),
+            [(100, Some(91.5), Some(11)), (101, Some(91.0), Some(12))]
+        );
+    }
+
+    #[test]
+    fn old_days_go_and_a_reading_without_wear_is_not_a_day() {
+        let (_dir, store) = open();
+        store.record_battery(DAY_MS * 10, &battery(99.0, 1)).unwrap();
+        store.record_battery(DAY_MS * u64::from(11 + BATTERY_RETENTION_DAYS), &Battery::default()).unwrap();
+        assert!(store.battery_history().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_history_from_before_has_no_battery_days_and_clearing_empties_them() {
+        let (dir, store) = open();
+        store.record_battery(DAY_MS, &battery(99.0, 1)).unwrap();
+        store.clear().unwrap();
+        assert!(store.battery_history().unwrap().is_empty());
+        store.conn.execute("DROP TABLE battery_days", []).unwrap();
+        drop(store);
+        let old = Store::open_read_only(&dir.path().join("h.sqlite")).unwrap();
+        assert!(old.battery_history().unwrap().is_empty());
+    }
+}
