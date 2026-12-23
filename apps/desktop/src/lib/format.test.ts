@@ -80,3 +80,9 @@ test("a cost is said in its currency, and a tiny one is not called nothing", () 
   assert.equal(f.money(2.5, "", "pt-BR"), "2,50");
   assert.equal(f.money(null, "BRL", "pt-BR"), "–");
 });
+
+test("a date follows the language it is asked in", () => {
+  const christmas = new Date(2026, 11, 25, 12).getTime();
+  assert.equal(f.date(christmas, "en", { month: "short", day: "numeric" }), "Dec 25");
+  assert.equal(f.date(christmas, "pt-BR", { day: "2-digit", month: "2-digit" }), "25/12");
+});

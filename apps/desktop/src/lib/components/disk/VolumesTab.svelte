@@ -55,7 +55,7 @@
       </Card>
     {/if}
 
-    <Card title={growth ? t("disk.growth_title", { date: new Date(growth.since_ms).toLocaleDateString() }) : t("disk.growth_title", { date: "–" })} icon="history">
+    <Card title={growth ? t("disk.growth_title", { date: fmt.date(growth.since_ms) }) : t("disk.growth_title", { date: "–" })} icon="history">
       {#if !settings.value.remember_scans}
         <p class="muted">{t("disk.growth_off")}</p>
       {:else if growth?.folders.length}

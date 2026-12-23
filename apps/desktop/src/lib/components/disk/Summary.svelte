@@ -57,7 +57,7 @@
       {#if days.length > 1}
         <Card title={t("disk.per_day")}>
           <LineChart times={days.map((d) => d.day * 86400_000 - offset + 43200_000)} unit="bytes" height={150} legend={false} table={false} resolutionMs={86400_000} label={t("disk.per_day")}
-            stamp={(ms) => new Date(ms).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" })}
+            stamp={(ms) => fmt.date(ms, { day: "2-digit", month: "2-digit" })}
             series={[{ key: "written", label: t("disk.per_day"), color: C.diskWrite, values: days.map((d) => d.bytes) }]} />
         </Card>
       {/if}

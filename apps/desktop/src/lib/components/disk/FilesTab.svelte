@@ -38,7 +38,7 @@
     { key: "folder", label: t("disk.col.folder"), width: 200, grow: true, value: (f) => f.path.slice(0, f.path.lastIndexOf("/")) || "/" },
     { key: "kind", label: t("disk.color.kind"), width: 100, value: (f) => t(`disk.cat.${f.category === "system" ? "other" : f.category}`) },
     { key: "size", label: t("disk.col.size"), width: 90, right: true, value: (f) => f.size, text: (f) => fmt.disk(f.size) },
-    { key: "changed", label: t("disk.col.changed"), width: 100, right: true, value: (f) => f.modified, text: (f) => new Date(f.modified * 1000).toLocaleDateString() },
+    { key: "changed", label: t("disk.col.changed"), width: 100, right: true, value: (f) => f.modified, text: (f) => fmt.date(f.modified * 1000) },
   ]);
 </script>
 

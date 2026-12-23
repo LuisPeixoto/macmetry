@@ -80,8 +80,8 @@
   const timeline = $derived(evenly(charge, now - DAY, now, STEP));
   const worn = $derived(health.filter((d) => d.health_pct !== null && d.day > localDay(now, 0) - 365));
   const recorded = $derived(days.slice(-30));
-  const shortDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
-  const month = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+  const shortDate = (ms: number) => fmt.date(ms, { day: "2-digit", month: "2-digit" });
+  const month = (ms: number) => fmt.date(ms, { month: "short", year: "2-digit" });
   const pidOf = (name: string) => live.processes.find((p) => p.app === name)?.pid ?? -1;
 </script>
 

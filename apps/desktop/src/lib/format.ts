@@ -113,6 +113,11 @@ export function clock(ms: number, withSeconds = false, locale: Locale = "en"): s
 }
 
 /** A date and time for a tooltip over a long range. */
+/** A day, in the given language; numbers only unless `options` asks otherwise. */
+export function date(ms: number, locale?: string, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(ms).toLocaleDateString(locale, options);
+}
+
 export function dateTime(ms: number, locale: Locale = "en"): string {
   return new Date(ms).toLocaleString(locale, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 }
