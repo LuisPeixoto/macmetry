@@ -61,6 +61,9 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                 }
                 if snapshot.timestamp_ms.saturating_sub(last_maintenance) >= MAINTENANCE_MS {
                     last_maintenance = snapshot.timestamp_ms;
+                    if let Err(e) = store.record_drives(snapshot.timestamp_ms, sampler.drives()) {
+                        tracing::warn!("Could not record the drives' health: {e}");
+                    }
                     if let Err(e) = store.maintain(snapshot.timestamp_ms) {
                         tracing::warn!("Could not tidy the history: {e}");
                     }
