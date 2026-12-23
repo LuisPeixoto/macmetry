@@ -10,6 +10,7 @@
   import { C, tone } from "../../colors.ts";
   import { loadLevel } from "../../chart.ts";
   import Card from "../ui/Card.svelte";
+  import Details from "../ui/Details.svelte";
   import StatTile from "../ui/StatTile.svelte";
   import LineChart from "../charts/LineChart.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
@@ -61,6 +62,7 @@
         <LineChart times={live.times} height={220} unit="percent" legend={false} label={t("gpu.history")}
           series={[{ key: "gpu", label: t("gpu.usage"), color: C.gpu, values: series["gpu.utilization"] ?? [] }]} />
       </Card>
+      <Details id="gpu">
       <div class="pair">
         {#if processes}
           <Card title={t("gpu.by_process")} icon="processes">
@@ -86,6 +88,7 @@
             series={[{ key: "gt", label: t("gpu.temperature"), color: C.temperature, values: series["gpu.temperature"] ?? [] }]} />
         </Card>
       {/if}
+      </Details>
     {/if}
   </div>
 </div>

@@ -14,6 +14,7 @@
   import { t } from "../../stores/i18n.svelte.ts";
   import { C } from "../../colors.ts";
   import Card from "../ui/Card.svelte";
+  import Details from "../ui/Details.svelte";
   import StatTile from "../ui/StatTile.svelte";
   import LineChart from "../charts/LineChart.svelte";
   import StackedBar from "../charts/StackedBar.svelte";
@@ -92,6 +93,7 @@
         </Card>
       {/if}
 
+      <Details id="memory">
       <div class="pair">
         <Card title={t("mem.by_app")} icon="processes"><Ranks items={byApp} color={C.memory} onopen={(i) => { const app = live.processes.find((p) => p.pid === i.pid)?.app; if (app) nav.openApp(app); }} /></Card>
         <Card title={t("mem.growing")}>
@@ -107,6 +109,7 @@
           <p class="muted note">{t("mem.growing_hint", { hours: GROWTH_HOURS })}</p>
         </Card>
       </div>
+      </Details>
     </div>
   {/if}
 </div>
