@@ -27,11 +27,13 @@ a command line and an MCP server.
   never shown as zero.
 - **What fills your disk**: an interactive map (rings, blocks, tree), largest and old files, duplicates, cleanup
   suggestions and what grew, with removal to the Trash and protected places it never touches.
+- **Is the disk healthy?** Wear, spare space, temperature, bytes written and errors of each drive that reports them,
+  with a plain verdict and its reason.
 - **Who is using your disk**, under names that mean something, and, with your password, every file being read or written.
 - **A menu bar item** with live numbers and a popover for a quick look. It keeps recording when the window is closed.
 - **A history** of the last 30 days, with the lowest and highest value of each moment so a short spike is never averaged
   away, and **CSV and JSON export**.
-- **Alerts** with system notifications: a disk filling up, a sensor too hot, memory pressure.
+- **Alerts** with system notifications: a disk filling up or predicted to fail, a sensor too hot, memory pressure.
 - **A command line** (`macmetry snapshot`, `watch`, `top`, `history`, `export`...) and an **MCP server** so an AI
   assistant can answer "why is my Mac slow?" from real readings. Every MCP tool only reads.
 - **Private.** Everything stays on your Mac. No network connections, no accounts, no tracking.
@@ -87,6 +89,7 @@ macmetry mcp                                   # an MCP server for an AI assista
 | CPU frequency | nominal | measured |
 | GPU usage and memory | yes | yes |
 | Battery | laptops | laptops |
+| Drive health | internal NVMe and SATA | not yet confirmed |
 
 See [Sensors, power and what each Mac can report](docs/sensors.md). **The Apple silicon collectors are tested with
 fixtures and need confirmation on real hardware**: reports are welcome.
@@ -100,6 +103,7 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 | [Sensors, power and what each Mac can report](docs/sensors.md) | Where readings come from, and why a card may be missing |
 | [History](docs/history.md) | What is kept, for how long, and export |
 | [Disk map and cleanup](docs/disk-map.md) | What fills the disk, and removing it safely |
+| [Drive health](docs/drive-health.md) | The verdict, what is read and the estimate |
 | [Disk activity](docs/disk-activity.md) | Who is reading and writing, and the full trace |
 | [Alerts](docs/alerts.md) | Rules, the suggested alerts and notifications |
 | [The menu bar](docs/menu-bar.md) | The item, the popover and living in the menu bar |
