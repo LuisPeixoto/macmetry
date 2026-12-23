@@ -5,6 +5,7 @@ mod commands;
 mod disk;
 mod engine;
 mod health;
+mod icons;
 mod settings;
 mod state;
 mod title;
@@ -28,6 +29,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(state)
         .manage(disk::DiskState::new())
+        .manage(icons::IconCache::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::latest,
@@ -42,6 +44,7 @@ pub fn run() {
             commands::show_main_window,
             commands::quit_app,
             health::drive_health,
+            icons::process_icons,
             disk::disk_scan_start,
             disk::disk_scan_cancel,
             disk::disk_scan_status,
