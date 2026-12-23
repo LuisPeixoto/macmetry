@@ -66,6 +66,7 @@ The disk view (also demo data):
 | | |
 |---|---|
 | ![Overview](docs/images/demo-overview.png) <br> **Overview**, with the range of each reading | ![App page](docs/images/demo-app.png) <br> **App page**, one app over time |
+| ![Energy and battery](docs/images/demo-energy.png) <br> **Energy and battery**, kWh, cost and what keeps the Mac awake | |
 
 ## Install
 
