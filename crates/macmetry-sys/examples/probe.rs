@@ -2,6 +2,7 @@
 //! fixtures: `cargo run -p macmetry-sys --example probe`.
 
 use macmetry_sys::{
+    awake,
     cpu::CpuCollector,
     disk::DiskCollector,
     gpu, hid,
@@ -42,6 +43,7 @@ fn main() {
         "disks": disk.sample(elapsed).ok(),
         "network": network.sample(elapsed).ok(),
         "gpus": gpu::read().ok(),
+        "keeping_awake": awake::read().ok(),
         "power": apple_energy.as_mut().and_then(|e| e.sample().ok()).or_else(|| intel_energy.as_mut().and_then(|e| e.sample().ok())),
         "hid_temperatures": hid::read_temperatures(),
         "sensors": sensor_reading.as_ref().map(|(s, _)| s),
