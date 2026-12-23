@@ -24,6 +24,9 @@ cargo run -q -p macmetry-sys --example smc_dump > "$out/smc-keys.jsonl" 2>/dev/n
 echo "- IOReport channels and HID temperature sensors"
 cargo run -q -p macmetry-sys --example ioreport_dump > "$out/ioreport.jsonl" 2>/dev/null || echo "  (IOReport is not available)"
 
+echo "- Drive health pages (SMART)"
+cargo run -q -p macmetry-sys --example smart_dump -- "$out/smart" || echo "  (no drive offers SMART)"
+
 echo "- What the collectors see"
 cargo run -q -p macmetry-sys --example probe > "$out/probe.json" 2>/dev/null
 
