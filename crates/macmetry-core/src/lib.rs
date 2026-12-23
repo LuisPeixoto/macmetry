@@ -2,6 +2,7 @@
 //! back from a snapshot, and how the numbers are formatted. Nothing here talks to the operating system, so it builds
 //! and tests on any host.
 
+pub mod activity;
 pub mod alerts;
 pub mod metric;
 pub mod model;
@@ -12,6 +13,7 @@ pub mod series;
 pub mod timespec;
 pub mod units;
 
+pub use activity::{FileEvent, FileOp, IoSource};
 pub use metric::{Metric, Unit};
 pub use model::*;
 pub use processes::{ProcessSort, busiest, sort_processes, top};
