@@ -11,7 +11,7 @@
 
 {#if r}
   <span class="range muted num" title={t("range.title")}>
-    {t("range.min")} {fmt.value(unit, r.min)} · {t("range.avg")} {fmt.value(unit, r.avg)} · {t("range.max")} {fmt.value(unit, r.max)}{#if r.trend} · {t(`range.trend.${r.trend}`)}{/if}
+    {t("range.min")} {fmt.value(unit, r.min)} · {t("range.avg")} {fmt.value(unit, r.avg)} · {t("range.max")} {fmt.value(unit, r.max)}{r.trend ? ` · ${t(`range.trend.${r.trend}`)}` : ""}
   </span>
 {/if}
 
