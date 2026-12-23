@@ -6,6 +6,7 @@
   import type { Suggestion } from "../../disk/types.ts";
   import FilePath from "./FilePath.svelte";
   import MarkButton from "./MarkButton.svelte";
+  import Select from "../ui/Select.svelte";
 
   let found = $state.raw<Suggestion[] | null>(null);
   let open = $state<string | null>(null);
@@ -22,6 +23,11 @@
     return () => { stale = true; };
   });
 
+  let order = $state<"size" | "name" | "safe">("size");
+  const listed = $derived([...(found ?? [])].sort((a, b) =>
+    order === "name" ? t(`disk.rule.${a.rule}.title`).localeCompare(t(`disk.rule.${b.rule}.title`))
+    : order === "safe" ? Number(b.safe) - Number(a.safe) || b.size - a.size
+    : b.size - a.size));
   const total = $derived((found ?? []).reduce((a, s) => a + s.size, 0));
   const all = (s: Suggestion) => s.items.every((i) => store.isMarked(i.path));
 
@@ -40,7 +46,11 @@
       <div class="muted">{t(found.length ? "disk.clean.summary" : "disk.clean.none", { size: fmt.disk(total) })}</div>
       {#if found.length}
         <div class="card">
-          {#each found as s (s.rule)}
+          <div class="order">
+            <Select label={t("table.sort_by")} value={order} onchange={(v) => (order = v)}
+              options={[{ value: "size", label: t("disk.col.size") }, { value: "name", label: t("disk.col.name") }, { value: "safe", label: t("disk.clean.by_safe") }]} />
+          </div>
+          {#each listed as s (s.rule)}
             <div class="rule">
               <input type="checkbox" checked={all(s)} onchange={() => pick(s)} aria-label={t(`disk.rule.${s.rule}.title`)} />
               <div class="text">
@@ -68,7 +78,7 @@
 
 <style>
   .rule { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 80px; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
-  .rule:first-child { border-top: 0; }
+  .order { display: flex; justify-content: flex-end; }
   input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
   .small { font-size: 11.5px; }
   .size { text-align: right; }

@@ -1,14 +1,15 @@
 <script lang="ts">
   import { getDisk } from "../../disk/api.ts";
-  import { LEGEND } from "../../disk/colors.ts";
+  import { CATEGORY_COLOR, LEGEND } from "../../disk/colors.ts";
   import { diskStore as store } from "../../stores/disk.svelte.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
+  import type { Column } from "../../table.ts";
   import type { Category, FileHit } from "../../disk/types.ts";
+  import DataTable from "../ui/DataTable.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import Select from "../ui/Select.svelte";
   import Duplicates from "./Duplicates.svelte";
-  import FilePath from "./FilePath.svelte";
   import MarkButton from "./MarkButton.svelte";
 
   let mode = $state<"large" | "old" | "dup">("large");
@@ -30,6 +31,15 @@
     })();
     return () => { stale = true; };
   });
+
+  const name = (f: FileHit) => f.path.slice(f.path.lastIndexOf("/") + 1);
+  const columns = $derived<Column<FileHit>[]>([
+    { key: "name", label: t("disk.col.name"), width: 280, fixed: true, value: name },
+    { key: "folder", label: t("disk.col.folder"), width: 320, grow: true, value: (f) => f.path.slice(0, f.path.lastIndexOf("/")) || "/" },
+    { key: "kind", label: t("disk.color.kind"), width: 130, value: (f) => t(`disk.cat.${f.category === "system" ? "other" : f.category}`) },
+    { key: "size", label: t("disk.col.size"), width: 100, right: true, value: (f) => f.size, text: (f) => fmt.disk(f.size) },
+    { key: "changed", label: t("disk.col.changed"), width: 110, right: true, value: (f) => f.modified, text: (f) => new Date(f.modified * 1000).toLocaleDateString() },
+  ]);
 </script>
 
 <div class="scroll">
@@ -41,7 +51,7 @@
         <Select label={t("disk.files.kind")} value={category} onchange={(v) => (category = v)}
           options={[{ value: "all", label: t("disk.files.all_kinds") }, ...LEGEND.map((c) => ({ value: c, label: t(`disk.cat.${c}`) }))]} />
         <Select label={t("disk.files.min")} value={minMb} onchange={(v) => (minMb = v)}
-          options={[1, 100, 500, 1000, 5000].map((mb) => ({ value: mb, label: t("disk.files.over", { size: fmt.disk(mb * 1e6) }) }))} />
+          options={[1, 10, 100, 500, 1000, 5000].map((mb) => ({ value: mb, label: t("disk.files.over", { size: fmt.disk(mb * 1e6) }) }))} />
       {/if}
       {#if mode === "old"}
         <Select label={t("disk.files.age")} value={days} onchange={(v) => (days = v)}
@@ -54,21 +64,17 @@
     {:else if hits}
       <div class="card">
         {#if mode === "old"}<p class="muted">{t("disk.files.old_note")}</p>{/if}
-        <table class="table">
-          <thead><tr><th>{t("disk.files.file")}</th><th class="r">{t("disk.col.size")}</th><th class="r">{t("disk.col.changed")}</th><th></th></tr></thead>
-          <tbody>
-            {#each hits as f (f.path)}
-              <tr>
-                <td class="name"><FilePath path={f.path} note={f.cloned ? t("disk.note.cloned") : ""} /></td>
-                <td class="r num">{fmt.disk(f.size)}</td>
-                <td class="r num muted">{new Date(f.modified * 1000).toLocaleDateString()}</td>
-                <td class="r"><MarkButton path={f.path} size={f.size} /></td>
-              </tr>
+        <DataTable id="files" {columns} rows={hits} rowKey={(f) => f.path} sort={{ key: "size", desc: true }} empty={t("disk.files.none")}
+          item={(f) => ({ path: f.path, size: f.size, name: name(f) })} onopen={(f) => store.show(f.path)}>
+          {#snippet cell(f, c)}
+            {#if c.key === "name"}
+              <i class="dot" style="background:{CATEGORY_COLOR[f.category]}"></i><b>{name(f)}</b>{#if f.cloned}<span class="muted" title={t("disk.note.cloned")}> ⧉</span>{/if}
             {:else}
-              <tr><td colspan="4" class="muted">{t("disk.files.none")}</td></tr>
-            {/each}
-          </tbody>
-        </table>
+              {c.text ? c.text(f) : c.value(f)}
+            {/if}
+          {/snippet}
+          {#snippet trailing(f)}<MarkButton path={f.path} size={f.size} />{/snippet}
+        </DataTable>
       </div>
     {/if}
   </div>
@@ -76,6 +82,6 @@
 
 <style>
   .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .table td.name { max-width: 0; width: 100%; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 7px; }
   p { margin: 0 0 10px; }
 </style>

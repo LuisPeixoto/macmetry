@@ -15,7 +15,7 @@ export function entryNote(e: Entry): string {
   if (e.denied) return t("disk.note.denied");
   if (e.dataless) return t("disk.note.cloud");
   if (e.cloned) return t("disk.note.cloned");
-  if (e.kind === "folder") return t("disk.note.items", { n: fmt.num(e.items) });
+  if (e.kind === "folder") return t(e.items === 1 ? "disk.note.item" : "disk.note.items", { n: fmt.num(e.items) });
   return t(`disk.cat.${e.category === "system" ? "other" : e.category}`);
 }
 

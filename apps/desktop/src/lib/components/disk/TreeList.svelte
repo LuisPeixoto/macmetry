@@ -1,73 +1,74 @@
 <script lang="ts">
   import { getDisk } from "../../disk/api.ts";
-  import { CATEGORY_COLOR } from "../../disk/colors.ts";
   import { nodeName } from "../../disk/labels.ts";
+  import { diskStore as store } from "../../stores/disk.svelte.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
+  import type { Column } from "../../table.ts";
   import type { Entry, FolderView } from "../../disk/types.ts";
+  import DataTable from "../ui/DataTable.svelte";
 
-  let { folder, onopen, onmenu }: { folder: FolderView; onopen: (id: number) => void; onmenu: (e: Entry, x: number, y: number) => void } = $props();
+  let { folder, colorOf }: { folder: FolderView; colorOf: (e: Entry) => string } = $props();
 
   /** The folders opened in place, by id, with what each holds. */
   let opened = $state.raw<Record<number, Entry[]>>({});
   $effect(() => { void folder; opened = {}; });
 
-  async function toggle(id: number) {
-    if (opened[id]) {
-      const { [id]: _, ...rest } = opened;
+  async function toggle(e: Entry) {
+    if (e.id === null) return;
+    if (opened[e.id]) {
+      const { [e.id]: _, ...rest } = opened;
       opened = rest;
     } else {
-      const view = await (await getDisk()).folder(id, false);
-      opened = { ...opened, [id]: view.entries };
+      const view = await (await getDisk()).folder(e.id, false);
+      opened = { ...opened, [e.id]: view.entries };
     }
   }
 
-  const rows = $derived.by(() => {
-    const out: { entry: Entry; depth: number; share: number }[] = [];
-    const walk = (entries: Entry[], depth: number, total: number) => {
-      for (const entry of entries.slice(0, 300)) {
-        out.push({ entry, depth, share: total ? entry.size / total : 0 });
-        if (entry.id !== null && opened[entry.id]) walk(opened[entry.id], depth + 1, entry.size);
+  /** Each entry's share of the folder that holds it. */
+  const shares = $derived.by(() => {
+    const out = new Map<Entry, number>();
+    const walk = (entries: Entry[], total: number) => {
+      for (const e of entries) {
+        out.set(e, total ? (e.size / total) * 100 : 0);
+        if (e.id !== null && opened[e.id]) walk(opened[e.id], e.size);
       }
     };
-    walk(folder.entries, 0, folder.size);
+    walk(folder.entries, folder.size);
     return out;
   });
 
   const date = (s: number) => (s ? new Date(s * 1000).toLocaleDateString() : "–");
+  const columns = $derived<Column<Entry>[]>([
+    { key: "name", label: t("disk.col.name"), width: 180, grow: true, fixed: true, value: (e) => nodeName(e) },
+    { key: "size", label: t("disk.col.size"), width: 100, right: true, value: (e) => e.size, text: (e) => fmt.disk(e.size) },
+    { key: "share", label: t("disk.col.share"), width: 150, value: (e) => shares.get(e) ?? 0, text: (e) => fmt.percent(shares.get(e) ?? 0, 1) },
+    { key: "items", label: t("disk.col.items"), width: 100, right: true, value: (e) => e.items, text: (e) => fmt.num(e.items) },
+    { key: "changed", label: t("disk.col.changed"), width: 110, right: true, value: (e) => e.modified, text: (e) => date(e.modified) },
+  ]);
 </script>
 
-<div class="wrap">
-  <table class="table">
-    <thead><tr><th>{t("disk.col.name")}</th><th>{t("disk.col.share")}</th><th class="r">{t("disk.col.size")}</th><th class="r">{t("disk.col.items")}</th><th class="r">{t("disk.col.changed")}</th></tr></thead>
-    <tbody>
-      {#each rows as { entry, depth, share }, i (entry.path || `${depth}:${entry.kind}:${i}`)}
-        <tr oncontextmenu={(e) => { e.preventDefault(); onmenu(entry, e.clientX, e.clientY); }}>
-          <td class="name" style="padding-left:{depth * 16}px">
-            {#if entry.id !== null}
-              <button type="button" class="twist" aria-expanded={!!opened[entry.id]} aria-label={t("disk.expand", { name: entry.name })} onclick={() => toggle(entry.id!)}>{opened[entry.id] ? "▾" : "▸"}</button>
-              <button type="button" class="link" ondblclick={() => onopen(entry.id!)} onclick={() => toggle(entry.id!)} onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); onopen(entry.id!); } }}>{entry.name}</button>
-            {:else}
-              <span class="twist"></span><span>{nodeName(entry)}</span>
-            {/if}
-          </td>
-          <td><div class="meter"><i style="width:{share * 100}%;background:{CATEGORY_COLOR[entry.category]}"></i></div></td>
-          <td class="r num">{fmt.disk(entry.size)}</td>
-          <td class="r num muted">{fmt.num(entry.items)}</td>
-          <td class="r num muted">{date(entry.modified)}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-</div>
+<DataTable id="tree" {columns} rows={folder.entries} rowKey={(e) => e.path || `${e.kind}:${e.size}:${e.items}`} sort={{ key: "size", desc: true }} fill
+  children={(e) => (e.id !== null ? (opened[e.id] ?? null) : null)} isOpen={(e) => e.id !== null && !!opened[e.id]} {toggle}
+  item={(e) => (e.path ? { path: e.path, size: e.size, name: e.name, id: e.id } : null)} onopen={(e) => { if (e.id !== null) void store.open(e.id); }} empty={t("disk.empty_folder")}>
+  {#snippet cell(e, c, depth)}
+    {#if c.key === "name"}
+      <span style="padding-left:{depth * 16}px">
+        {#if e.id !== null}
+          <button type="button" class="twist" tabindex="-1" aria-expanded={!!opened[e.id]} aria-label={t("disk.expand", { name: e.name })} onclick={() => toggle(e)}>{opened[e.id] ? "▾" : "▸"}</button>
+        {:else}
+          <span class="twist"></span>
+        {/if}
+        {nodeName(e)}
+      </span>
+    {:else if c.key === "share"}
+      <div class="meter"><i style="width:{shares.get(e) ?? 0}%;background:{colorOf(e)}"></i></div>
+    {:else}
+      {c.text ? c.text(e) : c.value(e)}
+    {/if}
+  {/snippet}
+</DataTable>
 
 <style>
-  .wrap { container-type: inline-size; height: 100%; overflow: auto; }
-  /* A narrow window keeps the name and the size. */
-  @container (max-width: 520px) { th:nth-child(4), td:nth-child(4), th:nth-child(5), td:nth-child(5) { display: none; } }
-  @container (max-width: 360px) { th:nth-child(2), td:nth-child(2) { display: none; } }
-  .table td { padding-top: 5px; padding-bottom: 5px; }
-  .table td.name { max-width: 0; width: 45%; }
   .twist { display: inline-block; width: 16px; border: 0; background: transparent; padding: 0; cursor: pointer; color: var(--text-3); }
-  .link { border: 0; background: transparent; padding: 0; cursor: pointer; }
 </style>

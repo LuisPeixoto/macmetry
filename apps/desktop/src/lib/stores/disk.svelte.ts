@@ -9,6 +9,15 @@ export type DiskTab = "map" | "files" | "clean" | "activity" | "volumes";
 export type MapStyle = "sun" | "blocks" | "tree";
 
 const STYLE_KEY = "macmetry.disk.map";
+const COLOR_KEY = "macmetry.disk.color";
+const SPLIT_KEY = "macmetry.disk.split";
+
+function read(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function write(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* storage can be unavailable */ }
+}
 
 function saved(): MapStyle {
   try {
@@ -24,6 +33,10 @@ export interface Marked { path: string; size: number; name: string }
 class DiskStore {
   tab = $state<DiskTab>("map");
   style = $state<MapStyle>(saved());
+  /** Coloured by which folder a thing belongs to, unless the person prefers by kind. */
+  colorMode = $state<"folder" | "kind">(read(COLOR_KEY) === "kind" ? "kind" : "folder");
+  /** The width of the list beside the map, in pixels. */
+  listWidth = $state(Number(read(SPLIT_KEY)) || 360);
   status = $state.raw<ScanStatus | null>(null);
   folder = $state.raw<FolderView | null>(null);
   marked = $state.raw<Marked[]>([]);
@@ -37,6 +50,16 @@ class DiskStore {
   error = $state("");
   private polling = false;
   private started = false;
+
+  setColorMode(mode: "folder" | "kind") {
+    this.colorMode = mode;
+    write(COLOR_KEY, mode);
+  }
+
+  setListWidth(width: number) {
+    this.listWidth = Math.round(Math.min(900, Math.max(260, width)));
+    write(SPLIT_KEY, String(this.listWidth));
+  }
 
   setStyle(style: MapStyle) {
     this.style = style;
