@@ -112,7 +112,7 @@
         <Card title={g.title} icon="cpu">
           {#snippet actions()}
             {#if g.cluster}
-              <span class="sub num">{t("cpu.usage")} <b>{fmt.percent(g.cluster.usage_pct, 1)}</b>{#if g.cluster.frequency_mhz} · {fmt.freq(g.cluster.frequency_mhz)}{/if}</span>
+              <span class="sub num">{t("cpu.usage")} <b>{fmt.percent(g.cluster.usage_pct, 1)}</b>{g.cluster.frequency_mhz ? ` · ${fmt.freq(g.cluster.frequency_mhz)}` : ""}</span>
             {/if}
           {/snippet}
           <CoreBars cores={g.cores} />
