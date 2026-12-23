@@ -21,5 +21,6 @@ export const fmt = {
   minutes: f.minutes,
   value: (unit: Unit, v: number | null | undefined) => f.value(unit, v, i18n.locale),
   clock: (ms: number, seconds = false) => f.clock(ms, seconds, i18n.locale),
+  date: (ms: number, options?: Intl.DateTimeFormatOptions) => f.date(ms, i18n.locale, options),
   dateTime: (ms: number) => f.dateTime(ms, i18n.locale),
 };

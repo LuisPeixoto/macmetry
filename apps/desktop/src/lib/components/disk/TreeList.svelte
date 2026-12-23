@@ -38,7 +38,7 @@
     return out;
   });
 
-  const date = (s: number) => (s ? new Date(s * 1000).toLocaleDateString() : "–");
+  const date = (s: number) => (s ? fmt.date(s * 1000) : "–");
   const columns = $derived<Column<Entry>[]>([
     { key: "name", label: t("disk.col.name"), width: 180, grow: true, fixed: true, value: (e) => nodeName(e) },
     { key: "size", label: t("disk.col.size"), width: 100, right: true, value: (e) => e.size, text: (e) => fmt.disk(e.size) },
