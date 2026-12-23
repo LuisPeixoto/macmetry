@@ -63,6 +63,57 @@ pub fn group_by_app(processes: &[ProcessSample]) -> Vec<AppGroup> {
     out
 }
 
+/// What one app used over one interval, ready to be stored.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppReading {
+    pub name: String,
+    pub cpu_pct: f64,
+    pub memory_bytes: u64,
+    /// Bytes read and written during the interval.
+    pub read_bytes: u64,
+    pub written_bytes: u64,
+}
+
+/// How many apps are kept by each measure. A recording is meant to say who was heavy, not to list everything.
+const BY_CPU: usize = 15;
+const BY_MEMORY: usize = 15;
+const BY_DISK: usize = 10;
+
+/// One thing to rank apps by.
+type Measure = fn(&AppGroup) -> f64;
+
+/// The apps worth remembering from the processes of an interval of `seconds`: the heaviest by CPU, by memory and by
+/// disk traffic, without repeats. An app that used nothing at all is not kept.
+pub fn heaviest_apps(processes: &[ProcessSample], seconds: f64) -> Vec<AppReading> {
+    let groups = group_by_app(processes);
+    let mut picked: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
+    let measures: [(Measure, usize); 4] = [
+        (|g| g.cpu_pct, BY_CPU),
+        (|g| g.memory_bytes as f64, BY_MEMORY),
+        (|g| g.disk_write_bps, BY_DISK),
+        (|g| g.disk_read_bps, BY_DISK),
+    ];
+    for (measure, count) in measures {
+        let mut order: Vec<usize> = (0..groups.len()).filter(|&i| measure(&groups[i]) > 0.0).collect();
+        order.sort_by(|&a, &b| measure(&groups[b]).total_cmp(&measure(&groups[a])));
+        picked.extend(order.into_iter().take(count));
+    }
+    let seconds = seconds.max(0.0);
+    picked
+        .into_iter()
+        .map(|i| {
+            let g = &groups[i];
+            AppReading {
+                name: g.name.clone(),
+                cpu_pct: g.cpu_pct,
+                memory_bytes: g.memory_bytes,
+                read_bytes: (g.disk_read_bps * seconds) as u64,
+                written_bytes: (g.disk_write_bps * seconds) as u64,
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +150,21 @@ mod tests {
         assert_eq!((groups[0].name.as_str(), groups[0].processes, groups[0].pid), ("Browser", 2, 2));
         assert_eq!((groups[0].cpu_pct, groups[0].memory_bytes), (11.0, 400));
         assert_eq!((groups[1].name.as_str(), groups[1].is_app, groups[1].processes), ("zsh", false, 2));
+    }
+
+    #[test]
+    fn keeps_the_heaviest_by_each_measure_and_counts_bytes() {
+        let mut all: Vec<ProcessSample> =
+            (0..40).map(|i| p(i, &format!("busy{i}"), None, 50.0 - f64::from(i), 1_000)).collect();
+        all.push(p(100, "hoarder", Some("Hoarder"), 0.0, 9_000_000));
+        let mut writer = p(101, "writer", None, 0.0, 10);
+        writer.disk_write_bps = 1_000.0;
+        all.push(writer);
+        let kept = heaviest_apps(&all, 60.0);
+        assert!(kept.iter().any(|a| a.name == "Hoarder"));
+        assert_eq!(kept.iter().find(|a| a.name == "writer").unwrap().written_bytes, 60_000);
+        assert!(kept.len() < all.len(), "{}", kept.len());
+        assert!(heaviest_apps(&[p(1, "idle", None, 0.0, 0)], 60.0).is_empty());
     }
 
     #[test]

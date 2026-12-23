@@ -4,10 +4,12 @@
 //! those are skipped. Activity Monitor shows them through a privileged helper that macmetry does not have.
 
 use crate::error::{Result, SysError};
+use macmetry_core::apps::{AppReading, heaviest_apps};
 use macmetry_core::rates::{per_second, process_cpu_percent};
 use macmetry_core::{ProcessSample, app_of};
 use std::collections::HashMap;
 use std::ffi::CStr;
+use std::time::{Duration, Instant};
 
 /// Identifies a process across samples. The start time tells apart two processes that got the same pid in turn.
 pub type ProcessKey = (i32, u64);
@@ -252,6 +254,49 @@ impl Default for ProcessCollector {
     }
 }
 
+/// How often what each app uses is recorded.
+pub const APPS_EVERY: Duration = Duration::from_secs(60);
+/// A gap longer than this (the Mac slept) is not one interval any more, so the reading is dropped.
+const LONGEST_INTERVAL: Duration = Duration::from_secs(5 * 60);
+
+/// Reads the processes once a minute, for the history of each app. It has its own counters, so CPU use and disk bytes
+/// are averaged over the whole minute, however often the screen reads the processes.
+pub struct AppRecorder {
+    collector: ProcessCollector,
+    last: Instant,
+}
+
+impl AppRecorder {
+    pub fn new() -> Self {
+        Self { collector: ProcessCollector::new(), last: Instant::now() }
+    }
+
+    /// The apps worth storing, when a minute has passed since the last time.
+    pub fn due(&mut self) -> Option<Vec<AppReading>> {
+        (self.last.elapsed() >= APPS_EVERY).then(|| self.read()).flatten()
+    }
+
+    /// Reads now, whatever the time since the last reading.
+    pub fn read(&mut self) -> Option<Vec<AppReading>> {
+        let elapsed = self.last.elapsed();
+        self.last = Instant::now();
+        match self.collector.sample(elapsed.as_millis() as u64) {
+            Ok(all) if elapsed <= LONGEST_INTERVAL => Some(heaviest_apps(&all, elapsed.as_secs_f64())),
+            Ok(_) => None,
+            Err(e) => {
+                tracing::warn!("apps: {e}");
+                None
+            }
+        }
+    }
+}
+
+impl Default for AppRecorder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,6 +377,16 @@ mod tests {
         assert!(mine.peak_footprint >= mine.footprint / 2, "the peak is near or above what it holds now");
         assert!(mine.started_ms > 1_600_000_000_000, "started {}", mine.started_ms);
         assert!(mine.path.as_deref().is_some_and(|p| p.starts_with('/')));
+    }
+
+    #[test]
+    fn the_recorder_waits_a_minute_but_can_be_read_now() {
+        let mut recorder = AppRecorder::new();
+        assert!(recorder.due().is_none(), "not yet");
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let apps = recorder.read().expect("a reading");
+        assert!(!apps.is_empty());
+        assert!(apps.iter().all(|a| a.cpu_pct >= 0.0));
     }
 
     #[test]

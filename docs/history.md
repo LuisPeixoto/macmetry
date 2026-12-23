@@ -10,6 +10,7 @@ off in **Settings**.
 | One reading a second ("raw") | 24 hours |
 | One-minute average, lowest and highest | 30 days |
 | Each drive's health, once a day (see [Drive health](drive-health.md)) | 5 years |
+| What the busiest apps used, in five-minute steps (see below) | 30 days |
 
 Each one-minute record holds the average, the lowest and the highest value, and how many readings it came from, so a
 short spike is not lost when a long range is shown, and averages stay correct when minutes are combined.
@@ -18,6 +19,14 @@ History is written while macmetry runs, including from the menu bar with the win
 same from a terminal, without the app.
 
 A metric your Mac does not have is **empty** in the history, not zero.
+
+## What each app used
+
+Once a minute, the heaviest apps by CPU, memory and disk traffic are added to the history: their **name**, CPU, memory
+and bytes read and written. This is what answers "which app was writing so much yesterday?". It is on by default and
+follows the history: turn it off in **Settings > Remember what each app uses** (the command line honours the same
+switch), and **Forget** erases it. An app that started and ended within a minute, and other users' processes, are not
+counted.
 
 ## The History view
 
@@ -36,4 +45,5 @@ save it. A measurement with no value at a time is an empty cell. See [Command li
 and the MCP server open it **read-only**, so they can never change it. **Settings > Delete the history** removes
 everything.
 
-The history holds numbers and timestamps. It does not hold process names or network addresses.
+The history holds numbers, timestamps and, unless turned off, the names of apps. It never holds paths, users or
+network addresses.

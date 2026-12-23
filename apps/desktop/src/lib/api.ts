@@ -11,6 +11,8 @@ export interface Backend {
   queryHistory(metrics: string[], fromMs: number, toMs: number, maxPoints: number): Promise<Series[]>;
   historyStats(): Promise<HistoryStats>;
   clearHistory(): Promise<void>;
+  /** Forgets what each app used, keeping the rest of the history. */
+  clearApps(): Promise<void>;
   /** Asks where to save, then writes the file. The path, or `null` when the person cancelled. */
   exportHistory(metrics: string[], fromMs: number, toMs: number, format: "csv" | "json", includeRange: boolean): Promise<string | null>;
   getSettings(): Promise<Settings>;
@@ -38,6 +40,7 @@ async function tauriBackend(): Promise<Backend> {
     queryHistory: (metrics, fromMs, toMs, maxPoints) => invoke("query_history", { metrics, fromMs, toMs, maxPoints }),
     historyStats: () => invoke("history_stats"),
     clearHistory: () => invoke("clear_history"),
+    clearApps: () => invoke("clear_apps"),
     exportHistory: (metrics, fromMs, toMs, format, includeRange) => invoke("export_history", { metrics, fromMs, toMs, format, includeRange }),
     getSettings: () => invoke("get_settings"),
     setSettings: (settings) => invoke("set_settings", { settings }),

@@ -65,7 +65,13 @@ instead of trusting it.
 **Network.** macmetry makes **no network connections**. The desktop app's content security policy allows only the local
 IPC channel. There is no update check, no analytics and no crash reporting.
 
-**What is stored.** A history database (numbers and timestamps only: no process names, no network addresses) and a
+**What each app uses.** While *Settings > Remember what each app uses* is on (it is by default, with the history),
+macmetry reads the processes once a minute and keeps, for 30 days, the **names** of the heaviest apps with their CPU,
+memory and disk bytes, in five-minute slots. It never stores paths, arguments, users or files. It stays on this Mac; turn
+it off, or use *Forget* to erase what was kept.
+
+**What is stored.** A history database (numbers, timestamps and, unless turned off, app names; never network
+addresses) and a
 `settings.json`, and, after a disk analysis, `scans.sqlite` with the paths and sizes of large folders (it can be turned
 off and erased in Settings), all in `~/Library/Application Support/macmetry`, or in `$MACMETRY_HOME`. The settings file is written
 to a temporary file and renamed, so a crash cannot leave half a file, and a damaged file falls back to the defaults.

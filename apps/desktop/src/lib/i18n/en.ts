@@ -628,6 +628,8 @@ const en: Record<string, string> = {
   "range.trend.rising": "rising",
   "range.trend.steady": "steady",
   "range.trend.falling": "falling",
+  "settings.record_apps": "Remember what each app uses",
+  "settings.record_apps_text": "Once a minute, keep the names of the heaviest apps with their CPU, memory and disk use for 30 days, on this Mac only. Names only: never paths or files.",
 };
 
 export default en;

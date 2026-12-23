@@ -628,6 +628,8 @@ const ptBR: Record<string, string> = {
   "range.trend.rising": "subindo",
   "range.trend.steady": "estável",
   "range.trend.falling": "descendo",
+  "settings.record_apps": "Lembrar o que cada app usa",
+  "settings.record_apps_text": "Uma vez por minuto, guarda por 30 dias, só neste Mac, o nome dos apps mais pesados com o uso de CPU, memória e disco. Apenas nomes: nunca caminhos ou arquivos.",
 };
 
 export default ptBR;

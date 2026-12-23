@@ -108,6 +108,13 @@ pub fn clear_history(state: State<AppState>) -> Result<(), String> {
     guard.as_ref().ok_or("The history is not available.")?.clear().map_err(|e| e.to_string())
 }
 
+/// Forgets what every app used, and keeps the rest of the history.
+#[tauri::command]
+pub fn clear_apps(state: State<AppState>) -> Result<(), String> {
+    let guard = state.shared.store.lock();
+    guard.as_ref().ok_or("The history is not available.")?.clear_apps().map_err(|e| e.to_string())
+}
+
 /// Asks where to save, then writes the file. Returns the path, or nothing when the person cancelled. The file is
 /// only written after that explicit choice.
 #[tauri::command]
