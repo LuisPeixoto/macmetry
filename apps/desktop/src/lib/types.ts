@@ -176,6 +176,7 @@ export interface Settings {
   theme: "system" | "dark" | "light";
   interval_ms: number;
   record_history: boolean;
+  record_apps: boolean;
   menu_bar_enabled: boolean;
   menu_bar_items: string[];
   hide_dock_icon: boolean;

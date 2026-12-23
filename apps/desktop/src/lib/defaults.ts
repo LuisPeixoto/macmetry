@@ -7,6 +7,7 @@ export function defaultSettings(): Settings {
     theme: "light",
     interval_ms: 1000,
     record_history: true,
+    record_apps: true,
     menu_bar_enabled: true,
     menu_bar_items: ["cpu", "temp"],
     hide_dock_icon: false,

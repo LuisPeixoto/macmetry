@@ -31,6 +31,12 @@
   }
   onMount(refreshStats);
 
+  let appsForgotten = $state(false);
+  async function forgetApps() {
+    try { await (await getBackend()).clearApps(); appsForgotten = true; await refreshStats(); }
+    catch (e) { error = String(e); }
+  }
+
   let forgotten = $state(false);
   async function forget() {
     try { await (await getDisk()).historyClear(); forgotten = true; }
@@ -75,6 +81,10 @@
       </SettingRow>
       <SettingRow label={t("settings.record")} description={t("settings.record_text")}>
         <Toggle label={t("settings.record")} checked={s.record_history} onchange={(v) => set({ record_history: v })} />
+      </SettingRow>
+      <SettingRow label={t("settings.record_apps")} description={t("settings.record_apps_text")}>
+        <Button disabled={appsForgotten} onclick={forgetApps}>{appsForgotten ? t("settings.forgotten") : t("settings.forget")}</Button>
+        <Toggle label={t("settings.record_apps")} checked={s.record_apps} disabled={!s.record_history} onchange={(v) => set({ record_apps: v })} />
       </SettingRow>
     </Card>
 

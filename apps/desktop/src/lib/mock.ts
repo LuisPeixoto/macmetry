@@ -199,6 +199,7 @@ export class MockBackend {
     return { raw_rows: 86_400, minute_rows: 43_200, oldest_ms: now - 30 * 86400_000, newest_ms: now, file_bytes: 38 * MB };
   }
   async clearHistory() {}
+  async clearApps() {}
   async exportHistory(): Promise<string | null> { return "~/Downloads/macmetry-history.csv"; }
   async getSettings() { return this.settings; }
   async setSettings(s: Settings) { this.settings = s; return s; }
