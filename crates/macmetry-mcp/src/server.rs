@@ -9,10 +9,10 @@ use macmetry_core::alerts::format_value;
 use macmetry_core::health::lifetime;
 use macmetry_core::timespec::parse_duration;
 use macmetry_core::{Metric, ProcessSort, Snapshot, top};
-use macmetry_store::Store;
-use macmetry_sys::battery;
+use macmetry_store::{MAX_REPORT_DAYS, Store, energy_price};
 use macmetry_sys::process::ProcessCollector;
 use macmetry_sys::sampler::{Capabilities, SampleOptions, Sampler};
+use macmetry_sys::{awake, battery, system};
 use parking_lot::Mutex;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -377,6 +377,34 @@ impl MacmetryServer {
     }
 
     #[tool(
+        description = "Which apps keep this Mac or its display from sleeping right now, what each one holds awake and for how long. The words a program gave as its reason are not included, since they can name a document or a site.",
+        title = "What keeps the Mac awake",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
+    )]
+    async fn keeping_awake(&self) -> CallToolResult {
+        reply(match tokio::task::spawn_blocking(awake::read).await {
+            Ok(Ok(found)) => {
+                let now = now_ms();
+                json(
+                    &found
+                        .iter()
+                        .map(|k| {
+                            serde_json::json!({
+                                "app": k.app,
+                                "is_app": k.is_app,
+                                "keeps_awake": k.kinds,
+                                "for_secs": k.since_ms.map(|at| now.saturating_sub(at) / 1000),
+                            })
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            }
+            Ok(Err(e)) => Err(e.to_string()),
+            Err(e) => Err(e.to_string()),
+        })
+    }
+
+    #[tool(
         description = "Every metric the history and the watches understand: its key, name and unit.",
         title = "List metrics",
         annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
@@ -431,7 +459,7 @@ impl MacmetryServer {
     }
 
     #[tool(
-        description = "Which apps used the CPU, memory and disk over the last hours or days, from the history macmetry recorded (the app or `macmetry record` must have been running, with app history on). Without `app`, each app's totals, the biggest writers first; with it, that app over time. CPU is a percentage of one core. Only app names are recorded: no paths or arguments.",
+        description = "Which apps used the CPU, memory and disk over the last hours or days, from the history macmetry recorded (the app or `macmetry record` must have been running, with app history on). Without `app`, each app's totals, the biggest writers first; with it, that app over time. CPU is a percentage of one core. Energy, in joules, is given only where the Mac counts it (Apple silicon). Only app names are recorded: no paths or arguments.",
         title = "What apps used",
         annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
@@ -455,6 +483,28 @@ impl MacmetryServer {
                         "apps": store.app_totals(from, end, limit).map_err(|e| e.to_string())?,
                     })),
                 }
+            }
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "How much energy this Mac used per day, from the recorded history, and its cost when the person set a price in the app. A day marked `parts` counts only the processor and the graphics, so the Mac drew more than that from the wall; time macmetry was not recording is missing.",
+        title = "Energy used",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn energy_usage(&self, Parameters(a): Parameters<args::EnergyUsage>) -> CallToolResult {
+        reply(
+            async {
+                let days = a.days.unwrap_or(7);
+                if !(1..=MAX_REPORT_DAYS).contains(&days) {
+                    return Err(format!("days must be between 1 and {MAX_REPORT_DAYS}."));
+                }
+                let report = self
+                    .open_history()?
+                    .energy_report(now_ms(), system::utc_offset_ms(), days, energy_price())
+                    .map_err(|e| e.to_string())?;
+                json(&report)
             }
             .await,
         )

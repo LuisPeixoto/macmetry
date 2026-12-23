@@ -11,6 +11,8 @@ macmetry reads the performance of the Mac it runs on. **Every tool only reads; n
 | What is using the CPU, memory or disk? | `processes` |
 | Is it hot? Are the fans running? Is it throttling? | `sensors` |
 | How is the battery? | `battery` |
+| How much energy did it use, and what did it cost? | `energy_usage` |
+| Why will my Mac not sleep? | `keeping_awake` |
 | What happened over the last hour or day? | `history_query` |
 | What changes while I do something? | `watch_start`, `watch_read`, `watch_stop` |
 | Which metrics exist? | `list_metrics` |
