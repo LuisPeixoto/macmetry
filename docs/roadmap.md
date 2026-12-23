@@ -22,20 +22,28 @@ Macs.
 Not done in this phase, and carried forward: confirming the Apple silicon collectors on real hardware, replacing the
 synthetic battery fixtures with real captures, and signing and notarizing the builds.
 
-## Phase 2: Confirmed on every Mac, and a home on the web (v0.2)
+## Phase 2: What fills the disk, and who is using it (v0.2)
+
+An interactive map of the disk as rings, blocks or a tree, with a way into every folder · the largest and the oldest
+files, duplicates, cleanup suggestions that say what each thing is and how it comes back, and what grew since the last
+scan · removal through the Trash or, after a second confirmation, for good · live activity by process with real names
+and open files, and an optional full trace of every read and write that asks for an administrator password for the
+session · the same readings on the command line, and in the MCP server only when asked for.
+
+## Phase 3: Confirmed on every Mac, and a home on the web (v0.3)
 
 Fixtures and fixes from real Apple silicon Macs and from laptops, signed and notarized builds, and a website built from
 the same Markdown as the repository, with a sitemap and a link checker.
 
-## Phase 3: Deeper energy (v0.3)
+## Phase 4: Deeper energy (v0.4)
 
 Energy impact per process and per app, power over time with cost estimates, and a battery drain timeline.
 
-## Phase 4: Storage health (v0.4)
+## Phase 5: Storage health (v0.5)
 
-SMART and NVMe health, wear, written bytes, and a large-files explorer.
+SMART and NVMe health, wear and written bytes.
 
-## Phase 5: Network detail (v0.5)
+## Phase 6: Network detail (v0.6)
 
 Per-process network usage, Wi-Fi quality (signal, noise, channel, rate), latency and DNS probes the user turns on.
 
