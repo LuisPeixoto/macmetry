@@ -20,6 +20,11 @@ reading through it.
 
 macOS gives the real frequency only to administrators, so macmetry shows the nominal one and labels it so.
 
+## A drive shows "No reading" in Health
+
+It is connected by USB, or macOS offers no health data for it. There is no setting or password that changes this. See
+[Drive health](drive-health.md#which-drives-answer).
+
 ## The disk map says folders could not be read
 
 Give macmetry **Full Disk Access** (System Settings > Privacy & Security), then analyze again. An unsigned build may

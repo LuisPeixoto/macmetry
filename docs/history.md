@@ -9,6 +9,7 @@ off in **Settings**.
 |---|---|
 | One reading a second ("raw") | 24 hours |
 | One-minute average, lowest and highest | 30 days |
+| Each drive's health, once a day (see [Drive health](drive-health.md)) | 5 years |
 
 Each one-minute record holds the average, the lowest and the highest value, and how many readings it came from, so a
 short spike is not lost when a long range is shown, and averages stay correct when minutes are combined.

@@ -55,9 +55,12 @@ processes are visible without administrator rights.
 
 ## disk
 
+`disk health` is described in [Drive health](drive-health.md).
+
 Read-only: nothing is ever removed from the command line.
 
 ```bash
+macmetry disk health                      # the verdict on each drive
 macmetry disk scan                        # the biggest things on the startup disk
 macmetry disk scan ~/Downloads --limit 10
 macmetry disk largest ~ --min-mb 500 --older-than 365 --type video
@@ -67,7 +70,7 @@ macmetry disk growth                      # what grew between the last two scans
 macmetry disk activity --seconds 5        # your processes reading and writing
 ```
 
-`disk growth` compares the analyses the app remembered; the command line writes nothing. All take `--json`.
+`disk growth` compares the analyses the app remembered; the `disk` commands write nothing. All take `--json`.
 
 ## history and record
 
