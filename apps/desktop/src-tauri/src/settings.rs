@@ -17,7 +17,8 @@ pub const MAX_INTERVAL_MS: u32 = 5_000;
 pub struct Settings {
     /// `system`, `en` or `pt-BR`.
     pub language: String,
-    /// `system`, `dark` or `light`.
+    /// `system`, `dark` or `light`. A new install starts light.
+    #[serde(default = "theme_before_light")]
     pub theme: String,
     /// Milliseconds between readings.
     pub interval_ms: u32,
@@ -41,6 +42,12 @@ pub struct Settings {
     pub presets_version: u32,
 }
 
+/// What a settings file written before the light default meant when it had no theme: follow the system. Someone
+/// who already has a file keeps the look they had.
+fn theme_before_light() -> String {
+    "system".into()
+}
+
 fn first_presets() -> u32 {
     1
 }
@@ -49,7 +56,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: "system".into(),
-            theme: "system".into(),
+            theme: "light".into(),
             interval_ms: 1_000,
             record_history: true,
             menu_bar_enabled: true,
@@ -145,6 +152,7 @@ mod tests {
     fn defaults_are_valid_and_safe() {
         let s = Settings::default().validated().unwrap();
         assert_eq!(s.interval_ms, 1_000);
+        assert_eq!(s.theme, "light", "a new install starts light");
         assert!(s.keep_running && s.record_history);
         assert_eq!(s.alerts.iter().filter(|r| r.enabled).count(), 3, "only the protective alerts start on");
     }
@@ -257,6 +265,15 @@ mod tests {
         let s = load(&old);
         assert_eq!((s.theme.as_str(), s.interval_ms), ("light", 2000));
         assert!(s.keep_running && !s.alerts.is_empty(), "fields the file lacks take their defaults");
+    }
+
+    #[test]
+    fn a_file_without_a_theme_keeps_following_the_system() {
+        let dir = tempfile_dir();
+        let old = dir.join("old.json");
+        std::fs::write(&old, r#"{ "interval_ms": 2000 }"#).unwrap();
+        assert_eq!(load(&old).theme, "system", "nobody's window changes colour on update");
+        assert_eq!(load(&dir.join("missing.json")).theme, "light", "a first launch is light");
     }
 
     /// A folder that is removed when the test ends (the desktop crate has no `tempfile` dependency to keep it small).
