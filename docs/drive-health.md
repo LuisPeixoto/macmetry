@@ -3,7 +3,8 @@
 Is the disk about to give up? macmetry asks each physical drive what it knows about itself (SMART, or the NVMe health
 log) and says it in words. It is in **Disk > Health**, in `macmetry disk health`, and in the `drive_health` MCP tool.
 
-It only reads. No password is asked for, no self-test is started and nothing is written to the drive.
+It only reads. No password is asked for, no self-test is started and nothing is written to the drive. The drives are
+asked every half hour, which can wake a sleeping hard disk.
 
 ## The verdict
 
@@ -46,7 +47,7 @@ away.
 ## Privacy
 
 The serial number is never stored, shown or sent. The history tells drives apart by a hash made from the model, the
-serial number and the size. The MCP tool returns neither the hash nor the raw attributes.
+serial number and the size. Neither the command line nor the MCP tool prints that hash, and the MCP tool leaves out the raw attributes too.
 
 ## What was checked
 

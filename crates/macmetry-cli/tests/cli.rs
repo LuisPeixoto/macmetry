@@ -257,7 +257,7 @@ fn disk_health_lists_drives_without_serial_numbers() {
     let out = macmetry(&home, &["disk", "health", "--json"]);
     let drives = json(&out);
     for drive in drives.as_array().unwrap() {
-        assert!(drive["id"].as_str().is_some() && drive.get("serial").is_none(), "{drive}");
+        assert!(drive.get("id").is_none() && drive.get("serial").is_none(), "{drive}");
         assert!(drive["grade"].is_string() && drive["lifetime"].is_null(), "{drive}");
     }
     assert!(!home.path().join("history.sqlite").exists(), "looking does not create a history");

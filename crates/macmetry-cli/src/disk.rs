@@ -169,6 +169,20 @@ fn drive_reports(history: &Path) -> Result<Vec<DriveReport>> {
         .collect()
 }
 
+/// The reports without `id`. It is made from the serial number, and what is printed gets pasted into bug reports.
+fn printable(reports: &[DriveReport]) -> Result<Vec<serde_json::Value>> {
+    reports
+        .iter()
+        .map(|r| {
+            let mut value = serde_json::to_value(r)?;
+            if let Some(fields) = value.as_object_mut() {
+                fields.remove("id");
+            }
+            Ok(value)
+        })
+        .collect()
+}
+
 fn render_health(reports: &[DriveReport]) -> String {
     let mut out = String::new();
     for DriveReport { health: d, lifetime } in reports {
@@ -231,7 +245,7 @@ pub fn run_disk(command: DiskCommand) -> Result<()> {
         DiskCommand::Health { json } => {
             let reports = drive_reports(&macmetry_store::history_path())?;
             if json {
-                print_json(&reports)
+                print_json(&printable(&reports)?)
             } else {
                 print!("{}", render_health(&reports));
                 Ok(())
