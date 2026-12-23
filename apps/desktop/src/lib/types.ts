@@ -99,6 +99,10 @@ export interface Battery {
   state: ChargeState;
   on_ac_power: boolean;
   health_pct: number | null;
+  /** What a full charge holds now, and held when new. */
+  capacity_mah: number | null;
+  design_mah: number | null;
+  cell_voltages_v: number[];
   cycle_count: number | null;
   temperature_c: number | null;
   voltage_v: number | null;
