@@ -34,6 +34,10 @@ kernel counters, the I/O Registry, the drives' health pages, the SMC and two pri
 ones are loaded with `dlopen` at run time, so a macOS update that changes them only hides the cards that depend on
 them. macmetry never installs a helper. Only one feature needs administrator rights, the full disk trace below.
 
+**Programs macmetry runs.** To list displays it runs `/usr/sbin/system_profiler`, and to list local snapshots
+`/usr/bin/tmutil`, both with fixed arguments and only while their screen is open. To name who signed a program it asks
+macOS (the Security framework) to check the signature of the processes on screen.
+
 **Drive health.** The drives are asked for their SMART or NVMe health pages through the plug-ins macOS ships, without
 administrator rights. The code declares only the read calls. Serial numbers are used in memory to tell drives apart and
 are never stored, shown or sent.
@@ -88,7 +92,7 @@ command line never replaces an existing file unless `--force` is given.
 
 **The command line and the MCP server** open the history read-only. The MCP server offers only read-only tools, marks
 each as such (a test fails otherwise), offers tools that return file paths **only when started with `--allow-disk-paths`** and never one that removes, **removes network addresses** from
-every snapshot before an assistant sees it, and bounds everything: watches (4 at once, a size cap, and a stop after 5
+every snapshot, and the paths of executables, before an assistant sees it, and bounds everything: watches (4 at once, a size cap, and a stop after 5
 minutes unread or 1 hour), history points, and the size of a reply. Prompt arguments that end up inside a plan are
 validated so free text cannot be slipped in as an instruction.
 

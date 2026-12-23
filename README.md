@@ -23,6 +23,8 @@ a command line and an MCP server.
 
 - **Everything about your Mac in one place.** CPU (per core, per cluster), memory with pressure, disks, network per
   interface, GPU, temperatures, fans, power, battery and the busiest processes.
+- **Processes by app or as a tree**, with who signed them, an [app page](docs/apps.md) over 30 days, and quitting with a
+  confirmation.
 - **No root, and no password** except for the one optional full disk trace. It reads what macOS shares with any program. Cards for hardware your Mac lacks are hidden,
   never shown as zero.
 - **What fills your disk**: an interactive map (rings, blocks, tree), largest and old files, duplicates, cleanup
@@ -37,7 +39,7 @@ a command line and an MCP server.
 - **A command line** (`macmetry snapshot`, `watch`, `top`, `history`, `export`...) and an **MCP server** so an AI
   assistant can answer "why is my Mac slow?" from real readings. Every MCP tool only reads.
 - **Private.** Everything stays on your Mac. No network connections, no accounts, no tracking.
-- **English and Brazilian Portuguese**, dark and light.
+- **English and Brazilian Portuguese**, light by default, dark if you choose.
 
 ## Screenshots
 
@@ -101,6 +103,7 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, first run, build from source |
 | [Metrics](docs/metrics.md) | What every number means |
+| [Processes](docs/processes.md), [the app page](docs/apps.md) | Columns, grouping, quitting and one app over time |
 | [Sensors, power and what each Mac can report](docs/sensors.md) | Where readings come from, and why a card may be missing |
 | [History](docs/history.md) | What is kept, for how long, and export |
 | [Disk map and cleanup](docs/disk-map.md) | What fills the disk, and removing it safely |

@@ -19,6 +19,7 @@ macmetry <command> [options]
 | `export` | Write recorded history to a CSV or JSON file |
 | `record` | Record the history from the terminal, without the app |
 | `metrics` | List the metric keys |
+| `apps` | What apps used over time, from the history |
 | `disk` | What fills the disk and who is using it (see below) |
 | `mcp` | Start the [MCP server](mcp.md) on standard input and output |
 
@@ -50,8 +51,18 @@ macmetry top --sort memory --limit 20
 macmetry top --filter chrome
 ```
 
-`--sort` is `cpu`, `memory`, `disk-read`, `disk-write` or `name`. CPU is a percentage of one core. Only your own
+`--sort` is `cpu`, `memory`, `disk-read`, `disk-write`, `wakeups`, `threads`, `cpu-time` or `name`. `--by-app` adds each
+app's processes together. CPU is a percentage of one core. Only your own
 processes are visible without administrator rights.
+
+## apps
+
+```bash
+macmetry apps history                          # each app's totals over 24 hours
+macmetry apps history --since 7d --app Safari  # one app over time
+```
+
+Reads the [history](history.md#what-each-app-used), so the app or `record` must have been running.
 
 ## disk
 

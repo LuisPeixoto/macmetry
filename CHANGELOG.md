@@ -5,6 +5,35 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+Richer readings.
+
+### Added
+
+- **Processes** by app, as a tree or as a list, with peak memory, CPU time, time open, wakeups, Rosetta and who signed
+  each program, and **quitting** an app or process after a confirmation.
+- **The app page**: one app's CPU, memory and disk now, over 24 hours and over 30 days, and a notice when its memory
+  only climbs.
+- **App history**, on by default: the names of the heaviest apps once a minute, kept 30 days on this Mac. Turn it off or
+  erase it in Settings.
+- **CPU** heat map per core, time slowed by heat, busiest apps and wakeups. **Memory** compression, swapping, by app and
+  growing apps. **GPU** engines, use by process and displays. **Disk** latency, queue, purgeable space, snapshots and
+  writes per day and per app. **Sensors** voltages, session lowest and highest, and fan against temperature and load.
+- Lowest, average, highest and direction beside live values.
+- **Command line** `top --by-app`, new sorts and `apps history`; **MCP** tool `app_usage`.
+
+### Changed
+
+- New installs open in the **light theme**. If you never saved a setting, this applies to you too.
+- The less essential cards of several screens are under **Details**.
+
+### Known limits
+
+- Time at each frequency is not shown yet.
+- The Apple silicon readings are not confirmed on hardware.
+- Wakeups can read 0 for everything on a Mac whose processor never goes idle.
+
 ## [0.3.0] - 2026-12-23
 
 Is the disk healthy?
@@ -89,7 +118,8 @@ The first release.
 - Only the current user's processes are visible without administrator rights.
 - The release builds are not yet signed or notarized.
 
-[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.4.0
 [0.3.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.3.0
 [0.2.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.2.0
 [0.1.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.1.0

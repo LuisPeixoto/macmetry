@@ -20,6 +20,17 @@ macmetry reads sensors **without root**. That is more limited than Apple's own `
 IOReport and the HID sensors are **private** frameworks. macmetry looks them up at run time instead of linking to them,
 so if a macOS update changes one, only the cards that depend on it disappear. See [Security](../SECURITY.md).
 
+## Voltages, currents and ranges
+
+macmetry shows the voltage and current keys the SMC has that read a plausible value. There may be very few: the
+development Mac Pro has one voltage and no current. A key it has no name for is shown as it is.
+
+The lowest and highest of each temperature are **since the window opened**. No distance to a limit is shown, because
+the Mac does not report the limit.
+
+The CPU screen shows a heat map of each core over the last hour, kept in memory only, and how long the processor was
+slowed by heat today. **Time spent at each frequency is not shown** on any Mac yet.
+
 ## Why a card may be missing
 
 - **No battery.** A desktop Mac has none, so the Battery view is hidden.
