@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -31,6 +31,13 @@ export interface Backend {
   quitExecute(token: string): Promise<QuitSent[]>;
   appHistory(name: string, fromMs: number, toMs: number, maxPoints: number): Promise<AppPoint[]>;
   appGrowth(fromMs: number, toMs: number): Promise<AppGrowth[]>;
+  /** The energy of each recorded day. */
+  dailyEnergy(offsetMs: number): Promise<DayEnergy[]>;
+  /** The apps that used the most energy; empty where the Mac does not count it. */
+  appEnergy(fromMs: number, toMs: number): Promise<AppEnergy[]>;
+  keepingAwake(): Promise<KeepingAwake[]>;
+  batteryHistory(): Promise<BatteryDay[]>;
+  batteryDrain(): Promise<Drain>;
   coreHeat(): Promise<HeatColumn[]>;
   /** `null` when the driver does not report GPU time per process. */
   gpuProcesses(): Promise<GpuProcess[] | null>;
@@ -67,6 +74,11 @@ async function tauriBackend(): Promise<Backend> {
     quitExecute: (token) => invoke("quit_execute", { token }),
     appHistory: (name, fromMs, toMs, maxPoints) => invoke("app_history", { name, fromMs, toMs, maxPoints }),
     appGrowth: (fromMs, toMs) => invoke("app_growth", { fromMs, toMs }),
+    dailyEnergy: (offsetMs) => invoke("daily_energy", { offsetMs }),
+    appEnergy: (fromMs, toMs) => invoke("app_energy", { fromMs, toMs }),
+    keepingAwake: () => invoke("keeping_awake"),
+    batteryHistory: () => invoke("battery_history"),
+    batteryDrain: () => invoke("battery_drain"),
     coreHeat: () => invoke("core_heat"),
     diskSummary: (offsetMs, midnightMs) => invoke("disk_summary", { offsetMs, midnightMs }),
     gpuProcesses: () => invoke("gpu_processes"),
