@@ -4,7 +4,7 @@
 use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
-use macmetry_core::{Metric, Series, Snapshot, SystemInfo, Unit};
+use macmetry_core::{HeatColumn, Metric, Series, Snapshot, SystemInfo, Unit};
 use macmetry_store::{AppGrowth, AppPoint};
 use macmetry_sys::sampler::Capabilities;
 use serde::Serialize;
@@ -59,6 +59,12 @@ pub fn recent(state: State<AppState>, count: usize) -> Vec<LivePoint> {
     let live = state.shared.live.lock();
     let skip = live.len().saturating_sub(count.min(crate::state::LIVE_CAPACITY));
     live.iter().skip(skip).cloned().collect()
+}
+
+/// How busy each core was in each of the last sixty minutes.
+#[tauri::command]
+pub fn core_heat(state: State<AppState>) -> Vec<HeatColumn> {
+    state.shared.heat.lock().columns()
 }
 
 fn parse_metrics(keys: &[String]) -> Result<Vec<Metric>, String> {

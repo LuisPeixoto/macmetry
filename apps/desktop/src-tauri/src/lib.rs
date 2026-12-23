@@ -38,6 +38,7 @@ pub fn run() {
             commands::app_info,
             commands::latest,
             commands::recent,
+            commands::core_heat,
             commands::query_history,
             commands::history_stats,
             commands::clear_history,
