@@ -164,7 +164,7 @@ export class MockBackend {
 
   async appInfo(): Promise<AppInfo> {
     const p = PROFILES[this.profile];
-    return { version: "0.2.0", system: p.system, capabilities: p.capabilities, metrics: METRICS, data_dir: "~/Library/Application Support/macmetry" };
+    return { version: "0.3.0", system: p.system, capabilities: p.capabilities, metrics: METRICS, data_dir: "~/Library/Application Support/macmetry" };
   }
   async driveHealth() { return mockDrives(this.profile); }
   /** Drawn placeholders for every other process, so both the icon and its fallback are seen. */

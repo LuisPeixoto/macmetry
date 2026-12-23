@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 Is the disk healthy?
 
 ### Added
@@ -87,6 +89,7 @@ The first release.
 - Only the current user's processes are visible without administrator rights.
 - The release builds are not yet signed or notarized.
 
-[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.3.0
 [0.2.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.2.0
 [0.1.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.1.0
