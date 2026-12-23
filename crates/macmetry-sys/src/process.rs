@@ -201,6 +201,12 @@ fn read_process(pid: i32, numer: u32, denom: u32) -> Option<ProcessCounters> {
     })
 }
 
+/// Reads one process now, or `None` when it is gone or belongs to another user.
+pub fn read_one(pid: i32) -> Option<ProcessCounters> {
+    // CPU time is not wanted here, so the time base does not matter.
+    read_process(pid, 1, 1)
+}
+
 /// The name of a user, or the number when it has no name.
 fn lookup_user(uid: u32) -> String {
     if uid == u32::MAX {
