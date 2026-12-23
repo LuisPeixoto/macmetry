@@ -4,6 +4,7 @@
 mod commands;
 mod disk;
 mod engine;
+mod graphics;
 mod health;
 mod icons;
 mod quit;
@@ -34,6 +35,7 @@ pub fn run() {
         .manage(icons::IconCache::default())
         .manage(signatures::SignatureCache::default())
         .manage(quit::QuitState::default())
+        .manage(graphics::GraphicsState::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::latest,
@@ -56,6 +58,8 @@ pub fn run() {
             icons::process_icons,
             signatures::process_signatures,
             quit::quit_plan,
+            graphics::gpu_processes,
+            graphics::connected_displays,
             quit::quit_execute,
             disk::disk_scan_start,
             disk::disk_scan_cancel,
