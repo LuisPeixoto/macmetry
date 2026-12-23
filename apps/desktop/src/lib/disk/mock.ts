@@ -81,7 +81,7 @@ export class MockDisk implements DiskBackend {
     return this.byId[at].node.children ? at : this.byId[at].parent;
   }
   async files(filter: FileFilter): Promise<FileHit[]> {
-    return this.byId.filter((e) => !e.node.children && e.node.size >= filter.min_size && (!filter.category || e.node.category === filter.category))
+    return this.byId.filter((e) => !e.node.children && e.node.name.includes(".") && !e.node.name.startsWith(".") && e.node.size >= filter.min_size && (!filter.category || e.node.category === filter.category))
       .map((e) => ({ path: e.path, size: e.node.size, modified: 1_790_000_000, category: e.node.category, cloned: false })).sort((a, b) => b.size - a.size);
   }
   async cleanup(): Promise<Suggestion[]> {
