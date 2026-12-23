@@ -6,9 +6,11 @@
 //!
 //! The parsers take bytes and are tested with data captured from real drives.
 
+use crate::disk::{self, FsEntry};
 use crate::error::{Result, SysError};
 use crate::iokit::{self, Service};
 use crate::value::Value;
+use macmetry_core::health::{DriveHealth, Flags, HealthAttribute, HealthStatus, drive_id};
 
 const NVME_LOG: usize = 512;
 const ATA_PAGE: usize = 512;
@@ -303,6 +305,159 @@ pub fn capture() -> Result<Vec<(String, Vec<u8>)>> {
     Ok(out)
 }
 
+/// Bytes in one NVMe "data unit".
+const DATA_UNIT: u128 = 1000 * 512;
+
+fn saturate(value: u128) -> u64 {
+    u64::try_from(value).unwrap_or(u64::MAX)
+}
+
+fn line(key: &str, raw: impl ToString) -> HealthAttribute {
+    HealthAttribute { key: key.into(), raw: raw.to_string(), ..Default::default() }
+}
+
+fn fill_nvme(health: &mut DriveHealth, log: &NvmeLog) -> Flags {
+    health.percentage_used = Some(log.percentage_used);
+    health.spare_pct = Some(log.available_spare_pct);
+    health.spare_threshold_pct = Some(log.spare_threshold_pct);
+    health.temperature_c = (log.temperature_k > 0).then(|| f64::from(log.temperature_k) - 273.0);
+    health.written_bytes = Some(saturate(log.data_units_written.saturating_mul(DATA_UNIT)));
+    health.read_bytes = Some(saturate(log.data_units_read.saturating_mul(DATA_UNIT)));
+    health.power_on_hours = Some(saturate(log.power_on_hours));
+    health.power_cycles = Some(saturate(log.power_cycles));
+    health.unsafe_shutdowns = Some(saturate(log.unsafe_shutdowns));
+    health.media_errors = Some(saturate(log.media_errors));
+    health.attributes = vec![
+        line("critical_warning", format!("{:#04x}", log.critical_warning)),
+        line("temperature_k", log.temperature_k),
+        line("spare", format!("{}%", log.available_spare_pct)),
+        line("spare_threshold", format!("{}%", log.spare_threshold_pct)),
+        line("percentage_used", format!("{}%", log.percentage_used)),
+        line("data_units_read", log.data_units_read),
+        line("data_units_written", log.data_units_written),
+        line("host_reads", log.host_reads),
+        line("host_writes", log.host_writes),
+        line("busy_minutes", log.busy_minutes),
+        line("power_cycles", log.power_cycles),
+        line("power_on_hours", log.power_on_hours),
+        line("unsafe_shutdowns", log.unsafe_shutdowns),
+        line("media_errors", log.media_errors),
+        line("error_log_entries", log.error_log_entries),
+    ];
+    let warning = |bit: u8| log.critical_warning & (1 << bit) != 0;
+    Flags {
+        // The spare bit matters on its own only when the numbers do not already say it.
+        failing: warning(0) && log.available_spare_pct >= log.spare_threshold_pct,
+        degraded: warning(2) || warning(4),
+        read_only: warning(3),
+        attribute_crossed: false,
+    }
+}
+
+/// The names of the ATA numbers that drive makers agree on. Everything else is `unknown`.
+fn ata_key(id: u8) -> &'static str {
+    match id {
+        5 => "reallocated",
+        9 => "power_on_hours",
+        12 => "power_cycles",
+        174 | 192 => "unsafe_shutdowns",
+        194 => "temperature",
+        197 => "pending",
+        198 => "uncorrectable",
+        241 => "total_written",
+        242 => "total_read",
+        _ => "unknown",
+    }
+}
+
+fn fill_ata(health: &mut DriveHealth, attributes: &[AtaAttribute], failing: Option<bool>) -> Flags {
+    let raw = |ids: &[u8]| ids.iter().find_map(|id| attributes.iter().find(|a| a.id == *id)).map(|a| a.raw);
+    // Counters can pack more than one number; the count is in the low 32 bits.
+    let count = |ids: &[u8]| raw(ids).map(|v| v & 0xFFFF_FFFF);
+    health.power_on_hours = count(&[9]);
+    health.power_cycles = count(&[12]);
+    health.unsafe_shutdowns = count(&[174, 192]);
+    health.reallocated_sectors = count(&[5]);
+    health.pending_sectors = count(&[197]);
+    health.media_errors = count(&[198]);
+    health.temperature_c = raw(&[194]).map(|v| (v & 0xFF) as f64).filter(|c| (1.0..120.0).contains(c));
+    // Wear, spare and totals written are left out: their attribute numbers and units differ from maker to maker.
+    health.attributes = attributes
+        .iter()
+        .map(|a| HealthAttribute {
+            id: Some(a.id),
+            key: ata_key(a.id).into(),
+            current: Some(a.current),
+            worst: Some(a.worst),
+            threshold: a.threshold,
+            raw: a.raw.to_string(),
+        })
+        .collect();
+    Flags {
+        failing: failing == Some(true),
+        // Bit 0 marks an attribute that predicts failure when it reaches its threshold.
+        attribute_crossed: attributes
+            .iter()
+            .any(|a| a.flags & 1 != 0 && a.threshold.is_some_and(|t| t > 0 && a.current <= t)),
+        ..Flags::default()
+    }
+}
+
+/// The names of the mounted volumes that live on a drive.
+pub fn volumes_on(drive: &Drive, mounted: &[FsEntry], root_name: &str) -> Vec<String> {
+    disk::volumes_from(mounted, root_name)
+        .into_iter()
+        .filter(|v| {
+            mounted
+                .iter()
+                .find(|e| e.on == v.mount_point)
+                .and_then(|e| e.from.strip_prefix("/dev/"))
+                .is_some_and(|from| drive.devices.iter().any(|d| d == from))
+        })
+        .map(|v| v.name)
+        .collect()
+}
+
+/// Turns what a drive reported into its health, with a verdict.
+pub fn health_of(drive: &Drive, volumes: Vec<String>) -> DriveHealth {
+    let mut health = DriveHealth {
+        id: drive_id(&drive.model, drive.serial(), drive.size),
+        bsd_name: drive.bsd_name.clone(),
+        model: drive.model.clone(),
+        firmware: drive.firmware.clone(),
+        link: drive.link.clone(),
+        internal: drive.internal,
+        solid_state: drive.solid_state,
+        size: drive.size,
+        volumes,
+        ..DriveHealth::default()
+    };
+    let flags = match &drive.reading {
+        Reading::Nvme(log) => {
+            health.status = HealthStatus::Read;
+            fill_nvme(&mut health, log)
+        }
+        Reading::Ata { attributes, failing } => {
+            health.status = HealthStatus::Read;
+            fill_ata(&mut health, attributes, *failing)
+        }
+        Reading::Unsupported => Flags::default(),
+        Reading::Failed(message) => {
+            health.status = HealthStatus::Failed(message.clone());
+            Flags::default()
+        }
+    };
+    health.judge(flags);
+    health
+}
+
+/// The health of every physical drive.
+pub fn health() -> Result<Vec<DriveHealth>> {
+    let mounted = disk::read_filesystems()?;
+    let root = disk::startup_volume_name();
+    Ok(read_drives()?.iter().map(|d| health_of(d, volumes_on(d, &mounted, &root))).collect())
+}
+
 mod plugin {
     //! The `IOCFPlugIn` side: create the plug-in for a service, ask it for the SMART interface, read.
 
@@ -542,6 +697,57 @@ mod tests {
         .unwrap();
         let hours = table.iter().find(|a| a.id == 9).unwrap();
         assert!(hours.raw > 13_000 && hours.threshold == Some(50));
+    }
+
+    fn captured(name: &str) -> Drive {
+        let reading = match name {
+            "disk1" => Reading::Nvme(
+                parse_nvme_log(include_bytes!("../tests/fixtures/intel-macpro7-1/smart/disk1-nvme.bin")).unwrap(),
+            ),
+            _ => Reading::Ata {
+                attributes: parse_ata(
+                    include_bytes!("../tests/fixtures/intel-macpro7-1/smart/disk3-ata-data.bin"),
+                    Some(include_bytes!("../tests/fixtures/intel-macpro7-1/smart/disk3-ata-thresholds.bin")),
+                )
+                .unwrap(),
+                failing: Some(false),
+            },
+        };
+        Drive { bsd_name: name.into(), model: "Example".into(), serial: "S1".into(), reading, ..Drive::default() }
+    }
+
+    #[test]
+    fn a_real_nvme_drive_with_media_errors_asks_for_attention() {
+        let h = health_of(&captured("disk1"), vec![]);
+        assert_eq!((h.grade, h.percentage_used, h.spare_pct), (macmetry_core::Grade::Attention, Some(5), Some(100)));
+        assert_eq!(h.written_bytes, Some(49_781_512 * 512_000));
+        assert_eq!(h.temperature_c, Some(41.0));
+    }
+
+    #[test]
+    fn a_sata_drive_leaves_unknown_numbers_out() {
+        let h = health_of(&captured("disk3"), vec![]);
+        assert_eq!(h.grade, macmetry_core::Grade::Good);
+        assert_eq!((h.percentage_used, h.written_bytes, h.spare_pct), (None, None, None));
+        assert_eq!((h.temperature_c, h.reallocated_sectors), (Some(40.0), Some(0)));
+        assert!(h.attributes.iter().any(|a| a.key == "unknown"));
+        assert!(!serde_json::to_string(&h).unwrap().contains("S1"));
+    }
+
+    #[test]
+    fn volumes_are_matched_by_the_device_they_mount() {
+        let entry = |from: &str, on: &str| FsEntry {
+            from: from.into(),
+            on: on.into(),
+            fs_type: "apfs".into(),
+            block_size: 4096,
+            blocks: 10,
+            available: 5,
+            flags: libc::MNT_LOCAL as u32,
+        };
+        let mounted = [entry("/dev/disk2s4s1", "/"), entry("/dev/disk9s1", "/Volumes/Other")];
+        let drive = Drive { devices: vec!["disk0".into(), "disk2s4s1".into()], ..Drive::default() };
+        assert_eq!(volumes_on(&drive, &mounted, "Mac"), ["Mac"]);
     }
 
     #[test]
