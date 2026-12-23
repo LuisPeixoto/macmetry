@@ -5,6 +5,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Is the disk healthy?
+
+### Added
+
+- **Drive health** in **Disk > Health**: a verdict with its reason for each drive, life used, spare, temperature, bytes
+  written and errors, the raw attribute table, a daily history and a cautious lifetime estimate.
+- **Alerts** for a drive predicted to fail (on), and for wear, spare and drive temperature (off).
+- **Command line** `macmetry disk health` and the **MCP** tool `drive_health`, both without serial numbers.
+- **App icons** beside processes in Processes and in disk Activity.
+- Metrics `disk.failing_drives`, `disk.wear_pct`, `disk.spare_pct` and `temp.drive`.
+
+### Changed
+
+- The ring and block maps are drawn on a canvas, with a tooltip and keyboard focus.
+
+### Known limits
+
+- USB drives almost never report their health.
+- SATA drives often leave life used and total written as "not reported".
+- Drive health is not yet confirmed on Apple silicon hardware.
+
 ## [0.2.0] - 2026-12-23
 
 What fills the disk, and who is using it.
