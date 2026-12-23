@@ -224,7 +224,13 @@ impl Store {
         let bucket = span.div_ceil(max_points).max(base).div_ceil(base) * base;
 
         let (sql, args): (String, Vec<rusqlite::types::Value>) = if use_raw {
-            let col = column(metric);
+            // A history last written by an older version has no column for a newer metric.
+            let recorded: bool = self.conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM pragma_table_info('raw') WHERE name = ?1)",
+                [metric.key()],
+                |row| row.get(0),
+            )?;
+            let col = if recorded { column(metric) } else { "NULL".to_string() };
             (
                 format!(
                     "SELECT (ts / ?1) * ?1, AVG({col}), MIN({col}), MAX({col}) FROM raw

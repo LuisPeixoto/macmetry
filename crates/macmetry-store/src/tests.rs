@@ -254,3 +254,15 @@ fn clearing_deletes_the_history_and_it_can_start_again() {
     store.record(&snapshot(T0, 9.0)).unwrap();
     assert_eq!(store.maintain(T0 + 2 * MINUTE_MS).unwrap().minutes_added, cpu_only_metrics());
 }
+
+#[test]
+fn a_metric_an_older_history_never_recorded_has_no_points() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("h.sqlite");
+    let store = Store::open(&path).unwrap();
+    store.record(&Snapshot { timestamp_ms: T0, ..Default::default() }).unwrap();
+    store.conn.execute("ALTER TABLE raw DROP COLUMN \"power.parts\"", []).unwrap();
+    drop(store);
+    let store = Store::open_read_only(&path).unwrap();
+    assert!(store.query(Metric::PowerParts, T0, T0 + 1000, 10).unwrap().points.is_empty());
+}
