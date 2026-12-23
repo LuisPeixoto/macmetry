@@ -42,17 +42,21 @@ export function squarify(sizes: number[], area: Rect): Rect[] {
   return out;
 }
 
+/** Blocks thinner than this in either direction cannot be seen or clicked. */
+const SEEN = 3;
+
 export function tiles(root: MapNode, width: number, height: number): Tile[] {
   const out: Tile[] = [];
   const bySize = (nodes: MapNode[]) => [...nodes].sort((a, b) => b.size - a.size);
   const top = bySize(root.children);
   squarify(top.map((n) => n.size), { x: 0, y: 0, w: width, h: height }).forEach((r, i) => {
     const node = top[i];
+    if (r.w < SEEN || r.h < SEEN) return;
     out.push({ ...r, node, level: 0 });
     if (node.children.length && r.w > 90 && r.h > 70) {
       const inner = bySize(node.children);
       const area = { x: r.x + PADDING, y: r.y + HEADER, w: r.w - PADDING * 2, h: r.h - HEADER - PADDING };
-      squarify(inner.map((n) => n.size), area).forEach((c, j) => out.push({ ...c, node: inner[j], level: 1 }));
+      squarify(inner.map((n) => n.size), area).forEach((c, j) => { if (c.w >= SEEN && c.h >= SEEN) out.push({ ...c, node: inner[j], level: 1 }); });
     }
   });
   return out;

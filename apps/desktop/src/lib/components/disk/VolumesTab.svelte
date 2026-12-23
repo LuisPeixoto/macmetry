@@ -9,6 +9,8 @@
   import { C } from "../../colors.ts";
   import type { Growth } from "../../disk/types.ts";
   import Card from "../ui/Card.svelte";
+  import DataTable from "../ui/DataTable.svelte";
+  import type { Column } from "../../table.ts";
   import StatTile from "../ui/StatTile.svelte";
   import LineChart from "../charts/LineChart.svelte";
 
@@ -24,6 +26,13 @@
   });
   const biggest = $derived(Math.max(1, ...(growth?.folders.map((f) => Math.abs(f.change)) ?? [])));
   const signed = (n: number) => `${n >= 0 ? "+" : "−"}${fmt.disk(Math.abs(n))}`;
+  type Grown = Growth["folders"][number];
+  const growthColumns = $derived<Column<Grown>[]>([
+    { key: "path", label: t("disk.col.folder"), width: 420, grow: true, fixed: true, value: (f) => f.path },
+    { key: "bar", label: t("disk.col.growth_bar"), width: 180, value: (f) => Math.abs(f.change), text: (f) => signed(f.change) },
+    { key: "change", label: t("disk.col.change"), width: 110, right: true, value: (f) => f.change, text: (f) => signed(f.change) },
+    { key: "size", label: t("disk.col.size"), width: 110, right: true, value: (f) => f.size, text: (f) => fmt.disk(f.size) },
+  ]);
 </script>
 
 <div class="scroll">
@@ -51,17 +60,16 @@
         <p class="muted">{t("disk.growth_off")}</p>
       {:else if growth?.folders.length}
         <p class="muted">{t("disk.growth_total", { size: signed(growth.total_change) })}</p>
-        <table class="table">
-          <tbody>
-            {#each growth.folders as f (f.path)}
-              <tr>
-                <td class="name"><button type="button" class="link" onclick={() => store.show(f.path)}>{f.path}</button></td>
-                <td class="bar"><div class="meter"><i style="width:{(Math.abs(f.change) / biggest) * 100}%;background:{f.change >= 0 ? 'var(--accent)' : 'var(--good)'}"></i></div></td>
-                <td class="r num"><b>{signed(f.change)}</b></td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+        <DataTable id="growth" columns={growthColumns} rows={growth.folders} rowKey={(f) => f.path} sort={{ key: "change", desc: true }}
+          item={(f) => ({ path: f.path, size: f.size, name: f.path.slice(f.path.lastIndexOf("/") + 1) })} onopen={(f) => store.show(f.path)}>
+          {#snippet cell(f, c)}
+            {#if c.key === "bar"}
+              <div class="meter"><i style="width:{(Math.abs(f.change) / biggest) * 100}%;background:{f.change >= 0 ? 'var(--accent)' : 'var(--good)'}"></i></div>
+            {:else}
+              {c.text ? c.text(f) : c.value(f)}
+            {/if}
+          {/snippet}
+        </DataTable>
       {:else}
         <p class="muted">{t("disk.growth_none")}</p>
       {/if}
@@ -102,7 +110,4 @@
   .line { display: flex; align-items: baseline; gap: 10px; margin-bottom: 7px; flex-wrap: wrap; }
   .r { margin-left: auto; }
   p { margin: 0 0 8px; }
-  .table td.name { max-width: 0; width: 60%; }
-  .bar { width: 25%; }
-  .link { border: 0; background: transparent; padding: 0; cursor: pointer; }
 </style>

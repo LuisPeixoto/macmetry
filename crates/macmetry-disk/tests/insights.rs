@@ -96,3 +96,19 @@ fn the_map_search_and_forgetting_agree_with_the_tree() {
     tree.forget(&home.join("never/existed"));
     assert_eq!(tree.total(), before - size - dmg);
 }
+
+#[test]
+fn a_big_folder_of_middling_files_still_shows_them_on_the_map() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let many = root.join("outer/many");
+    std::fs::create_dir_all(&many).unwrap();
+    for i in 0..60 {
+        std::fs::write(many.join(format!("{i:02}.bin")), vec![i as u8; 1_100_000]).unwrap();
+    }
+    let tree = scan(&root, ScanOptions::default(), &Progress::default(), &AtomicBool::new(false)).unwrap();
+    let map = tree.map(0, 3).unwrap();
+    let many = &map.children[0].children[0];
+    assert_eq!(many.name, "many");
+    assert_eq!(many.children.len(), 60, "each file is 1.6% of the map, well worth showing");
+}

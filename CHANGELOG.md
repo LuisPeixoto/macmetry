@@ -11,8 +11,9 @@ What fills the disk, and who is using it.
 
 ### Added
 
-- **A disk map** as rings, blocks or a tree, with search, a list of each folder and a context menu (Finder, Quick Look,
-  copy path).
+- **A disk map** as rings, blocks or a tree, coloured by folder or by kind, with search, a list of each folder and a
+  context menu (Finder, Quick Look, copy path).
+- **Tables** that sort, filter, resize, hide columns, select several items and copy as CSV.
 - **Largest files, old files, duplicates** (compared byte by byte), **cleanup suggestions** and **what grew** since the
   previous analysis.
 - **Removing** to the Trash, or permanently after a second confirmation, with protected places that are never removed.
