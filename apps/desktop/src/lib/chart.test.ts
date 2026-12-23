@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaPath, bandPath, byteTicks, extent, lastValue, linePath, loadLevel, nearestIndex, niceStep, niceTicks, yRange } from "./chart.ts";
+import { areaPath, bandPath, byteTicks, extent, lastValue, linePath, loadLevel, nearestIndex, niceStep, niceTicks, yRange, lonePoints } from "./chart.ts";
 
 test("ticks fall on round numbers and cover the data", () => {
   assert.deepEqual(niceTicks(0, 100, 4), [0, 25, 50, 75, 100], "0..100 in quarters");
@@ -95,4 +95,11 @@ test("a band runs along the highest values and back along the lowest, once per u
   assert.equal(d, "M0.0,85.0L10.0,75.0L10.0,80.0L0.0,90.0ZM30.0,65.0L30.0,70.0Z");
   assert.equal(bandPath([], [], x, y), "");
   assert.equal(bandPath([null], [5], x, y), "", "a point with only one end is not drawn");
+});
+
+test("a value with nothing beside it is found, so it can be drawn as a dot", () => {
+  assert.deepEqual(lonePoints([5]), [0]);
+  assert.deepEqual(lonePoints([1, 2, null, 3, null, null, 4]), [3, 6]);
+  assert.deepEqual(lonePoints([1, 2, 3]), []);
+  assert.deepEqual(lonePoints([null, null]), []);
 });
