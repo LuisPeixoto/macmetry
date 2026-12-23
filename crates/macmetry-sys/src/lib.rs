@@ -19,6 +19,8 @@ pub mod cpu;
 #[cfg(target_os = "macos")]
 pub mod disk;
 #[cfg(target_os = "macos")]
+pub mod disk_activity;
+#[cfg(target_os = "macos")]
 pub mod fs_trace;
 #[cfg(target_os = "macos")]
 pub mod gpu;
@@ -34,6 +36,8 @@ pub mod mach;
 pub mod memory;
 #[cfg(target_os = "macos")]
 pub mod network;
+#[cfg(target_os = "macos")]
+pub mod open_files;
 #[cfg(target_os = "macos")]
 pub mod process;
 #[cfg(target_os = "macos")]
