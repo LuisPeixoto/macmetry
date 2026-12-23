@@ -17,6 +17,11 @@ macmetry should feel native, calm and quick to read. This page records the decis
   lines has a legend and a table view.
 - **One axis.** Measurements in different units never share a chart.
 
+## Essentials first
+
+A screen keeps what answers its question in view and puts the rest under **Details**, closed until asked for and
+remembered.
+
 ## Product design
 
 The screens of phases 4 to 10 are drawn in the [product design](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM). It is private: ask the

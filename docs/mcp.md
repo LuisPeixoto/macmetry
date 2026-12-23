@@ -35,6 +35,7 @@ itself and checked in CI so it cannot go stale.
 | `system_info` | What Mac is this, and what can it report? |
 | `snapshot` | How is it doing right now? (use `sections` to ask only for what you need) |
 | `processes` | What is using the CPU, memory or disk? |
+| `app_usage` | Which apps used the most over the last hours or days? |
 | `sensors` | Is it hot, are the fans running, is it throttling? |
 | `battery` | How is the battery? |
 | `drive_health` | Are the drives healthy? (no serial numbers) |

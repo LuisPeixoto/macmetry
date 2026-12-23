@@ -30,6 +30,9 @@ administrator rights, and macmetry says so.
 **Cached files** are memory macOS keeps only because there is room, and gives back at once when an app needs it, so a
 full bar is not a problem. Watch the **pressure** instead.
 
+Beside these, the Memory screen shows how much compressed memory holds, compressions and decompressions per second,
+swapping in and out, memory summed by app and the apps whose memory only climbed.
+
 ## Disk and network
 
 | Key | What it is |
@@ -44,6 +47,14 @@ full bar is not a problem. Watch the **pressure** instead.
 Disk sizes use 1000s, as Finder does, and memory uses 1024s, as Activity Monitor does. Network addresses appear in the
 window and the command line, and are **never** sent to an AI assistant.
 
+The Disk screen also shows, without a history key:
+
+- **Latency**: the average time one read or write took in the last interval, and **requests in flight**, the average
+  queue depth. Both are hidden when the driver does not report times.
+- **Space macOS can free**: what it would purge if something important needed it.
+- **Written per day**, from the recorded write rate (time macmetry was not running is missing), and **by app** today.
+- **Local Time Machine snapshots**, by date. macOS does not say how much space they hold, so none is shown.
+
 ## GPU, sensors and power
 
 | Key | What it is |
@@ -53,6 +64,9 @@ window and the command line, and are **never** sent to an AI assistant.
 | `fan.rpm` | The fastest fan |
 | `power.cpu`, `power.gpu`, `power.system` | Watts, where the Mac reports them |
 | `thermal.pressure` | 0 nominal, 1 moderate, 2 heavy, 3 throttling, 4 cooling down |
+
+The GPU screen also shows **Renderer** and **Tiler** use where the driver reports them (Apple silicon), use **by
+process**, and the connected displays with resolution and refresh rate. Displays' serial numbers are not read.
 
 See [Sensors, power and what each Mac can report](sensors.md) for where each one comes from.
 
@@ -64,4 +78,10 @@ power in watts, time remaining and the charger.
 ## Processes
 
 CPU is a percentage of **one core**, so 200% means two cores. Memory is the physical footprint, the figure Activity
-Monitor shows. Only the current user's processes are visible without administrator rights.
+Monitor shows. Only the current user's processes are visible without administrator rights. [Processes](processes.md)
+describes the other columns.
+
+## Beside every number
+
+Live charts and tiles say the **lowest, average, highest and direction** over the readings on screen (about five
+minutes at one a second).
