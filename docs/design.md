@@ -6,8 +6,8 @@ macmetry should feel native, calm and quick to read. This page records the decis
 
 - **A number you can trust.** Values are formatted the way macOS does (disks in 1000s, memory in 1024s). A part the Mac
   does not have is hidden, never shown as zero.
-- **Light by default, dark chosen.** From phase 4 the app opens in the light theme; dark and following the system are
-  choices in Settings. Until then the window follows the system. Each theme is its own set of colours, not an
+- **Light by default, dark chosen.** A new install opens in the light theme; dark and following the system are choices
+  in Settings, and a settings file written before this keeps what it had. Each theme is its own set of colours, not an
   inversion, and the frosted glass follows the window's own theme, so the two always agree.
 - **Calm.** Thin lines, a quiet grid, no animation on numbers that change every second. A data-driven animation
   repainted the window constantly and cost 75% of a core before it was removed (now about 18% in a debug build).
