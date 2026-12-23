@@ -4,6 +4,16 @@
 
 Every tool only reads. Start the server with `macmetry mcp`; see [the MCP guide](mcp.md).
 
+## `app_usage`: What apps used
+
+Which apps used the CPU, memory and disk over the last hours or days, from the history macmetry recorded (the app or `macmetry record` must have been running, with app history on). Without `app`, each app's totals, the biggest writers first; with it, that app over time. CPU is a percentage of one core. Only app names are recorded: no paths or arguments.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `app` | string | no | One app's name, to see it over time. Leave out for the totals of every app. |
+| `limit` | integer | no | How many apps, or points of one app, to return at most (1 to 100, default 15). |
+| `since` | string | no | How far back to look: 15m, 6h or 7d (default 24h; the history keeps 30 days). |
+
 ## `battery`: Battery
 
 The battery: charge, whether it is charging, health (maximum capacity against design), cycle count, temperature and power. A Mac without a battery says so.
@@ -40,7 +50,7 @@ The busiest processes, sorted by CPU, memory or disk use, with their CPU percent
 |---|---|---|---|
 | `filter` | string | no | Only processes whose name contains this text (case-insensitive). |
 | `limit` | integer | no | How many processes to return (1 to 100, default 15). |
-| `sort` | string | no | What to sort by: cpu, memory, disk_read, disk_write or name (default cpu). |
+| `sort` | string | no | What to sort by: cpu, memory, disk_read, disk_write, wakeups, threads, cpu_time or name (default cpu). |
 
 ## `sensors`: Temperatures, fans and power
 
