@@ -46,6 +46,11 @@ unsafe extern "C" {
 pub struct Service(IoObject);
 
 impl Service {
+    /// The registry object, for APIs that take an `io_service_t`. Valid while `self` lives.
+    pub(crate) fn raw(&self) -> u32 {
+        self.0
+    }
+
     /// The entry's name in the registry.
     pub fn name(&self) -> String {
         let mut buf = [0 as c_char; 128];
