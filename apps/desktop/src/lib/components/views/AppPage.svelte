@@ -95,7 +95,10 @@
     const signer = signatures.get(row.lead.pid, row.lead.name);
     const parts = [];
     if (row.started_ms) parts.push(t("app.open_for", { time: duration(Math.max(0, (live.snapshot?.timestamp_ms ?? 0) - row.started_ms) / 1000) }));
-    if (signer) parts.push(t("app.signed_by", { who: signer.kind === "developer" ? signer.name : t(`proc.signer.${signer.kind}`) }));
+    // Only a developer or Apple is someone who signed it; the other kinds are a state, said as it is.
+    if (signer?.kind === "developer") parts.push(t("app.signed_by", { who: signer.name }));
+    else if (signer?.kind === "apple") parts.push(t("app.signed_by", { who: t("proc.signer.apple") }));
+    else if (signer) parts.push(t(`proc.signer.${signer.kind}`));
     return parts.join(" · ");
   });
 </script>
