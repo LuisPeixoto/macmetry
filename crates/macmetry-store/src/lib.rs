@@ -20,7 +20,7 @@ mod energy;
 mod error;
 mod paths;
 
-pub use apps::{APP_RETENTION_MS, AppGrowth, AppPoint, AppTotal, DayBytes, SLOT_MS};
+pub use apps::{APP_RETENTION_MS, AppEnergy, AppGrowth, AppPoint, AppTotal, DayBytes, SLOT_MS};
 pub use drives::DRIVE_RETENTION_DAYS;
 pub use energy::{DayEnergy, ENERGY_RETENTION_MS, EnergyBasis};
 pub use error::{Result, StoreError};
@@ -118,7 +118,7 @@ impl Store {
              ) WITHOUT ROWID;",
         )?;
         self.conn.execute_batch(drives::SCHEMA)?;
-        self.conn.execute_batch(apps::SCHEMA)?;
+        self.migrate_apps()?;
         let existing: HashSet<String> = self
             .conn
             .prepare("SELECT name FROM pragma_table_info('raw')")?

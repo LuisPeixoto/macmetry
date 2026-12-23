@@ -31,6 +31,8 @@ pub struct AppGroup {
     pub disk_write_bps: f64,
     pub wakeups_per_s: f64,
     pub threads: u32,
+    /// The power of the processes that report it added up; `None` when none does.
+    pub power_w: Option<f64>,
 }
 
 /// Adds the processes of each app together, busiest by CPU first (name breaks ties). A process outside any app is its
@@ -58,6 +60,9 @@ pub fn group_by_app(processes: &[ProcessSample]) -> Vec<AppGroup> {
         group.disk_write_bps += p.disk_write_bps;
         group.wakeups_per_s += p.wakeups_per_s;
         group.threads = group.threads.saturating_add(p.threads);
+        if let Some(watts) = p.power_w {
+            *group.power_w.get_or_insert(0.0) += watts;
+        }
     }
     let mut out: Vec<AppGroup> = groups.into_iter().map(|(g, _)| g).collect();
     out.sort_by(|a, b| b.cpu_pct.total_cmp(&a.cpu_pct).then_with(|| a.name.cmp(&b.name)));
@@ -89,26 +94,31 @@ pub struct AppReading {
     /// Bytes read and written during the interval.
     pub read_bytes: u64,
     pub written_bytes: u64,
+    /// Energy used during the interval, in joules, where the Mac counts it.
+    #[serde(default)]
+    pub energy_j: Option<f64>,
 }
 
 /// How many apps are kept by each measure. A recording is meant to say who was heavy, not to list everything.
 const BY_CPU: usize = 15;
 const BY_MEMORY: usize = 15;
 const BY_DISK: usize = 10;
+const BY_POWER: usize = 10;
 
 /// One thing to rank apps by.
 type Measure = fn(&AppGroup) -> f64;
 
 /// The apps worth remembering from the processes of an interval of `seconds`: the heaviest by CPU, by memory and by
-/// disk traffic, without repeats. An app that used nothing at all is not kept.
+/// disk traffic and by power where the Mac counts it, without repeats. An app that used nothing at all is not kept.
 pub fn heaviest_apps(processes: &[ProcessSample], seconds: f64) -> Vec<AppReading> {
     let groups = group_by_app(processes);
     let mut picked: std::collections::BTreeSet<usize> = std::collections::BTreeSet::new();
-    let measures: [(Measure, usize); 4] = [
+    let measures: [(Measure, usize); 5] = [
         (|g| g.cpu_pct, BY_CPU),
         (|g| g.memory_bytes as f64, BY_MEMORY),
         (|g| g.disk_write_bps, BY_DISK),
         (|g| g.disk_read_bps, BY_DISK),
+        (|g| g.power_w.unwrap_or(0.0), BY_POWER),
     ];
     for (measure, count) in measures {
         let mut order: Vec<usize> = (0..groups.len()).filter(|&i| measure(&groups[i]) > 0.0).collect();
@@ -126,6 +136,7 @@ pub fn heaviest_apps(processes: &[ProcessSample], seconds: f64) -> Vec<AppReadin
                 memory_bytes: g.memory_bytes,
                 read_bytes: (g.disk_read_bps * seconds) as u64,
                 written_bytes: (g.disk_write_bps * seconds) as u64,
+                energy_j: g.power_w.map(|w| w * seconds),
             }
         })
         .collect()
@@ -167,6 +178,21 @@ mod tests {
         assert_eq!((groups[0].name.as_str(), groups[0].processes, groups[0].pid), ("Browser", 2, 2));
         assert_eq!((groups[0].cpu_pct, groups[0].memory_bytes), (11.0, 400));
         assert_eq!((groups[1].name.as_str(), groups[1].is_app, groups[1].processes), ("zsh", false, 2));
+    }
+
+    #[test]
+    fn power_is_added_up_only_where_it_is_reported() {
+        let mut counted = p(1, "Browser", Some("Browser"), 2.0, 100);
+        counted.power_w = Some(1.5);
+        let mut helper = p(2, "Helper", Some("Browser"), 1.0, 100);
+        helper.power_w = Some(0.5);
+        let all = [counted, helper, p(3, "zsh", None, 1.0, 10)];
+        let groups = group_by_app(&all);
+        assert_eq!(groups.iter().map(|g| g.power_w).collect::<Vec<_>>(), [Some(2.0), None]);
+        let readings = heaviest_apps(&all, 60.0);
+        let browser = readings.iter().find(|r| r.name == "Browser").unwrap();
+        assert_eq!(browser.energy_j, Some(120.0));
+        assert_eq!(readings.iter().find(|r| r.name == "zsh").unwrap().energy_j, None, "unknown, not zero");
     }
 
     #[test]
