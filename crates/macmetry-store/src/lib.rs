@@ -26,9 +26,9 @@ mod paths;
 pub use apps::{APP_RETENTION_MS, AppEnergy, AppGrowth, AppPoint, AppTotal, DayBytes, SLOT_MS};
 pub use battery::{BATTERY_RETENTION_DAYS, BatteryDay};
 pub use drives::DRIVE_RETENTION_DAYS;
-pub use energy::{DayEnergy, ENERGY_RETENTION_MS, EnergyBasis};
+pub use energy::{DayEnergy, ENERGY_RETENTION_MS, EnergyBasis, EnergyReport, MAX_REPORT_DAYS, ReportDay};
 pub use error::{Result, StoreError};
-pub use paths::{HOME_ENV, app_recording_allowed, data_dir, history_path, scans_path, settings_path};
+pub use paths::{HOME_ENV, app_recording_allowed, data_dir, energy_price, history_path, scans_path, settings_path};
 
 use macmetry_core::{Metric, Point, Series, Snapshot};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params, params_from_iter};
