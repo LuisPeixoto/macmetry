@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, Display, GpuProcess, QuitPlan, QuitSent, Signer } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -35,6 +35,7 @@ export interface Backend {
   /** `null` when the driver does not report GPU time per process. */
   gpuProcesses(): Promise<GpuProcess[] | null>;
   connectedDisplays(): Promise<Display[]>;
+  diskSummary(offsetMs: number, midnightMs: number): Promise<DiskSummary>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -67,6 +68,7 @@ async function tauriBackend(): Promise<Backend> {
     appHistory: (name, fromMs, toMs, maxPoints) => invoke("app_history", { name, fromMs, toMs, maxPoints }),
     appGrowth: (fromMs, toMs) => invoke("app_growth", { fromMs, toMs }),
     coreHeat: () => invoke("core_heat"),
+    diskSummary: (offsetMs, midnightMs) => invoke("disk_summary", { offsetMs, midnightMs }),
     gpuProcesses: () => invoke("gpu_processes"),
     connectedDisplays: () => invoke("connected_displays"),
     showMainWindow: () => invoke("show_main_window"),

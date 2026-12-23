@@ -57,7 +57,10 @@ export interface Memory {
   swap_out_bps: number;
 }
 export interface Volume { name: string; mount_point: string; fs_type: string; total: number; free: number }
-export interface DiskIo { name: string; read_bps: number; write_bps: number; read_ops: number; write_ops: number }
+export interface DiskIo {
+  name: string; read_bps: number; write_bps: number; read_ops: number; write_ops: number;
+  read_latency_ms: number | null; write_latency_ms: number | null; queue_depth: number | null;
+}
 export interface DiskStats { volumes: Volume[]; io: DiskIo[] }
 export interface NetInterface {
   name: string;
@@ -127,6 +130,14 @@ export interface ProcessSample {
 
 export interface Display { name: string; pixels: string | null; refresh_hz: number | null; connection: string | null; main: boolean }
 export interface GpuProcess { pid: number; name: string; pct: number }
+
+export interface DiskSummary {
+  purgeable: number | null;
+  snapshots: { count: number; oldest: string | null; newest: string | null } | null;
+  /** Bytes written per day, counted from 1970-01-01 in the person's time zone. */
+  days: { day: number; bytes: number }[];
+  apps: { name: string; written_bytes: number; read_bytes: number }[];
+}
 
 /** The average use of each core over one minute. */
 export interface HeatColumn { minute_ms: number; usage: number[] }

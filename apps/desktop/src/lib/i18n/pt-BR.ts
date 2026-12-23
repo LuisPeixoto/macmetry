@@ -719,6 +719,19 @@ const ptBR: Record<string, string> = {
   "gpu.resolution": "Resolução",
   "gpu.connection": "Conexão",
   "gpu.internal": "Interna",
+  "disk.free": "Livre",
+  "disk.purgeable": "o macOS pode liberar +{size}",
+  "disk.latency": "Latência",
+  "disk.queue": "{n} pedidos em andamento",
+  "disk.written_today": "Gravado hoje",
+  "disk.written_hint": "Enquanto o macmetry gravava",
+  "disk.health_tile": "Saúde",
+  "disk.per_day": "Gravado por dia",
+  "disk.by_app": "Por app, hoje",
+  "disk.snapshots": "{n} snapshots locais do Time Machine, de {oldest} a {newest}. O macOS não informa quanto espaço ocupam.",
+  "disk.no_snapshots": "Nenhum snapshot local do Time Machine.",
+  "disk.health_failing": "Trocar {n}",
+  "disk.health_hint": "Vida usada do disco mais gasto",
 };
 
 export default ptBR;

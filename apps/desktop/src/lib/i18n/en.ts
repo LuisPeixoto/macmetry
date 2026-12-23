@@ -719,6 +719,19 @@ const en: Record<string, string> = {
   "gpu.resolution": "Resolution",
   "gpu.connection": "Connection",
   "gpu.internal": "Built in",
+  "disk.free": "Free",
+  "disk.purgeable": "macOS can free +{size}",
+  "disk.latency": "Latency",
+  "disk.queue": "{n} requests in flight",
+  "disk.written_today": "Written today",
+  "disk.written_hint": "While macmetry was recording",
+  "disk.health_tile": "Health",
+  "disk.per_day": "Written per day",
+  "disk.by_app": "By app, today",
+  "disk.snapshots": "{n} local Time Machine snapshots, from {oldest} to {newest}. macOS does not say how much space they hold.",
+  "disk.no_snapshots": "No local Time Machine snapshots.",
+  "disk.health_failing": "Replace {n}",
+  "disk.health_hint": "Most worn drive's life used",
 };
 
 export default en;
