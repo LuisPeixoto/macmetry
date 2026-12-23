@@ -345,6 +345,7 @@ mod tests {
             sensors: Some(Sensors {
                 temperatures: vec![Temperature { label: "CPU die".into(), celsius: 61.0, ..Default::default() }],
                 fans: vec![Fan { rpm: 1200.0, ..Default::default() }, Fan { rpm: 1800.0, ..Default::default() }],
+                ..Default::default()
             }),
             power: Some(PowerDraw { cpu_w: Some(23.4), ..Default::default() }),
             processes: vec![ProcessSample {
