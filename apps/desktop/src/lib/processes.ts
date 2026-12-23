@@ -24,6 +24,8 @@ export interface Row {
   /** 0 when unknown. */
   started_ms: number;
   wakeups_per_s: number;
+  /** `null` where the Mac does not count energy. */
+  power_w: number | null;
   translated: boolean | null;
   threads: number;
   disk_read_bps: number;
@@ -34,11 +36,13 @@ export interface Row {
 const leaf = (p: ProcessSample): Row => ({
   key: `p${p.pid}`, name: p.name, lead: p, group: false, count: 1, cpu_pct: p.cpu_pct, memory_bytes: p.memory_bytes,
   peak_memory_bytes: p.peak_memory_bytes, cpu_time_ms: p.cpu_time_ms, started_ms: p.started_ms,
-  wakeups_per_s: p.wakeups_per_s, translated: p.translated, threads: p.threads, disk_read_bps: p.disk_read_bps,
+  wakeups_per_s: p.wakeups_per_s, power_w: p.power_w, translated: p.translated, threads: p.threads, disk_read_bps: p.disk_read_bps,
   disk_write_bps: p.disk_write_bps, children: [],
 });
 
 const sum = (list: ProcessSample[], of: (p: ProcessSample) => number) => list.reduce((a, p) => a + of(p), 0);
+/** The power of those that report it; `null` when none does. */
+const power = (list: ProcessSample[]) => (list.every((p) => p.power_w === null) ? null : sum(list, (p) => p.power_w ?? 0));
 
 /** One row per app, holding its processes. A process outside any app, or alone in one, is a row of its own. */
 function byApp(processes: readonly ProcessSample[]): Row[] {
@@ -60,7 +64,7 @@ function byApp(processes: readonly ProcessSample[]): Row[] {
       key: `a${app}`, name: app, lead, group: true, count: list.length,
       cpu_pct: sum(list, (p) => p.cpu_pct), memory_bytes: sum(list, (p) => p.memory_bytes), peak_memory_bytes: null,
       cpu_time_ms: sum(list, (p) => p.cpu_time_ms), started_ms: lead.started_ms,
-      wakeups_per_s: sum(list, (p) => p.wakeups_per_s), translated, threads: sum(list, (p) => p.threads),
+      wakeups_per_s: sum(list, (p) => p.wakeups_per_s), power_w: power(list), translated, threads: sum(list, (p) => p.threads),
       disk_read_bps: sum(list, (p) => p.disk_read_bps), disk_write_bps: sum(list, (p) => p.disk_write_bps),
       children: list.map(leaf),
     });

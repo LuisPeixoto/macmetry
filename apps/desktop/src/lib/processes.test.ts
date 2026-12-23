@@ -5,7 +5,7 @@ import type { ProcessSample } from "./types.ts";
 
 const p = (pid: number, ppid: number, app: string | null, over: Partial<ProcessSample> = {}): ProcessSample => ({
   pid, ppid, app, name: `p${pid}`, user: "luis", cpu_pct: 1, memory_bytes: 100, threads: 1, disk_read_bps: 0,
-  disk_write_bps: 0, started_ms: 1000 * pid, cpu_time_ms: 10, peak_memory_bytes: 150, wakeups_per_s: 2,
+  disk_write_bps: 0, started_ms: 1000 * pid, cpu_time_ms: 10, peak_memory_bytes: 150, wakeups_per_s: 2, power_w: null,
   translated: null, path: null, ...over,
 });
 const keys = (rows: Row[]): string[] => rows.map((r) => r.key);
@@ -44,4 +44,10 @@ test("the list is one row for each process", () => {
 test("the location of a program in an app is the app", () => {
   assert.equal(location("/Applications/A.app/Contents/MacOS/A"), "/Applications/A.app");
   assert.equal(location("/usr/libexec/thing"), "/usr/libexec/thing");
+});
+
+test("power is added up where it is reported and stays unknown where none is", () => {
+  const rows = rowsFor([p(1, 0, "A", { power_w: 1.5 }), p(2, 0, "A"), p(3, 0, "B"), p(4, 0, "B")], "apps");
+  assert.equal(findRow(rows, "aA")!.power_w, 1.5);
+  assert.equal(findRow(rows, "aB")!.power_w, null, "not 0 W");
 });

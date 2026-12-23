@@ -66,6 +66,8 @@ function details(name: string, i: number, t: number, m3: boolean, memory: number
     cpu_time_ms: (20 - i) * 421_000,
     peak_memory_bytes: Math.round(memory * (1.1 + (i % 4) * 0.2)),
     wakeups_per_s: (i * 37) % 420,
+    // Only Apple silicon counts the energy of each process.
+    power_w: m3 ? Math.round((6 / (i + 1)) * 100) / 100 : null,
     translated: m3 ? name === "Spotify" : null,
     app,
     path: app ? `/Applications/${app}.app/Contents/MacOS/${name}` : `/usr/libexec/${name}`,
@@ -238,7 +240,7 @@ export class MockBackend {
     for (let ts = Math.ceil(fromMs / step) * step, i = 0; ts <= toMs; ts += step, i++) {
       const cpu = 4 + 30 * noise(ts, seed) ** 3;
       const memory = (600 + i * 2 + 80 * noise(ts, seed + 1)) * MB;
-      points.push({ ts_ms: ts, cpu_avg: cpu, cpu_max: cpu * 1.6, memory_avg: memory, memory_max: Math.round(memory * 1.1), read_bytes: Math.round(noise(ts, 3) * 20 * MB), written_bytes: Math.round(noise(ts, 4) * 40 * MB) });
+      points.push({ ts_ms: ts, cpu_avg: cpu, cpu_max: cpu * 1.6, memory_avg: memory, memory_max: Math.round(memory * 1.1), read_bytes: Math.round(noise(ts, 3) * 20 * MB), written_bytes: Math.round(noise(ts, 4) * 40 * MB), energy_j: this.profile === "m3" ? (cpu / 100) * 5 * (step / 1000) : null });
     }
     return points;
   }

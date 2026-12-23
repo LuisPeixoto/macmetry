@@ -50,6 +50,13 @@ export const temperature = (v: number | null | undefined, locale: Locale = "en")
 export const watts = (v: number | null | undefined, locale: Locale = "en") =>
   typeof v === "number" && Number.isFinite(v) ? `${num(v, Math.abs(v) < 10 ? 1 : 0, locale)} W` : "–";
 
+/** Energy given in joules, as watt-hours, or kilowatt-hours from 1 kWh up. */
+export const energy = (joules: number | null | undefined, locale: Locale = "en") => {
+  if (typeof joules !== "number" || !Number.isFinite(joules)) return "–";
+  const wh = joules / 3600;
+  return wh >= 1000 ? `${num(wh / 1000, 2, locale)} kWh` : `${num(wh, Math.abs(wh) < 10 ? 1 : 0, locale)} Wh`;
+};
+
 export const rpm = (v: number | null | undefined, locale: Locale = "en") =>
   typeof v === "number" && Number.isFinite(v) ? `${num(v, 0, locale)} rpm` : "–";
 

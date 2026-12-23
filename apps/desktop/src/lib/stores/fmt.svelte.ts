@@ -13,6 +13,7 @@ export const fmt = {
   rate: (v: number | null | undefined) => f.rate(v, i18n.locale),
   temp: (v: number | null | undefined) => f.temperature(v, i18n.locale),
   watts: (v: number | null | undefined) => f.watts(v, i18n.locale),
+  energy: (joules: number | null | undefined) => f.energy(joules, i18n.locale),
   rpm: (v: number | null | undefined) => f.rpm(v, i18n.locale),
   freq: (v: number | null | undefined) => f.frequency(v, i18n.locale),
   duration: f.duration,

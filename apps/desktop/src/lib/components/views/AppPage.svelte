@@ -87,6 +87,8 @@
   const step = $derived(appStep(until - rangeMs, until, POINTS));
   const peak = $derived(history.length ? Math.max(row?.memory_bytes ?? 0, ...history.map((p) => p.memory_max)) : null);
   const bytes = $derived(since(today, 0));
+  const counted = $derived(today.filter((p) => p.energy_j !== null));
+  const joules = $derived(counted.reduce((a, p) => a + (p.energy_j ?? 0), 0));
   const recording = $derived(settings.value.record_history && settings.value.record_apps);
   const top = $derived(Math.max(1, ...processes.map((p) => p.memory_bytes)));
 
@@ -122,6 +124,8 @@
       <Card><StatTile label={t("app.memory_now")} value={row ? fmt.bytes(row.memory_bytes) : "–"} hint={peak === null ? undefined : t("app.peak", { value: fmt.bytes(peak) })} /></Card>
       <Card><StatTile label={t("app.written_today")} value={today.length ? fmt.disk(bytes.written) : "–"} /></Card>
       <Card><StatTile label={t("app.read_today")} value={today.length ? fmt.disk(bytes.read) : "–"} /></Card>
+      {#if row && row.power_w !== null}<Card><StatTile label={t("app.power_now")} value={fmt.watts(row.power_w)} /></Card>{/if}
+      {#if counted.length}<Card><StatTile label={t("app.energy_today")} value={fmt.energy(joules)} /></Card>{/if}
     </div>
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
