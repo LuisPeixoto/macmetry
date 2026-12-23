@@ -3,10 +3,16 @@
   import Gauge from "../charts/Gauge.svelte";
   import Spark from "../charts/Spark.svelte";
   import Icon from "./Icon.svelte";
+  import RangeLine from "./RangeLine.svelte";
   import type { Value } from "../../chart.ts";
+  import type { Unit } from "../../types.ts";
 
-  let { title, icon, value, big, hint, hint2, spark, color = "var(--s1)", onopen, warn = true }: {
+  let { title, icon, value, big, hint, hint2, spark, color = "var(--s1)", onopen, warn = true, unit, of }: {
     title: string; icon: string; value: number | null; big: string; hint?: string; hint2?: string; spark: Value[]; color?: string; onopen?: () => void; warn?: boolean;
+    /** The unit of `spark`; with it the card says its lowest, average, highest and direction. */
+    unit?: Unit;
+    /** What `spark` measures, when the card's headline is about something else. */
+    of?: string;
   } = $props();
 </script>
 
@@ -20,6 +26,7 @@
     </div>
   </div>
   <div class="spark"><Spark values={spark} {color} max={warn ? 100 : undefined} /></div>
+  {#if unit}<div class="muted hint">{of ? `${of}: ` : ""}<RangeLine values={spark} {unit} /></div>{/if}
 </button>
 
 <style>

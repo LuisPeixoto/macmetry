@@ -9,6 +9,7 @@
   import GaugeCard from "../ui/GaugeCard.svelte";
   import StatTile from "../ui/StatTile.svelte";
   import LineChart from "../charts/LineChart.svelte";
+  import RangeLine from "../ui/RangeLine.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
 
   const s = $derived(live.snapshot);
@@ -39,25 +40,25 @@
       {#if s?.cpu}
         <GaugeCard title={t("nav.cpu")} icon="cpu" value={s.cpu.total_pct} big={fmt.percent(s.cpu.total_pct)} color={C.cpu}
           hint="{t('overview.load')} {fmt.num(s.cpu.load_average[0], 2)}" hint2={s.cpu.frequency_mhz ? fmt.freq(s.cpu.frequency_mhz) : undefined}
-          spark={series["cpu.total"] ?? []} onopen={() => nav.go("cpu")} />
+          spark={series["cpu.total"] ?? []} unit="percent" onopen={() => nav.go("cpu")} />
       {/if}
       {#if s?.memory}
         {@const pct = s.memory.total ? (s.memory.used / s.memory.total) * 100 : 0}
         <GaugeCard title={t("nav.memory")} icon="memory" value={pct} big={fmt.percent(pct)} color={C.memory}
           hint="{fmt.bytes(s.memory.used)} / {fmt.bytes(s.memory.total)}" hint2="{t('overview.pressure')}: {memPressureName}"
-          spark={series["memory.used_pct"] ?? []} onopen={() => nav.go("memory")} />
+          spark={series["memory.used_pct"] ?? []} unit="percent" onopen={() => nav.go("memory")} />
       {/if}
       {#if gpu}
         <GaugeCard title={t("nav.gpu")} icon="gpu" value={gpu.utilization_pct} big={fmt.percent(gpu.utilization_pct)} color={C.gpu}
           hint={gpu.name} hint2={gpu.memory_used !== null ? (gpu.memory_total ? t("overview.vram", { used: fmt.bytes(gpu.memory_used), total: fmt.bytes(gpu.memory_total) }) : fmt.bytes(gpu.memory_used)) : undefined}
-          spark={series["gpu.utilization"] ?? []} onopen={() => nav.go("gpu")} />
+          spark={series["gpu.utilization"] ?? []} unit="percent" onopen={() => nav.go("gpu")} />
       {/if}
       {#if startup}
         {@const used = startup.total ? ((startup.total - startup.free) / startup.total) * 100 : 0}
         <GaugeCard title={t("nav.disk")} icon="disk" value={used} big={fmt.percent(used)} color={C.diskRead} warn={false}
           hint={t("overview.free_of", { free: fmt.disk(startup.free), total: fmt.disk(startup.total) })}
           hint2="{t('overview.read')} {fmt.rate(sum((d) => d.read_bps))} · {t('overview.write')} {fmt.rate(sum((d) => d.write_bps))}"
-          spark={series["disk.read_bps"] ?? []} onopen={() => nav.go("disk")} />
+          spark={series["disk.read_bps"] ?? []} unit="bytes_per_second" of={t("overview.read")} onopen={() => nav.go("disk")} />
       {/if}
     </div>
 
@@ -72,6 +73,8 @@
             { key: "rx", label: t("overview.download"), color: C.netDown, values: series["net.rx_bps"] ?? [] },
             { key: "tx", label: t("overview.upload"), color: C.netUp, values: series["net.tx_bps"] ?? [] },
           ]} />
+        <p class="range-of muted">{t("overview.download")}: <RangeLine values={series["net.rx_bps"] ?? []} unit="bytes_per_second" floor={1024} /></p>
+        <p class="range-of muted">{t("overview.upload")}: <RangeLine values={series["net.tx_bps"] ?? []} unit="bytes_per_second" floor={1024} /></p>
       </Card>
 
       {#if hasHeat}
@@ -94,6 +97,7 @@
           <div class="spark2">
             <LineChart times={timesNow} height={92} unit="celsius" legend={false} table={false} fill={false} label={t("metric.temp.max")}
               series={[{ key: "t", label: t("metric.temp.max"), color: C.temperature, values: series["temp.max"] ?? [] }]} />
+            <RangeLine values={series["temp.max"] ?? []} unit="celsius" />
           </div>
         </Card>
       {/if}
@@ -123,6 +127,7 @@
   @media (max-width: 1100px) { .two { grid-template-columns: 1fr; } }
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .spark2 { margin-top: 14px; }
+  .range-of { margin: 6px 0 0; font-size: 12px; }
   .chip { display: inline-block; width: 9px; height: 9px; border-radius: 3px; }
   .row b { color: var(--text); font-weight: 600; margin-left: 2px; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
