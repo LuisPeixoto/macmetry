@@ -46,10 +46,11 @@ permanently** is a separate button with a second confirmation and cannot be undo
 
 These are never removed: the system folders, the root of any volume, your home folder and its standard folders, your
 `~/Library` (except caches, logs, DerivedData and simulators), `.ssh`, `.gnupg`, macmetry's own data, and any folder
-that holds one of them. Something that changed after you confirmed is left alone. In duplicates, one copy of each group
+that holds one of them. An item that was replaced after you confirmed, or a file that changed, is left alone. A folder
+goes with whatever is inside it at that moment. In duplicates, one copy of each group
 always stays, and the copies are compared again before you confirm.
 
 ## What grew
 
-After each analysis, macmetry remembers the sizes and paths of the large folders in `scans.sqlite` (up to 20 analyses).
+After each analysis in the app, macmetry remembers the sizes and paths of the large folders in `scans.sqlite` (up to 20 analyses).
 Turn it off or erase it in **Settings > Disk analysis**.

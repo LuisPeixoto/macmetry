@@ -39,11 +39,12 @@ password window of macOS itself (`osascript ... with administrator privileges`),
 The command has fixed arguments; the only variable part is the path of a socket macmetry creates, which is refused if it
 holds any character outside a short list. The output is piped by `nc` to that socket, root writes no file, and the app
 accepts the connection only from a root peer. The trace ends on Stop, on leaving the tab, when nothing reads it for 10
-seconds, on quit, and after 10 minutes. File names are shown and dropped, never stored.
+seconds, on quit, and after 10 minutes. File names are shown and dropped, never stored. A program already running as you could, in that moment, take the
+socket's place and receive the names being traced, those of other users' processes included.
 
 **Removing files.** Only the desktop app removes anything, after you confirm a list. The confirmation is a random,
-single-use token that expires in 5 minutes and is bound to those exact items. Each item is checked again by device,
-inode and modification time, then moved to the Trash or, after a second confirmation, deleted. Protected places are
+single-use token that expires in 5 minutes and is bound to those exact items. Each item is checked again by device and
+inode, and files also by modification time (a folder is removed with whatever it then holds), then moved to the Trash or, after a second confirmation, deleted. Protected places are
 recognised by file identity, not by their spelling, and symbolic links are never followed. A program running as you that
 swaps folders in the instant between the check and the removal is not defended against: it could already remove your
 files itself.
