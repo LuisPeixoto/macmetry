@@ -10,10 +10,13 @@
 //!
 //! Raw rows older than [`RAW_RETENTION_MS`] and minutes older than [`MINUTE_RETENTION_MS`] are deleted by
 //! [`Store::maintain`], which aggregates first so nothing is lost on the way.
+//! - `drive_days`: one row per drive and day for the health history, kept for [`DRIVE_RETENTION_DAYS`].
 
+mod drives;
 mod error;
 mod paths;
 
+pub use drives::DRIVE_RETENTION_DAYS;
 pub use error::{Result, StoreError};
 pub use paths::{HOME_ENV, data_dir, history_path, scans_path};
 
@@ -108,6 +111,7 @@ impl Store {
                  PRIMARY KEY (ts, metric)
              ) WITHOUT ROWID;",
         )?;
+        self.conn.execute_batch(drives::SCHEMA)?;
         let existing: HashSet<String> = self
             .conn
             .prepare("SELECT name FROM pragma_table_info('raw')")?
@@ -250,6 +254,7 @@ impl Store {
     pub fn clear(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM raw; DELETE FROM minutes; DELETE FROM meta WHERE key = 'aggregated_to';")?;
+        self.conn.execute_batch("DELETE FROM drive_days;")?;
         // Hand the freed pages back to the file system so the history really shrinks.
         self.conn.execute_batch("VACUUM;")?;
         Ok(())
