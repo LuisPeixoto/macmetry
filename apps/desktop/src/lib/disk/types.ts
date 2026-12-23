@@ -27,5 +27,5 @@ export type RemoveMode = "trash" | "permanent";
 export interface Outcome { path: string; error: string | null; refusal: Refusal | null; size: number }
 export type Service = "spotlight" | "time_machine" | "photos" | "icloud" | "kernel" | "security" | "file_events" | "software_update" | "media_analysis";
 export interface DiskProcess { title: string; name: string; pid: number; processes: number; service: Service | null; read_bps: number; write_bps: number; files: string[] }
-export interface FileEvent { time: string; process: string; op: "read" | "write"; source: "disk" | "cache"; bytes: number; path: string }
+export interface FileEvent { time: string; process: string; op: "read" | "write"; source: "disk" | "cache"; bytes: number; path: string; service: Service | null }
 export interface TraceStatus { running: boolean; left: number; events: FileEvent[]; error: string | null; end: "cancelled" | "time_up" | "stopped" | null }

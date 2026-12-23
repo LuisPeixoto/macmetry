@@ -116,14 +116,14 @@ export class MockDisk implements DiskBackend {
   async openFullAccess() {}
   async activity(): Promise<DiskProcess[]> {
     const p = (title: string, name: string, pid: number, read: number, write: number, files: string[]): DiskProcess => ({ title, name, pid, processes: 1, service: null, read_bps: read * 1e6, write_bps: write * 1e6, files });
-    return [p("clang · mobile-app", "clang", 4102, 31, 12.4, ["/Users/demo/Library/Developer/Xcode/DerivedData/mobile-app/Build"]), p("Node · web-shop (next)", "node", 2291, 9.8, 3.1, ["/Users/demo/Projects/web-shop/.next/cache/client.pack"]), p("Editor", "Editor Helper", 981, 4.2, 1.6, ["/Users/demo/Projects/web-shop/src/index.tsx"])];
+    return [{ ...p("mds_stores", "mds_stores", 310, 2.2, 5.5, ["/System/Volumes/Data/.Spotlight-V100/Store-V2/0.indexGroups"]), service: "spotlight", processes: 3 }, p("clang · mobile-app", "clang", 4102, 31, 12.4, ["/Users/demo/Library/Developer/Xcode/DerivedData/mobile-app/Build"]), p("Node · web-shop (next)", "node", 2291, 9.8, 3.1, ["/Users/demo/Projects/web-shop/.next/cache/client.pack"]), p("Editor", "Editor Helper", 981, 4.2, 1.6, ["/Users/demo/Projects/web-shop/src/index.tsx"])];
   }
   async traceStart() { this.trace = 1; }
   async traceStop() { this.trace = 0; }
   async traceRead(): Promise<TraceStatus> {
     if (!this.trace) return { running: false, left: 0, events: [], error: null, end: "stopped" };
     const n = this.trace++;
-    const e = (process: string, op: "read" | "write", path: string, bytes: number, source: "disk" | "cache") => ({ time: `14:32:0${n % 10}.412000`, process, op, path, bytes, source });
+    const e = (process: string, op: "read" | "write", path: string, bytes: number, source: "disk" | "cache") => ({ time: `14:32:0${n % 10}.412000`, process, op, path, bytes, source, service: process === "mds_stores" ? "spotlight" as const : process === "backupd" ? "time_machine" as const : null });
     return { running: true, left: 600 - n, error: null, end: null, events: [e("mds_stores", "write", "/System/Volumes/Data/.Spotlight-V100/Store-V2/0.indexGroups", 2_100_000, "disk"), e("backupd", "read", "/Users/demo/Movies/final-render.mov", 8_000_000, "disk"), e("node", "read", "/Users/demo/Projects/web-shop/node_modules/react/index.js", 4096, "cache")] };
   }
 }
