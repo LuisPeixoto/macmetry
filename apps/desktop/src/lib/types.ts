@@ -119,6 +119,7 @@ export interface Snapshot {
   power: PowerDraw | null;
   battery: Battery | null;
   processes: ProcessSample[];
+  drive_health?: { failing: number; worst_used_pct: number | null; lowest_spare_pct: number | null; hottest_c: number | null } | null;
 }
 
 export interface Capabilities {
@@ -182,6 +183,7 @@ export interface Settings {
   notifications: boolean;
   remember_scans: boolean;
   alerts: Rule[];
+  presets_version: number;
 }
 
 export interface AlertEvent {
