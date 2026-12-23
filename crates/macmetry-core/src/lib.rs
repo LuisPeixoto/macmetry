@@ -12,6 +12,7 @@ pub mod rates;
 pub mod ring;
 pub mod series;
 pub mod timespec;
+pub mod trend;
 pub mod units;
 
 pub use activity::{DiskProcess, FileEvent, FileOp, IoSource, Service};
