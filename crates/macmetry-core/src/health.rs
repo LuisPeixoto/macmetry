@@ -52,6 +52,25 @@ pub enum Reason {
 }
 
 impl Reason {
+    /// What it means, in English. The app writes its own, translated.
+    pub fn sentence(self) -> &'static str {
+        use Reason::*;
+        match self {
+            DriveSaysFailing => "the drive says it is failing",
+            SpareBelowThreshold => "the spare space is below the maker's threshold",
+            ReadOnly => "the drive has turned read-only",
+            ReliabilityDegraded => "the drive reports degraded reliability",
+            AttributeBelowThreshold => "an attribute that predicts failure reached its threshold",
+            WornOut => "it has used all of its rated life",
+            WearHigh => "it has used most of its rated life",
+            SpareLow => "the spare space is getting low",
+            MediaErrors => "it has had errors reading or writing its cells",
+            ReallocatedSectors => "it has moved bad sectors to spare ones",
+            PendingSectors => "some sectors cannot be read and wait to be moved",
+            Hot => "it is hot",
+        }
+    }
+
     fn grade(self) -> Grade {
         use Reason::*;
         match self {
