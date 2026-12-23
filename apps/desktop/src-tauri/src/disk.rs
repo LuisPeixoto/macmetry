@@ -255,6 +255,20 @@ pub async fn disk_folder(disk: State<'_, DiskState>, id: u32, expand: bool) -> R
     })?
 }
 
+/// Which of these may not be removed.
+#[tauri::command]
+pub async fn disk_locked(disk: State<'_, DiskState>, paths: Vec<String>) -> Result<Vec<String>, String> {
+    let remover = disk.remover.lock();
+    Ok(paths.into_iter().take(2000).filter(|p| remover.refusal(p).is_some()).collect())
+}
+
+/// The folder to open to see this path: itself when it is a folder, else the one holding it.
+#[tauri::command]
+pub async fn disk_find(disk: State<'_, DiskState>, path: String) -> Result<Option<u32>, String> {
+    let path = Path::new(&path);
+    with_tree(&disk, |tree| tree.find(path).or_else(|| path.parent().and_then(|p| tree.find(p))))
+}
+
 #[tauri::command]
 pub async fn disk_search(disk: State<'_, DiskState>, text: String) -> Result<Vec<Entry>, String> {
     with_tree(&disk, |tree| tree.search(&text, 100))

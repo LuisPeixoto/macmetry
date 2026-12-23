@@ -46,6 +46,8 @@ pub fn run() {
             disk::disk_choose_folder,
             disk::disk_folder,
             disk::disk_search,
+            disk::disk_locked,
+            disk::disk_find,
             disk::disk_files,
             disk::disk_cleanup,
             disk::disk_duplicates_start,

@@ -5,6 +5,7 @@
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
   import { getBackend } from "../../api.ts";
+  import { getDisk } from "../../disk/api.ts";
   import type { HistoryStats, Settings } from "../../types.ts";
   import Card from "../ui/Card.svelte";
   import Toggle from "../ui/Toggle.svelte";
@@ -29,6 +30,12 @@
     try { stats = await (await getBackend()).historyStats(); } catch { stats = null; }
   }
   onMount(refreshStats);
+
+  let forgotten = $state(false);
+  async function forget() {
+    try { await (await getDisk()).historyClear(); forgotten = true; }
+    catch (e) { error = String(e); }
+  }
 
   async function wipe() {
     if (!confirming) { confirming = true; return; }
@@ -68,6 +75,13 @@
       </SettingRow>
       <SettingRow label={t("settings.record")} description={t("settings.record_text")}>
         <Toggle label={t("settings.record")} checked={s.record_history} onchange={(v) => set({ record_history: v })} />
+      </SettingRow>
+    </Card>
+
+    <Card title={t("settings.disk")} icon="disk">
+      <SettingRow label={t("settings.remember")} description={t("settings.remember_text")}>
+        <Button disabled={forgotten} onclick={forget}>{forgotten ? t("settings.forgotten") : t("settings.forget")}</Button>
+        <Toggle label={t("settings.remember")} checked={s.remember_scans} onchange={(v) => set({ remember_scans: v })} />
       </SettingRow>
     </Card>
 
