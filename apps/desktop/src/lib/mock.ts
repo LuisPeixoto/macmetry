@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  Snapshot, SystemInfo,
+  Snapshot, SystemInfo, DriveReport,
 } from "./types.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -119,6 +119,34 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
   };
 }
 
+/** Invented drives, one for each case the Health tab has to show. */
+export function mockDrives(profile: Profile): DriveReport[] {
+  const today = Math.floor(Date.now() / 86_400_000);
+  const history = (days: number, written: number, used: number) =>
+    Array.from({ length: days }, (_, i) => ({ day: today - days + 1 + i, written_bytes: written - (days - 1 - i) * 24e9 - ((i * 7) % 11) * 1e9, percentage_used: used, spare_pct: 100, media_errors: 0 }));
+  const attr = (key: string, raw: string, id: number | null = null, current: number | null = null, threshold: number | null = null) =>
+    ({ id, key, current, worst: current, threshold, raw });
+  const nvme: DriveReport = {
+    id: "a1", bsd_name: "disk0", model: "Example NVMe 1TB", firmware: "1.0", link: "PCI-Express", internal: true, solid_state: true, size: 1_000_204_886_016,
+    volumes: ["Macintosh HD"], status: { kind: "read" }, percentage_used: 7, spare_pct: 100, spare_threshold_pct: 10, temperature_c: 41,
+    written_bytes: 38.4e12, read_bytes: 51.2e12, power_on_hours: 5210, power_cycles: 812, unsafe_shutdowns: 14, media_errors: 0,
+    reallocated_sectors: null, pending_sectors: null, grade: "good", reasons: [],
+    attributes: [attr("critical_warning", "0x00"), attr("temperature_k", "314"), attr("spare", "100%"), attr("percentage_used", "7%"), attr("media_errors", "0")],
+    history: history(45, 38.4e12, 7), lifetime: { bytes_per_day: 24e9, days_left: 21_000 },
+  };
+  if (profile === "m3") return [nvme];
+  const empty = { percentage_used: null, spare_pct: null, spare_threshold_pct: null, written_bytes: null, read_bytes: null, reallocated_sectors: null, pending_sectors: null };
+  return [
+    nvme,
+    { ...nvme, id: "a2", bsd_name: "disk1", model: "Example NVMe 256GB", size: 256_060_514_304, volumes: ["Work"], percentage_used: 86, spare_pct: 17, grade: "attention", reasons: ["wear_high", "spare_low"], history: history(3, 25e12, 86), lifetime: null },
+    {
+      ...nvme, ...empty, id: "a3", bsd_name: "disk2", model: "Example SATA SSD", link: "SATA", volumes: ["Data"], temperature_c: 39, power_on_hours: 13_800, power_cycles: 3880, unsafe_shutdowns: 80, media_errors: 0, reallocated_sectors: 0, pending_sectors: 0,
+      attributes: [attr("reallocated", "0", 5, 100, 50), attr("power_on_hours", "13800", 9, 100, 0), attr("unknown", "337086", 241, 100, 0)], history: history(20, 0, 0).map((d) => ({ ...d, written_bytes: null, percentage_used: null })), lifetime: null,
+    },
+    { ...nvme, ...empty, id: "a4", bsd_name: "disk4", model: "Example USB disk", link: "USB", internal: false, volumes: ["Backup"], status: { kind: "unsupported" }, temperature_c: null, power_on_hours: null, power_cycles: null, unsafe_shutdowns: null, media_errors: null, attributes: [], grade: "unknown", history: [], lifetime: null },
+  ];
+}
+
 export class MockBackend {
   private settings: Settings = defaultSettings();
   private listeners = new Set<(s: Snapshot) => void>();
@@ -138,6 +166,7 @@ export class MockBackend {
     const p = PROFILES[this.profile];
     return { version: "0.2.0", system: p.system, capabilities: p.capabilities, metrics: METRICS, data_dir: "~/Library/Application Support/macmetry" };
   }
+  async driveHealth() { return mockDrives(this.profile); }
   async latest() { return snapshotAt(this.profile, Date.now()); }
   async recent(count: number): Promise<LivePoint[]> {
     const now = Date.now();
