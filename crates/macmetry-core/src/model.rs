@@ -279,6 +279,18 @@ pub struct Fan {
 pub struct Sensors {
     pub temperatures: Vec<Temperature>,
     pub fans: Vec<Fan>,
+    /// Voltages in volts and currents in amperes, when the SMC has keys for them.
+    pub voltages: Vec<Electrical>,
+    pub currents: Vec<Electrical>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Electrical {
+    /// The raw SMC key.
+    pub key: String,
+    pub label: String,
+    pub value: f64,
 }
 
 impl Sensors {

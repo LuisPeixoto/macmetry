@@ -6,7 +6,7 @@
 
 use crate::error::{Result, SysError};
 use crate::smc::{Smc, decode};
-use macmetry_core::{Fan, SensorKind, Sensors, Temperature};
+use macmetry_core::{Electrical, Fan, SensorKind, Sensors, Temperature};
 
 /// Temperatures outside this range are the SMC saying "no sensor here" (0) or a sentinel, not a reading.
 const PLAUSIBLE: std::ops::RangeInclusive<f64> = 1.0..=125.0;
@@ -123,11 +123,46 @@ pub fn discover_temperatures(rows: &[DumpRow]) -> Vec<TempSensor> {
         .collect()
 }
 
+/// Readings outside these ranges are a key that means something else, or "nothing here".
+const PLAUSIBLE_VOLTS: std::ops::RangeInclusive<f64> = 0.05..=60.0;
+const PLAUSIBLE_AMPS: std::ops::RangeInclusive<f64> = 0.01..=200.0;
+
+/// The name of a voltage (`V…`) or current (`I…`) key; keys the catalog does not know are shown as they are.
+pub fn electrical_label(key: &str) -> String {
+    match key {
+        "VC0C" | "IC0C" => "CPU core",
+        "VG0C" | "IG0C" => "GPU core",
+        "VD0R" | "ID0R" => "DC input",
+        "VM0R" | "IM0R" => "Memory",
+        "VP0R" | "IPBR" => "Battery",
+        _ => key,
+    }
+    .to_string()
+}
+
+/// Chooses the voltage or current keys: the given first letter, a number type and a plausible reading now.
+pub fn discover_electrical(rows: &[DumpRow], letter: char, plausible: &std::ops::RangeInclusive<f64>) -> Vec<String> {
+    let mut keys: Vec<String> = rows
+        .iter()
+        .filter(|(key, kind, value)| {
+            key.len() == 4
+                && key.starts_with(letter)
+                && (kind.starts_with(b"sp") || kind.starts_with(b"fp") || kind == b"flt ")
+                && value.is_some_and(|v| plausible.contains(&v))
+        })
+        .map(|(key, _, _)| key.clone())
+        .collect();
+    keys.sort();
+    keys
+}
+
 /// Reads sensors from the SMC. Discovery runs once; each sample reads only the chosen keys.
 pub struct SensorCollector {
     smc: Smc,
     temperatures: Vec<TempSensor>,
     fan_count: u32,
+    voltage_keys: Vec<String>,
+    current_keys: Vec<String>,
     power_key: Option<&'static str>,
 }
 
@@ -142,7 +177,7 @@ impl SensorCollector {
         let rows: Vec<DumpRow> = smc
             .keys()?
             .into_iter()
-            .filter(|k| k.starts_with('T'))
+            .filter(|k| k.starts_with(['T', 'V', 'I']))
             .filter_map(|key| {
                 let (kind, bytes) = smc.read_bytes(&key).ok()?;
                 let value = decode(&kind.data_type, &bytes);
@@ -150,12 +185,14 @@ impl SensorCollector {
             })
             .collect();
         let temperatures = discover_temperatures(&rows);
+        let voltage_keys = discover_electrical(&rows, 'V', &PLAUSIBLE_VOLTS);
+        let current_keys = discover_electrical(&rows, 'I', &PLAUSIBLE_AMPS);
         let fan_count = smc.read_number("FNum").map(|n| n as u32).unwrap_or(0).min(16);
         let power_key = SYSTEM_POWER_KEYS.iter().copied().find(|k| smc.read_number(k).is_ok_and(|w| w > 0.0));
         if temperatures.is_empty() && fan_count == 0 && power_key.is_none() {
             return Err(SysError::Unsupported("Temperature and fan sensors"));
         }
-        Ok(Self { smc, temperatures, fan_count, power_key })
+        Ok(Self { smc, temperatures, fan_count, voltage_keys, current_keys, power_key })
     }
 
     pub fn sample(&self) -> Result<(Sensors, Option<f64>)> {
@@ -181,7 +218,17 @@ impl SensorCollector {
             })
             .collect();
         let power = self.power_key.and_then(|k| self.smc.read_number(k).ok()).filter(|w| (0.0..=1000.0).contains(w));
-        Ok((Sensors { temperatures, fans }, power))
+        let electrical = |keys: &[String], plausible: &std::ops::RangeInclusive<f64>| {
+            keys.iter()
+                .filter_map(|key| {
+                    let value = self.smc.read_number(key).ok().filter(|v| plausible.contains(v))?;
+                    Some(Electrical { key: key.clone(), label: electrical_label(key), value })
+                })
+                .collect::<Vec<_>>()
+        };
+        let voltages = electrical(&self.voltage_keys, &PLAUSIBLE_VOLTS);
+        let currents = electrical(&self.current_keys, &PLAUSIBLE_AMPS);
+        Ok((Sensors { temperatures, fans, voltages, currents }, power))
     }
 }
 
@@ -288,5 +335,18 @@ mod tests {
             }
             Err(e) => assert!(e.is_unsupported(), "unexpected error: {e}"),
         }
+    }
+
+    #[test]
+    fn keeps_only_plausible_voltage_keys() {
+        let row = |k: &str, t: &[u8; 4], v| (k.to_string(), *t, Some(v));
+        let rows = [
+            row("VC0C", b"sp3c", 1.13),
+            row("VD0R", b"flt ", 0.0),
+            row("VBAD", b"ui32", 3.0),
+            row("TC0P", b"sp78", 40.0),
+        ];
+        assert_eq!(discover_electrical(&rows, 'V', &PLAUSIBLE_VOLTS), ["VC0C"]);
+        assert_eq!((electrical_label("VC0C"), electrical_label("VZ9Z")), ("CPU core".into(), "VZ9Z".into()));
     }
 }
