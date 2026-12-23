@@ -178,7 +178,7 @@
 
 <style>
   .stack { display: flex; flex-direction: column; gap: 14px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; }
   .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
   ul { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 9px; }
   li { display: grid; grid-template-columns: minmax(140px, 1.3fr) minmax(60px, 2fr) 90px; align-items: center; gap: 14px; }
