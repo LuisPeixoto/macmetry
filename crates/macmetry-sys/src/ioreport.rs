@@ -250,6 +250,7 @@ pub fn power_from(channels: &[ChannelReading], seconds: f64) -> PowerDraw {
         ane_w: sum(&|n| n.starts_with("ANE")),
         dram_w: sum(&|n| n.starts_with("DRAM")),
         system_w: None,
+        parts_w: None,
     }
 }
 

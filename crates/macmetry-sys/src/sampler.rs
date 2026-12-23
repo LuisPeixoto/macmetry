@@ -205,7 +205,7 @@ impl Sampler {
         if let Some(watts) = system_w.flatten() {
             power.get_or_insert_with(PowerDraw::default).system_w = Some(watts);
         }
-        attach_gpu_power(&mut snapshot.gpus, power.as_ref());
+        complete_power(self.system.arch, &mut power, &mut snapshot.gpus);
         snapshot.power = power;
 
         if options.processes {
@@ -235,12 +235,32 @@ impl Default for Sampler {
     }
 }
 
-/// On Apple silicon the GPU's power comes from the energy model, not from its driver.
-fn attach_gpu_power(gpus: &mut [Gpu], power: Option<&PowerDraw>) {
-    if let (Some(gpu), Some(watts)) = (gpus.first_mut(), power.and_then(|p| p.gpu_w))
-        && gpu.power_w.is_none()
-    {
-        gpu.power_w = Some(watts);
+/// Joins what the energy counters and the GPU drivers say about power.
+///
+/// On Apple silicon the GPU's power comes from the energy model, not from its driver. On Intel the driver of a
+/// graphics card is the only source for it, and the processor's own graphics are already inside the CPU package's
+/// figure, so they are not added again.
+fn complete_power(arch: Arch, power: &mut Option<PowerDraw>, gpus: &mut [Gpu]) {
+    if arch == Arch::Arm64 {
+        if let (Some(gpu), Some(watts)) = (gpus.first_mut(), power.as_ref().and_then(|p| p.gpu_w))
+            && gpu.power_w.is_none()
+        {
+            gpu.power_w = Some(watts);
+        }
+        if let Some(power) = power {
+            power.parts_w = power
+                .cpu_w
+                .map(|cpu| cpu + [power.gpu_w, power.ane_w, power.dram_w].into_iter().flatten().sum::<f64>());
+        }
+        return;
+    }
+    let cards: Vec<f64> = gpus.iter().filter(|g| !g.name.starts_with("Intel")).filter_map(|g| g.power_w).collect();
+    let cards = (!cards.is_empty()).then(|| cards.iter().sum::<f64>());
+    if cards.is_some() {
+        power.get_or_insert_with(PowerDraw::default).gpu_w = cards;
+    }
+    if let Some(power) = power {
+        power.parts_w = power.cpu_w.map(|cpu| cpu + cards.unwrap_or(0.0));
     }
 }
 
@@ -363,14 +383,53 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(1));
     }
 
+    fn card(name: &str, power_w: Option<f64>) -> Gpu {
+        Gpu { name: name.into(), power_w, ..Default::default() }
+    }
+
     #[test]
-    fn gpu_power_comes_from_the_energy_model_when_the_driver_has_none() {
-        let mut gpus = vec![Gpu::default()];
-        attach_gpu_power(&mut gpus, Some(&PowerDraw { gpu_w: Some(3.5), ..Default::default() }));
+    fn on_apple_silicon_the_gpu_takes_the_energy_models_figure() {
+        let mut gpus = vec![card("Apple M3", None)];
+        let mut power = Some(PowerDraw {
+            cpu_w: Some(4.0),
+            gpu_w: Some(3.5),
+            ane_w: Some(0.5),
+            dram_w: Some(1.0),
+            system_w: Some(20.0),
+            ..Default::default()
+        });
+        complete_power(Arch::Arm64, &mut power, &mut gpus);
         assert_eq!(gpus[0].power_w, Some(3.5));
-        let mut with_driver = vec![Gpu { power_w: Some(21.0), ..Default::default() }];
-        attach_gpu_power(&mut with_driver, Some(&PowerDraw { gpu_w: Some(3.5), ..Default::default() }));
+        assert_eq!(power.unwrap().parts_w, Some(9.0), "the total of the whole Mac is not one of the parts");
+        let mut with_driver = vec![card("Apple M3", Some(21.0))];
+        complete_power(Arch::Arm64, &mut Some(PowerDraw { gpu_w: Some(3.5), ..Default::default() }), &mut with_driver);
         assert_eq!(with_driver[0].power_w, Some(21.0), "the driver's own figure wins");
-        attach_gpu_power(&mut [], None);
+    }
+
+    #[test]
+    fn on_intel_a_graphics_card_is_added_to_the_processor_once() {
+        let mut gpus = vec![card("AMD Radeon RX 6600 XT", Some(21.0)), card("Intel UHD Graphics 630", Some(2.0))];
+        let mut power = Some(PowerDraw { cpu_w: Some(30.0), gpu_w: Some(1.5), ..Default::default() });
+        complete_power(Arch::X86_64, &mut power, &mut gpus);
+        let power = power.unwrap();
+        assert_eq!(power.gpu_w, Some(21.0));
+        assert_eq!(power.parts_w, Some(51.0), "the processor's own graphics are inside its figure");
+
+        let mut alone = Some(PowerDraw { cpu_w: Some(30.0), gpu_w: Some(1.5), ..Default::default() });
+        complete_power(Arch::X86_64, &mut alone, &mut []);
+        let alone = alone.unwrap();
+        assert_eq!((alone.gpu_w, alone.parts_w), (Some(1.5), Some(30.0)));
+    }
+
+    #[test]
+    fn without_the_processors_figure_there_is_no_total_of_parts() {
+        let mut gpus = vec![card("AMD Radeon", Some(21.0))];
+        let mut power = None;
+        complete_power(Arch::X86_64, &mut power, &mut gpus);
+        let power = power.unwrap();
+        assert_eq!((power.gpu_w, power.parts_w), (Some(21.0), None));
+        let mut nothing = None;
+        complete_power(Arch::X86_64, &mut nothing, &mut []);
+        assert_eq!(nothing, None);
     }
 }

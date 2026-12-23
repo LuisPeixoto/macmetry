@@ -314,6 +314,9 @@ pub struct PowerDraw {
     pub ane_w: Option<f64>,
     pub dram_w: Option<f64>,
     pub system_w: Option<f64>,
+    /// The measured parts added up, each counted once: CPU, GPU and, on Apple silicon, the Neural Engine and memory.
+    /// It is less than what the Mac draws from the wall, and is only given when the CPU's figure is known.
+    pub parts_w: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

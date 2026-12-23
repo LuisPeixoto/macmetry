@@ -27,6 +27,7 @@ export const METRICS: MetricInfo[] = [
   { key: "power.cpu", label: "CPU power", unit: "watts" },
   { key: "power.gpu", label: "GPU power", unit: "watts" },
   { key: "power.system", label: "System power", unit: "watts" },
+  { key: "power.parts", label: "Measured parts power", unit: "watts" },
   { key: "battery.percent", label: "Battery charge", unit: "percent" },
   { key: "battery.temperature", label: "Battery temperature", unit: "celsius" },
   { key: "disk.failing_drives", label: "Drives predicted to fail", unit: "level" },
@@ -72,6 +73,7 @@ export function metricValue(key: string, s: Snapshot): number | null {
     case "power.cpu": return s.power?.cpu_w ?? null;
     case "power.gpu": return s.power?.gpu_w ?? null;
     case "power.system": return s.power?.system_w ?? null;
+    case "power.parts": return s.power?.parts_w ?? null;
     case "battery.percent": return s.battery?.percent ?? null;
     case "battery.temperature": return s.battery?.temperature_c ?? null;
     case "disk.failing_drives": return s.drive_health?.failing ?? null;
