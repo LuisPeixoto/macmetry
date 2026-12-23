@@ -63,6 +63,7 @@ The Disk screen also shows, without a history key:
 | `temp.cpu`, `temp.max` | The hottest CPU sensor, and the hottest sensor of all |
 | `fan.rpm` | The fastest fan |
 | `power.cpu`, `power.gpu`, `power.system` | Watts, where the Mac reports them |
+| `power.parts` | The processor, graphics and other parts that report their power, added together. Less than the whole Mac |
 | `thermal.pressure` | 0 nominal, 1 moderate, 2 heavy, 3 throttling, 4 cooling down |
 
 The GPU screen also shows **Renderer** and **Tiler** use where the driver reports them (Apple silicon), use **by
@@ -72,8 +73,10 @@ See [Sensors, power and what each Mac can report](sensors.md) for where each one
 
 ## Battery
 
-`battery.percent` and `battery.temperature`. The window also shows health (maximum capacity against design), cycles,
-power in watts, time remaining and the charger.
+`battery.percent`, `battery.temperature`, `power.on_ac` (1 on the charger, 0 on battery) and `display.on` (the screen
+lit, recorded on laptops). The window also shows health (maximum capacity against design), capacity in mAh, voltage of
+each cell, cycles, power in watts, time remaining, the charger and how fast it drains. See
+[Energy and battery](energy.md).
 
 ## Processes
 

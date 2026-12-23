@@ -5,6 +5,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+Deeper energy.
+
+### Added
+
+- **Energy in kWh** per day and per month, and its cost when you give a price in Settings. Where the Mac does not report
+  the power of the whole machine, it counts the processor and graphics and says so.
+- **Energy per app** (Apple silicon): a Power column in Processes, power and energy on the app page, and today's apps.
+- **Battery**: a charge timeline, health over time, capacity in mAh, voltage per cell, time on battery, and drain with
+  the screen on and asleep.
+- **What keeps the Mac awake**: which app, what it holds and since when.
+- **Command line** `energy` and `awake`; **MCP** tools `energy_usage` and `keeping_awake`, which leaves out the reason
+  each program gave.
+- The `power.parts`, `power.on_ac` and `display.on` metrics.
+
+### Changed
+
+- The Battery view is now **Energy and battery**, and also appears on desktop Macs that report power.
+- Power history is kept 32 days instead of 30.
+
+### Fixed
+
+- A discrete AMD graphics card now counts in the GPU's power on Intel.
+- Reading a history written by an earlier version no longer fails on a metric it does not have.
+
+### Known limits
+
+- Energy per app is not available on Intel Macs.
+- The battery and Apple silicon readings are not confirmed on hardware.
+
 ## [0.4.0] - 2026-12-23
 
 Richer readings.
@@ -118,7 +149,8 @@ The first release.
 - Only the current user's processes are visible without administrator rights.
 - The release builds are not yet signed or notarized.
 
-[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.5.0
 [0.4.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.4.0
 [0.3.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.3.0
 [0.2.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.2.0

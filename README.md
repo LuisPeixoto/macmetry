@@ -23,6 +23,8 @@ a command line and an MCP server.
 
 - **Everything about your Mac in one place.** CPU (per core, per cluster), memory with pressure, disks, network per
   interface, GPU, temperatures, fans, power, battery and the busiest processes.
+- **Energy and battery**: kWh per day and what it costs, the battery's past and drain, and what keeps the Mac awake
+  ([guide](docs/energy.md)).
 - **Processes by app or as a tree**, with who signed them, an [app page](docs/apps.md) over 30 days, and quitting with a
   confirmation.
 - **No root, and no password** except for the one optional full disk trace. It reads what macOS shares with any program. Cards for hardware your Mac lacks are hidden,
@@ -94,6 +96,7 @@ macmetry mcp                                   # an MCP server for an AI assista
 | CPU frequency | nominal | measured |
 | GPU usage and memory | yes | yes |
 | Battery | laptops | laptops |
+| Energy per app | no | not yet confirmed |
 | Drive health | internal NVMe and SATA | not yet confirmed |
 
 See [Sensors, power and what each Mac can report](docs/sensors.md). **The Apple silicon collectors are tested with
@@ -105,6 +108,7 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, first run, build from source |
 | [Metrics](docs/metrics.md) | What every number means |
+| [Energy and battery](docs/energy.md) | kWh, cost, battery history and what keeps the Mac awake |
 | [Processes](docs/processes.md), [the app page](docs/apps.md) | Columns, grouping, quitting and one app over time |
 | [Sensors, power and what each Mac can report](docs/sensors.md) | Where readings come from, and why a card may be missing |
 | [History](docs/history.md) | What is kept, for how long, and export |

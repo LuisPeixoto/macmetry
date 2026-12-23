@@ -14,7 +14,9 @@ macmetry <command> [options]
 | `watch` | A live view that refreshes in place; `Ctrl-C` leaves |
 | `top` | The busiest processes |
 | `sensors` | Temperatures and fans |
-| `battery` | Charge, health, cycles and power |
+| `battery` | Charge, health, capacity, cycles, cells and power |
+| `energy` | kWh per day and its cost, from the history |
+| `awake` | What keeps the Mac or its display awake |
 | `history` | A chart of one metric from the recorded history |
 | `export` | Write recorded history to a CSV or JSON file |
 | `record` | Record the history from the terminal, without the app |
@@ -63,6 +65,17 @@ macmetry apps history --since 7d --app Safari  # one app over time
 ```
 
 Reads the [history](history.md#what-each-app-used), so the app or `record` must have been running.
+
+## energy and awake
+
+```bash
+macmetry energy              # the last 7 days, in kWh
+macmetry energy --days 31
+macmetry awake               # apps holding off sleep, and their reasons
+```
+
+`energy` reads the history, and costs the days when a price was set in the app. See [Energy and battery](energy.md).
+`top` shows a `POWER` column and `apps history` an `ENERGY` column where the Mac counts them for each process.
 
 ## disk
 

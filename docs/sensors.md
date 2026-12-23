@@ -15,6 +15,8 @@ macmetry reads sensors **without root**. That is more limited than Apple's own `
 | CPU frequency | nominal only | measured, from the performance-state residency |
 | GPU | the driver's statistics (utilization, memory, clocks; temperature, power and fan on AMD) | the driver's statistics |
 | Battery | `AppleSmartBattery` | `AppleSmartBattery` |
+| Energy of each process | not counted by the kernel | the kernel's counter (not yet confirmed) |
+| What keeps the Mac awake | power assertions | power assertions |
 | Thermal pressure | the system notification | the system notification |
 
 IOReport and the HID sensors are **private** frameworks. macmetry looks them up at run time instead of linking to them,
@@ -33,7 +35,7 @@ slowed by heat today. **Time spent at each frequency is not shown** on any Mac y
 
 ## Why a card may be missing
 
-- **No battery.** A desktop Mac has none, so the Battery view is hidden.
+- **No battery.** A desktop Mac has none, so the Energy screen shows power and energy only.
 - **No temperature sensors.** A virtual machine, or a Mac that does not expose them, has none.
 - **No GPU statistics.** Only drivers that publish performance statistics appear.
 - **No frequency on Intel.** macOS gives the real frequency only to administrators.
