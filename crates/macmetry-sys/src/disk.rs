@@ -107,6 +107,9 @@ pub struct DiskCounters {
     pub write_bytes: u64,
     pub read_ops: u64,
     pub write_ops: u64,
+    /// Time spent on all reads and writes, in nanoseconds, when the driver reports it.
+    pub read_ns: Option<u64>,
+    pub write_ns: Option<u64>,
 }
 
 /// Reads one `IOBlockStorageDriver`: its `Statistics` and the whole-disk media below it, which carries the BSD name.
@@ -127,6 +130,8 @@ pub fn counters_from(driver: &Value, media: &[Value]) -> Option<DiskCounters> {
         write_bytes: counter("Bytes (Write)"),
         read_ops: counter("Operations (Read)"),
         write_ops: counter("Operations (Write)"),
+        read_ns: stats.get("Total Time (Read)").and_then(Value::as_u64),
+        write_ns: stats.get("Total Time (Write)").and_then(Value::as_u64),
     })
 }
 
@@ -141,6 +146,19 @@ pub fn read_counters() -> Result<Vec<DiskCounters>> {
     }
     out.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(out)
+}
+
+/// Time per operation over an interval. `None` without operations, or when a counter went back.
+fn latency_ms(before_ns: Option<u64>, now_ns: Option<u64>, before_ops: u64, now_ops: u64) -> Option<f64> {
+    let spent = now_ns?.checked_sub(before_ns?)?;
+    let ops = now_ops.checked_sub(before_ops).filter(|&n| n > 0)?;
+    Some(spent as f64 / ops as f64 / 1e6)
+}
+
+/// Time spent on requests divided by time passed: by Little's law, the average number in flight.
+fn queue_depth(before: &DiskCounters, now: &DiskCounters, elapsed_ms: u64) -> Option<f64> {
+    let spent = now.read_ns?.checked_sub(before.read_ns?)? + now.write_ns?.checked_sub(before.write_ns?)?;
+    (elapsed_ms > 0).then(|| spent as f64 / (elapsed_ms as f64 * 1e6))
 }
 
 /// Keeps the previous counters of each disk so each call returns throughput since the last one.
@@ -168,6 +186,9 @@ impl DiskCollector {
                     write_bps: per_second(before.write_bytes, now.write_bytes, elapsed_ms),
                     read_ops: per_second(before.read_ops, now.read_ops, elapsed_ms),
                     write_ops: per_second(before.write_ops, now.write_ops, elapsed_ms),
+                    read_latency_ms: latency_ms(before.read_ns, now.read_ns, before.read_ops, now.read_ops),
+                    write_latency_ms: latency_ms(before.write_ns, now.write_ns, before.write_ops, now.write_ops),
+                    queue_depth: queue_depth(before, now, elapsed_ms),
                 }
             })
             .collect();
@@ -259,5 +280,16 @@ mod tests {
         let root = stats.volumes.iter().find(|v| v.mount_point == "/").expect("the startup volume");
         assert!(root.total > 0 && root.free <= root.total);
         assert!(stats.io.iter().all(|d| d.read_bps >= 0.0 && d.write_bps >= 0.0));
+    }
+
+    #[test]
+    fn latency_and_queue_come_from_the_time_spent() {
+        assert_eq!(latency_ms(Some(1_000_000), Some(9_000_000), 10, 14), Some(2.0));
+        assert_eq!(latency_ms(Some(1), Some(2), 5, 5), None, "no operations");
+        assert_eq!(latency_ms(Some(9), Some(1), 1, 2), None, "a counter that went back");
+        assert_eq!(latency_ms(None, None, 1, 2), None);
+        let at = |ns| DiskCounters { read_ns: Some(ns), write_ns: Some(0), ..Default::default() };
+        assert_eq!(queue_depth(&at(0), &at(2_000_000_000), 1_000), Some(2.0));
+        assert_eq!(queue_depth(&at(5), &at(1), 1_000), None);
     }
 }

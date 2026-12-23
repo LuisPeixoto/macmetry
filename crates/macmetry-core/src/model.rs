@@ -172,6 +172,11 @@ pub struct DiskIo {
     pub write_bps: f64,
     pub read_ops: f64,
     pub write_ops: f64,
+    /// Average time one read or write took in the last interval; `None` when there was none, or it is not reported.
+    pub read_latency_ms: Option<f64>,
+    pub write_latency_ms: Option<f64>,
+    /// How many requests were in flight on average.
+    pub queue_depth: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
