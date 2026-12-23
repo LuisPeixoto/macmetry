@@ -66,6 +66,12 @@ export function linePath(values: Value[], x: (i: number) => number, y: (v: numbe
   return d;
 }
 
+/** The points with nothing on either side. A line needs two, so these have to be drawn as dots or they are not seen. */
+export function lonePoints(values: Value[]): number[] {
+  const real = (v: Value | undefined) => typeof v === "number" && Number.isFinite(v);
+  return values.flatMap((v, i) => (real(v) && !real(values[i - 1]) && !real(values[i + 1]) ? [i] : []));
+}
+
 /** The area under the line down to `baseline`, one closed shape per unbroken run. */
 export function areaPath(values: Value[], x: (i: number) => number, y: (v: number) => number, baseline: number): string {
   let d = "";

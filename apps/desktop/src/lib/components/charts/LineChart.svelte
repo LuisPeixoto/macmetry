@@ -1,7 +1,7 @@
 <script lang="ts">
   // The main time chart: thin lines, recessive grid, a crosshair with a tooltip, a legend when there are two or more
   // series, and a table view for anyone who prefers numbers. Missing values break the line; they are never drawn as 0.
-  import { areaPath, bandPath, byteTicks, extent, lastValue, linePath, nearestIndex, niceTicks, yRange, type Value } from "../../chart.ts";
+  import { areaPath, bandPath, byteTicks, extent, lastValue, linePath, lonePoints, nearestIndex, niceTicks, yRange, type Value } from "../../chart.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
   import type { Unit } from "../../types.ts";
@@ -35,14 +35,14 @@
     const top = Math.max(hi, ticks.at(-1) ?? hi);
     return { lo, hi: top, ticks };
   });
-  const x = $derived((i: number) => M.l + (n <= 1 ? 0 : (i / (n - 1)) * innerW));
+  const x = $derived((i: number) => M.l + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW));
   const y = $derived((v: number) => M.t + innerH - ((Math.min(Math.max(v, scale.lo), scale.hi) - scale.lo) / (scale.hi - scale.lo || 1)) * innerH);
 
-  const paths = $derived(series.map((s) => ({ s, line: linePath(s.values, x, y), area: fill ? areaPath(s.values, x, y, M.t + innerH) : "", band: s.band ? bandPath(s.band.min, s.band.max, x, y) : "" })));
+  const paths = $derived(series.map((s) => ({ s, line: linePath(s.values, x, y), lone: lonePoints(s.values), area: fill ? areaPath(s.values, x, y, M.t + innerH) : "", band: s.band ? bandPath(s.band.min, s.band.max, x, y) : "" })));
   const showSeconds = $derived(resolutionMs < 60_000);
   const longRange = $derived(n > 1 && times[n - 1] - times[0] > 20 * 3600_000);
   const xTicks = $derived.by(() => {
-    if (n < 2) return [];
+    if (n < 2) return n ? [0] : [];
     const count = Math.max(2, Math.min(6, Math.floor(innerW / 110)));
     return Array.from({ length: count }, (_, k) => Math.round((k / (count - 1)) * (n - 1)));
   });
@@ -101,12 +101,13 @@
         <text x={M.l - 8} y={y(tick) + 3.5} text-anchor="end" class="axis">{fmtValue(tick)}</text>
       {/each}
       {#each xTicks as i (i)}
-        <text x={x(i)} y={height - 6} text-anchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} class="axis">{stamp(times[i])}</text>
+        <text x={x(i)} y={height - 6} text-anchor={n === 1 ? "middle" : i === 0 ? "start" : i === n - 1 ? "end" : "middle"} class="axis">{stamp(times[i])}</text>
       {/each}
       {#each paths as p, k (p.s.key)}
         {#if p.band}<path d={p.band} fill={p.s.color} opacity="0.16" />{/if}
         {#if k === 0 && fill && !p.band}<path d={p.area} fill="url(#{gid}-{p.s.key})" />{/if}
         <path d={p.line} fill="none" stroke={p.s.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        {#each p.lone as i (i)}<circle cx={x(i)} cy={y(p.s.values[i] as number)} r="3" fill={p.s.color} />{/each}
       {/each}
       {#if tip}
         <line x1={x(tip.i)} x2={x(tip.i)} y1={M.t} y2={M.t + innerH} stroke="var(--line-2)" stroke-dasharray="3 3" />
