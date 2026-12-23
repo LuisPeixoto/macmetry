@@ -30,7 +30,7 @@ versions. You will get an acknowledgement as soon as the maintainer can review i
 What macmetry does with your data and your Mac, feature by feature.
 
 **Reading the system.** All readings come from system interfaces any program can use without administrator rights:
-kernel counters, the I/O Registry, the drives' health pages, the SMC and two private frameworks (IOReport and the HID event system). The private
+kernel counters, the I/O Registry, the power assertions, the drives' health pages, the SMC and two private frameworks (IOReport and the HID event system). The private
 ones are loaded with `dlopen` at run time, so a macOS update that changes them only hides the cards that depend on
 them. macmetry never installs a helper. Only one feature needs administrator rights, the full disk trace below.
 
@@ -74,6 +74,10 @@ macmetry reads the processes once a minute and keeps, for 30 days, the **names**
 memory and disk bytes, in five-minute slots. It never stores paths, arguments, users or files. It stays on this Mac; turn
 it off, or use *Forget* to erase what was kept.
 
+**What keeps the Mac awake.** macOS lists, to any program, who is holding off sleep and the reason each one gave. A
+reason can name a document or a site: the app and `macmetry awake` show it, it is never stored, and the MCP server
+leaves it out.
+
 **Quitting processes.** The desktop app can ask an app or process you select to quit, after you confirm; the command
 line and the MCP server cannot. The confirmation is a single-use token, valid for one minute and tied to each process's
 id and start time, which are checked again before anything is signalled. It refuses macOS's own programs, Finder, Dock,
@@ -81,8 +85,8 @@ loginwindow, pid 1, other users' processes and macmetry itself. *Force quit* is 
 quit, and asks again. The limit of this: the confirmation is drawn by the app's own window, so it protects against
 mistakes and reused process ids, not against code already running inside that window.
 
-**What is stored.** A history database (numbers, timestamps and, unless turned off, app names; never network
-addresses) and a
+**What is stored.** A history database (numbers, timestamps, on laptops when the Mac slept and, unless turned off, app
+names; never network addresses) and a
 `settings.json`, and, after a disk analysis, `scans.sqlite` with the paths and sizes of large folders (it can be turned
 off and erased in Settings), all in `~/Library/Application Support/macmetry`, or in `$MACMETRY_HOME`. The settings file is written
 to a temporary file and renamed, so a crash cannot leave half a file, and a damaged file falls back to the defaults.
