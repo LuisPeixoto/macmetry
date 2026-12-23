@@ -18,6 +18,7 @@ macmetry-core = { path = "crates/macmetry-core" }
 macmetry-sys = { path = "crates/macmetry-sys" }
 macmetry-store = { path = "crates/macmetry-store" }
 macmetry-mcp = { path = "crates/macmetry-mcp" }
+macmetry-disk = { path = "crates/macmetry-disk" }
 
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
