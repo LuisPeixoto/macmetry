@@ -252,6 +252,18 @@ fn disk_reports_a_folder_and_changes_nothing() {
 }
 
 #[test]
+fn disk_health_lists_drives_without_serial_numbers() {
+    let home = TempDir::new().unwrap();
+    let out = macmetry(&home, &["disk", "health", "--json"]);
+    let drives = json(&out);
+    for drive in drives.as_array().unwrap() {
+        assert!(drive["id"].as_str().is_some() && drive.get("serial").is_none(), "{drive}");
+        assert!(drive["grade"].is_string() && drive["lifetime"].is_null(), "{drive}");
+    }
+    assert!(!home.path().join("history.sqlite").exists(), "looking does not create a history");
+}
+
+#[test]
 fn disk_refuses_bad_arguments() {
     let home = TempDir::new().unwrap();
     for (args, hint) in [

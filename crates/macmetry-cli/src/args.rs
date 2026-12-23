@@ -154,6 +154,11 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum DiskCommand {
+    /// Whether the drives are healthy, from what each one reports about itself (SMART).
+    Health {
+        #[arg(long)]
+        json: bool,
+    },
     /// The biggest things in a folder or a volume.
     Scan {
         #[arg(default_value = "/")]
