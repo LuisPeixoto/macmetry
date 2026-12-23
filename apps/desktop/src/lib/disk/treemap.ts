@@ -61,3 +61,12 @@ export function tiles(root: MapNode, width: number, height: number): Tile[] {
   });
   return out;
 }
+
+/** Which block is at a point, or -1. A child is listed after its parent, so the last match is the innermost. */
+export function tileAt(all: Tile[], x: number, y: number): number {
+  for (let i = all.length - 1; i >= 0; i--) {
+    const t = all[i];
+    if (x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h) return i;
+  }
+  return -1;
+}
