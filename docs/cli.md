@@ -67,7 +67,7 @@ macmetry disk growth                      # what grew between the last two scans
 macmetry disk activity --seconds 5        # your processes reading and writing
 ```
 
-`disk scan` remembers the sizes of large folders, so `disk growth` can compare. All take `--json`.
+`disk growth` compares the analyses the app remembered; the command line writes nothing. All take `--json`.
 
 ## history and record
 
