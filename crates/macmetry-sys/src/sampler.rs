@@ -14,9 +14,11 @@ use crate::memory::MemoryCollector;
 use crate::network::NetworkCollector;
 use crate::process::ProcessCollector;
 use crate::sensors::SensorCollector;
+use crate::smart;
 use crate::system;
 use crate::thermal::ThermalCollector;
-use macmetry_core::{Arch, Battery, Gpu, PowerDraw, Snapshot, SystemInfo, busiest};
+use macmetry_core::health::summarize;
+use macmetry_core::{Arch, Battery, DriveHealth, Gpu, PowerDraw, Snapshot, SystemInfo, busiest};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -24,6 +26,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// How many processes a snapshot is built around when [`SampleOptions::processes`] is on: about half by CPU, two
 /// fifths by memory and a tenth by disk traffic, without repeats. All of them would be hundreds of rows every second.
 pub const TOP_PROCESSES: usize = 100;
+
+/// How often the drives are asked about their health. It changes over days, not seconds.
+pub const HEALTH_EVERY: Duration = Duration::from_secs(30 * 60);
 
 /// What this Mac can report. The interface hides the cards of what it cannot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
@@ -75,6 +80,8 @@ pub struct Sampler {
     last_done: Instant,
     last_processes: Instant,
     capabilities: Capabilities,
+    drives: Vec<DriveHealth>,
+    drives_read: Option<Instant>,
 }
 
 impl Sampler {
@@ -127,7 +134,19 @@ impl Sampler {
             last_done: now,
             last_processes: now,
             capabilities,
+            drives: Vec::new(),
+            drives_read: None,
         }
+    }
+
+    /// The health of the drives as of the last time it was read.
+    pub fn drives(&self) -> &[DriveHealth] {
+        &self.drives
+    }
+
+    /// Makes the next sample read the drives again.
+    pub fn refresh_drives(&mut self) {
+        self.drives_read = None;
     }
 
     pub fn system(&self) -> &SystemInfo {
@@ -196,6 +215,13 @@ impl Sampler {
                 snapshot.processes = busiest(&all, n / 2, n * 2 / 5, n / 10);
             }
         }
+        if self.drives_read.is_none_or(|at| at.elapsed() >= HEALTH_EVERY) {
+            self.drives_read = Some(Instant::now());
+            if let Some(drives) = keep("drive health", smart::health()) {
+                self.drives = drives;
+            }
+        }
+        snapshot.drive_health = summarize(&self.drives);
         self.last_done = Instant::now();
         snapshot
     }
