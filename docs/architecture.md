@@ -31,7 +31,7 @@ The only crate that touches the operating system. Layers, bottom up:
 2. `sysctl`, `cf` (CoreFoundation) and `iokit` are the only places with raw FFI. Every `unsafe` block carries a
    `SAFETY` comment, which Clippy enforces.
 3. One module per area (`cpu`, `memory`, `disk`, `network`, `gpu`, `battery`, `process`, `smc` and `sensors`,
-   `ioreport`, `hid`). Each has a **pure parser** that takes text or a `Value` and returns structs, and a thin reader.
+   `ioreport`, `hid`, `smart`). Each has a **pure parser** that takes text or a `Value` and returns structs, and a thin reader.
 4. `sampler` runs every collector and assembles a `Snapshot`.
 
 Design rules:
@@ -39,7 +39,8 @@ Design rules:
 - **A collector that this Mac cannot support is left out**, not failed. It returns `SysError::Unsupported`, and the
   interface hides the card.
 - **Private APIs are loaded with `dlopen`/`dlsym`.** If a macOS update removes one, only that card goes.
-- **The SMC is read-only**: the write command does not exist in the code.
+- **The SMC and the drives are read-only**: the SMC write command and the drive self-test and write commands do not
+  exist in the code.
 - **Real fixtures beat invented ones.** Platform output is captured once from a real Mac and committed under
   `tests/fixtures/`. The two battery fixtures are marked synthetic, because the development Mac has no battery, and are
   to be replaced with real captures.
@@ -50,7 +51,7 @@ Design rules:
 
 SQLite with a `raw` table (one row a second, one column per metric, `NULL` where the Mac lacks it) and a `minutes`
 table (average, lowest, highest and a count per metric). New metrics add columns automatically. `maintain` aggregates
-completed minutes and prunes by retention. The command line and the MCP server open the file read-only. See
+completed minutes and prunes by retention. A `drive_days` table keeps one health row per drive and day. The command line and the MCP server open the file read-only. See
 [History](history.md).
 
 ## macmetry-disk

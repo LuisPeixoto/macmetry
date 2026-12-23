@@ -36,6 +36,9 @@ full bar is not a problem. Watch the **pressure** instead.
 |---|---|
 | `disk.read_bps`, `disk.write_bps` | Throughput summed over the physical disks |
 | `disk.free_pct` | Free space on the startup volume |
+| `disk.failing_drives` | Drives graded Replace soon |
+| `disk.wear_pct`, `disk.spare_pct` | The most worn drive's life used, and the lowest spare |
+| `temp.drive` | The hottest drive. These four come from [drive health](drive-health.md), read every half hour |
 | `net.rx_bps`, `net.tx_bps` | Download and upload, summed over the interfaces that are not loopback |
 
 Disk sizes use 1000s, as Finder does, and memory uses 1024s, as Activity Monitor does. Network addresses appear in the

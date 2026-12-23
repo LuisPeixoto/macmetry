@@ -16,7 +16,7 @@ Mac does not have never fires an alert: a desktop does not get a "battery below 
 
 ## The suggested alerts
 
-Only the two that protect your Mac start on:
+Only those that protect your Mac and your data start on:
 
 | Alert | Default |
 |---|---|
@@ -26,6 +26,13 @@ Only the two that protect your Mac start on:
 | Memory pressure is critical | critical level, for 30 seconds, off |
 | The Mac is slowing down to cool off | heavy thermal pressure, for 30 seconds, off |
 | Battery is low | below 15%, off |
+| A drive may fail | a drive is graded Replace soon, **on** |
+| A drive is wearing out | above 80% of its rated life, off |
+| A drive's spare is low | below 20%, off |
+| A drive is hot | above 70 °C, for 5 minutes, off |
+
+Drives are read every half hour, so these can take that long to fire. See [Drive health](drive-health.md). If you
+already had settings when these were added, they were appended to your rules once.
 
 **Alerts > Restore the suggested alerts** brings these back.
 

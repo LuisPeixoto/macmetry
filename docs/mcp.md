@@ -37,6 +37,7 @@ itself and checked in CI so it cannot go stale.
 | `processes` | What is using the CPU, memory or disk? |
 | `sensors` | Is it hot, are the fans running, is it throttling? |
 | `battery` | How is the battery? |
+| `drive_health` | Are the drives healthy? (no serial numbers) |
 | `history_query` | What happened over the last hour or day? |
 | `list_metrics` | Which metrics exist? |
 | `watch_start`, `watch_read`, `watch_stop` | What changes while I do something? |

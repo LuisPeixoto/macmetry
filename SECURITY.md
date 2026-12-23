@@ -30,9 +30,13 @@ versions. You will get an acknowledgement as soon as the maintainer can review i
 What macmetry does with your data and your Mac, feature by feature.
 
 **Reading the system.** All readings come from system interfaces any program can use without administrator rights:
-kernel counters, the I/O Registry, the SMC and two private frameworks (IOReport and the HID event system). The private
+kernel counters, the I/O Registry, the drives' health pages, the SMC and two private frameworks (IOReport and the HID event system). The private
 ones are loaded with `dlopen` at run time, so a macOS update that changes them only hides the cards that depend on
 them. macmetry never installs a helper. Only one feature needs administrator rights, the full disk trace below.
+
+**Drive health.** The drives are asked for their SMART or NVMe health pages through the plug-ins macOS ships, without
+administrator rights. The code declares only the read calls. Serial numbers are used in memory to tell drives apart and
+are never stored, shown or sent.
 
 **The full disk trace.** *Disk > Activity > See everything* runs `/usr/bin/fs_usage` as administrator through the
 password window of macOS itself (`osascript ... with administrator privileges`), so macmetry never sees the password.

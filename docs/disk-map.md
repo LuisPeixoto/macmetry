@@ -12,6 +12,9 @@ several. You can cancel at any time.
 
 ## Read the map
 
+The rings and blocks take keyboard focus: arrows move between items, Enter opens one, `Shift+F10` opens its menu, and
+Backspace goes up.
+
 | Tab | What it shows |
 |---|---|
 | **Map** | Rings, blocks or a tree of the opened folder, three levels deep, beside a list of what is inside. Click to open a folder, the centre of the rings (or Backspace) to go up. Search finds folders, and files of 1 MB or more, by name. |
