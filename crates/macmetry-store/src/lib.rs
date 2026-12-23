@@ -11,14 +11,17 @@
 //! Raw rows older than [`RAW_RETENTION_MS`] and minutes older than [`MINUTE_RETENTION_MS`] are deleted by
 //! [`Store::maintain`], which aggregates first so nothing is lost on the way.
 //! - `drive_days`: one row per drive and day for the health history, kept for [`DRIVE_RETENTION_DAYS`].
+//! - `app_usage`: what the busiest apps used in each five-minute slot, kept as long as the minutes.
 
+mod apps;
 mod drives;
 mod error;
 mod paths;
 
+pub use apps::{APP_RETENTION_MS, AppGrowth, AppPoint, AppTotal, DayBytes, SLOT_MS};
 pub use drives::DRIVE_RETENTION_DAYS;
 pub use error::{Result, StoreError};
-pub use paths::{HOME_ENV, data_dir, history_path, scans_path};
+pub use paths::{HOME_ENV, app_recording_allowed, data_dir, history_path, scans_path, settings_path};
 
 use macmetry_core::{Metric, Point, Series, Snapshot};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params, params_from_iter};
@@ -112,6 +115,7 @@ impl Store {
              ) WITHOUT ROWID;",
         )?;
         self.conn.execute_batch(drives::SCHEMA)?;
+        self.conn.execute_batch(apps::SCHEMA)?;
         let existing: HashSet<String> = self
             .conn
             .prepare("SELECT name FROM pragma_table_info('raw')")?
@@ -188,6 +192,7 @@ impl Store {
         result.minutes_deleted = self
             .conn
             .execute("DELETE FROM minutes WHERE ts < ?1", [now_ms.saturating_sub(MINUTE_RETENTION_MS) as i64])?;
+        self.conn.execute("DELETE FROM app_usage WHERE slot < ?1", [now_ms.saturating_sub(APP_RETENTION_MS) as i64])?;
         Ok(result)
     }
 
@@ -254,7 +259,7 @@ impl Store {
     pub fn clear(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM raw; DELETE FROM minutes; DELETE FROM meta WHERE key = 'aggregated_to';")?;
-        self.conn.execute_batch("DELETE FROM drive_days;")?;
+        self.conn.execute_batch("DELETE FROM drive_days; DELETE FROM app_usage;")?;
         // Hand the freed pages back to the file system so the history really shrinks.
         self.conn.execute_batch("VACUUM;")?;
         Ok(())
