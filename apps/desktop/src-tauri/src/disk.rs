@@ -3,7 +3,7 @@
 //! Only one scan and one duplicate search run at a time, and at most one trace. Removal goes through a plan whose
 //! token works once, so nothing is removed that the person did not confirm.
 
-use macmetry_core::{DiskProcess, FileEvent};
+use macmetry_core::{DiskProcess, FileEvent, Service};
 use macmetry_disk::{
     DuplicateGroup, Entry, FileFilter, FileHit, Growth, History, MapNode, Mode, Outcome, Plan, Progress, Remover,
     Rules, ScanOptions, Suggestion, Tree, check_duplicates, cleanup, duplicates, files, scan,
@@ -16,12 +16,14 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{State, async_runtime};
 use tauri_plugin_dialog::DialogExt;
 
 /// The events kept for the interface between two reads.
 const MAX_EVENTS: usize = 500;
+/// A trace nobody is reading is stopped: the window was closed or hidden, or the page is gone.
+const UNREAD: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 struct ScanJob {
@@ -47,6 +49,7 @@ struct TraceJob {
     stop: Stop,
     running: bool,
     started: Option<Instant>,
+    last_read: Option<Instant>,
     events: VecDeque<FileEvent>,
     error: Option<String>,
     end: Option<&'static str>,
@@ -436,13 +439,37 @@ pub async fn disk_activity(disk: State<'_, DiskState>) -> Result<Vec<DiskProcess
 }
 
 #[derive(Serialize)]
+pub struct Seen {
+    #[serde(flatten)]
+    event: FileEvent,
+    /// Set when the process is a part of macOS with a plain name.
+    service: Option<Service>,
+}
+
+#[derive(Serialize)]
 pub struct TraceStatus {
     running: bool,
     /// Seconds left before it stops by itself.
     left: u64,
-    events: Vec<FileEvent>,
+    events: Vec<Seen>,
     error: Option<String>,
     end: Option<&'static str>,
+}
+
+/// Stops the trace when nobody has read it for a while.
+fn watch(stop: Stop, trace: Arc<Mutex<TraceJob>>) {
+    std::thread::spawn(move || {
+        while !stop.is_stopped() {
+            std::thread::sleep(Duration::from_secs(1));
+            let job = trace.lock();
+            if !job.running {
+                break;
+            }
+            if job.last_read.is_some_and(|read| read.elapsed() > UNREAD) {
+                stop.stop();
+            }
+        }
+    });
 }
 
 #[tauri::command]
@@ -451,7 +478,8 @@ pub fn disk_trace_start(disk: State<DiskState>, language: String) -> Result<(), 
     if job.running {
         return Ok(());
     }
-    *job = TraceJob { running: true, ..Default::default() };
+    *job = TraceJob { running: true, last_read: Some(Instant::now()), ..Default::default() };
+    watch(job.stop.clone(), disk.trace.clone());
     let (stop, shared) = (job.stop.clone(), disk.trace.clone());
     // Only these two sentences can reach the script that asks for the password.
     let prompt = if language == "pt-BR" {
@@ -496,11 +524,12 @@ pub fn disk_trace_stop(disk: State<DiskState>) {
 #[tauri::command]
 pub fn disk_trace_read(disk: State<DiskState>) -> TraceStatus {
     let mut job = disk.trace.lock();
+    job.last_read = Some(Instant::now());
     let elapsed = job.started.map_or(0, |s| s.elapsed().as_secs());
     TraceStatus {
         running: job.running,
         left: u64::from(fs_trace::MAX_SECONDS).saturating_sub(elapsed),
-        events: job.events.drain(..).collect(),
+        events: job.events.drain(..).map(|event| Seen { service: Service::of(&event.process), event }).collect(),
         error: job.error.clone(),
         end: job.end,
     }

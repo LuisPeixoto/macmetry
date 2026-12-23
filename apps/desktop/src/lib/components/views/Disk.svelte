@@ -6,6 +6,7 @@
   import { t } from "../../stores/i18n.svelte.ts";
   import Segmented from "../ui/Segmented.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
+  import ActivityTab from "../disk/ActivityTab.svelte";
   import Basket from "../disk/Basket.svelte";
   import CleanTab from "../disk/CleanTab.svelte";
   import FilesTab from "../disk/FilesTab.svelte";
@@ -22,6 +23,7 @@
     { value: "map", label: t("disk.tab.map") },
     { value: "files", label: t("disk.tab.files") },
     { value: "clean", label: t("disk.tab.clean") },
+    { value: "activity", label: t("disk.tab.activity") },
     { value: "volumes", label: t("disk.tab.volumes") },
   ]);
 </script>
@@ -36,6 +38,7 @@
 
 {#if store.tab === "volumes"}<VolumesTab />
 {:else if store.tab === "map"}<MapTab />
+{:else if store.tab === "activity"}<ActivityTab />
 {:else if !store.status?.result || store.status.running}<NeedScan />
 {:else if store.tab === "files"}<FilesTab />
 {:else}<CleanTab />{/if}
