@@ -319,6 +319,28 @@ pub struct PowerDraw {
     pub parts_w: Option<f64>,
 }
 
+/// Which sleep is being held off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AwakeKind {
+    System,
+    Display,
+}
+
+/// An app, or a program that is not an app, that keeps the Mac or its display awake.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KeepingAwake {
+    pub app: String,
+    pub is_app: bool,
+    pub pid: i32,
+    pub kinds: Vec<AwakeKind>,
+    /// Since when, in milliseconds since the Unix epoch.
+    pub since_ms: Option<u64>,
+    /// The words the program gave. They can name a document or a site, so they are never stored nor sent to an
+    /// assistant.
+    pub reason: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ChargeState {

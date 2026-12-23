@@ -4,8 +4,9 @@
 use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
-use macmetry_core::{HeatColumn, Metric, Series, Snapshot, SystemInfo, Unit};
+use macmetry_core::{HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
 use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, DayBytes, DayEnergy};
+use macmetry_sys::awake;
 use macmetry_sys::sampler::Capabilities;
 use macmetry_sys::space::{self, Snapshots};
 use serde::Serialize;
@@ -190,6 +191,12 @@ pub fn daily_energy(state: State<AppState>, offset_ms: i64) -> Result<Vec<DayEne
     let guard = state.shared.store.lock();
     let store = guard.as_ref().ok_or("The history is not available.")?;
     store.daily_energy(0, offset_ms).map_err(|e| e.to_string())
+}
+
+/// What keeps the Mac or its display awake now.
+#[tauri::command]
+pub fn keeping_awake() -> Result<Vec<KeepingAwake>, String> {
+    awake::read().map_err(|e| e.to_string())
 }
 
 /// Asks where to save, then writes the file. Returns the path, or nothing when the person cancelled. The file is

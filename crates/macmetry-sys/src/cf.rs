@@ -12,6 +12,8 @@ type CFTypeID = usize;
 const UTF8: u32 = 0x0800_0100;
 const NUMBER_SINT64: isize = 4;
 const NUMBER_FLOAT64: isize = 6;
+/// Seconds from the Unix epoch to 2001, which CoreFoundation counts its dates from.
+const CF_EPOCH: f64 = 978_307_200.0;
 
 /// Deepest nesting that is converted. Registry trees are a few levels deep.
 const MAX_DEPTH: usize = 16;
@@ -31,6 +33,8 @@ unsafe extern "C" {
     fn CFDictionaryGetTypeID() -> CFTypeID;
     fn CFArrayGetTypeID() -> CFTypeID;
     fn CFDataGetTypeID() -> CFTypeID;
+    fn CFDateGetTypeID() -> CFTypeID;
+    fn CFDateGetAbsoluteTime(d: CFTypeRef) -> f64;
     fn CFStringGetLength(s: CFTypeRef) -> CFIndex;
     fn CFStringGetMaximumSizeForEncoding(length: CFIndex, encoding: u32) -> CFIndex;
     fn CFStringGetCString(s: CFTypeRef, buffer: *mut c_char, size: CFIndex, encoding: u32) -> u8;
@@ -178,6 +182,26 @@ impl Owned {
         }
     }
 
+    /// The entries of a dictionary whose keys need not be strings, such as one keyed by process id. Empty for
+    /// anything else.
+    pub fn entries(&self) -> Vec<(Value, Value)> {
+        // SAFETY: `self.0` is a valid object, and the dictionary calls only run after the type check. The arrays have
+        // room for `count` entries.
+        unsafe {
+            if CFGetTypeID(self.0) != CFDictionaryGetTypeID() {
+                return Vec::new();
+            }
+            let count = usize::try_from(CFDictionaryGetCount(self.0)).unwrap_or(0);
+            if count > MAX_ITEMS {
+                return Vec::new();
+            }
+            let mut keys = vec![std::ptr::null(); count];
+            let mut values = vec![std::ptr::null(); count];
+            CFDictionaryGetKeysAndValues(self.0, keys.as_mut_ptr(), values.as_mut_ptr());
+            keys.into_iter().zip(values).map(|(k, v)| (to_value(k, 0), to_value(v, 0))).collect()
+        }
+    }
+
     /// Converts the whole tree.
     pub fn to_value(&self) -> Value {
         // SAFETY: `self.0` is a valid owned object.
@@ -223,6 +247,9 @@ unsafe fn to_value(cf: CFTypeRef, depth: usize) -> Value {
             } else {
                 Value::Data(std::slice::from_raw_parts(ptr, len).to_vec())
             }
+        } else if id == CFDateGetTypeID() {
+            // A date becomes seconds since the Unix epoch.
+            Value::Float(CFDateGetAbsoluteTime(cf) + CF_EPOCH)
         } else if id == CFArrayGetTypeID() {
             let count = usize::try_from(CFArrayGetCount(cf)).unwrap_or(0).min(MAX_ITEMS);
             Value::Array((0..count).map(|i| to_value(CFArrayGetValueAtIndex(cf, i as CFIndex), depth + 1)).collect())
