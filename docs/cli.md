@@ -19,6 +19,7 @@ macmetry <command> [options]
 | `export` | Write recorded history to a CSV or JSON file |
 | `record` | Record the history from the terminal, without the app |
 | `metrics` | List the metric keys |
+| `disk` | What fills the disk and who is using it (see below) |
 | `mcp` | Start the [MCP server](mcp.md) on standard input and output |
 
 Most commands take `--json`, which prints the same data machine-readably.
@@ -51,6 +52,22 @@ macmetry top --filter chrome
 
 `--sort` is `cpu`, `memory`, `disk-read`, `disk-write` or `name`. CPU is a percentage of one core. Only your own
 processes are visible without administrator rights.
+
+## disk
+
+Read-only: nothing is ever removed from the command line.
+
+```bash
+macmetry disk scan                        # the biggest things on the startup disk
+macmetry disk scan ~/Downloads --limit 10
+macmetry disk largest ~ --min-mb 500 --older-than 365 --type video
+macmetry disk duplicates ~/Pictures --min-mb 5
+macmetry disk cleanup                     # what could be removed, and how it comes back
+macmetry disk growth                      # what grew between the last two scans of /
+macmetry disk activity --seconds 5        # your processes reading and writing
+```
+
+`disk scan` remembers the sizes of large folders, so `disk growth` can compare. All take `--json`.
 
 ## history and record
 
@@ -89,5 +106,5 @@ cell.
 
 ## Data folder
 
-Everything macmetry writes goes to `~/Library/Application Support/macmetry`. Set `MACMETRY_HOME` to use another folder.
+The history, the settings and the earlier disk analyses (`scans.sqlite`) go to `~/Library/Application Support/macmetry`. Set `MACMETRY_HOME` to use another folder.
 The commands that read the history open it read-only.

@@ -20,6 +20,20 @@ reading through it.
 
 macOS gives the real frequency only to administrators, so macmetry shows the nominal one and labels it so.
 
+## The disk map says folders could not be read
+
+Give macmetry **Full Disk Access** (System Settings > Privacy & Security), then analyze again. An unsigned build may
+have to be removed from that list and added again after an update. From a terminal, the terminal app is what needs it.
+
+## The disk total does not match Finder
+
+APFS copies share their space and snapshots are not files; see [Disk map](disk-map.md#why-the-numbers-can-differ-from-other-tools).
+
+## The full trace does not start
+
+Only one program can trace at a time: close Instruments, `fs_usage` or a similar tool. The trace needs an administrator
+password; a standard account can use an administrator's.
+
 ## Some processes are missing
 
 Without administrator rights macOS lets a program see only the current user's processes. Activity Monitor uses a

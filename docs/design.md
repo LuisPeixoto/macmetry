@@ -48,6 +48,12 @@ Status colours are separate: good `#3ecf8e`, warning `#f0b13d`, bad `#f2676a` (d
 - A chart of one measurement over a long range draws the lowest-to-highest band behind the line, so spikes survive
   averaging.
 
+## Disk maps
+
+A colour is the kind of thing (app, development, video, photo, document, cache, other) on the rings, the blocks, the
+tree and the lists alike, with a legend; "colour by folder" is a choice. Size is always also written, the list beside
+the map carries everything the drawing does and is reachable by keyboard, and the tree is the accessible alternative.
+
 ## Language
 
 The interface is in English and Brazilian Portuguese, following the system or the setting. Strings are a flat

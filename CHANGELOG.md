@@ -5,6 +5,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+What fills the disk, and who is using it.
+
+### Added
+
+- **A disk map** as rings, blocks or a tree, with search, a list of each folder and a context menu (Finder, Quick Look,
+  copy path).
+- **Largest files, old files, duplicates** (compared byte by byte), **cleanup suggestions** and **what grew** since the
+  previous analysis.
+- **Removing** to the Trash, or permanently after a second confirmation, with protected places that are never removed.
+- **Disk activity**: which of your processes are reading and writing, under names that mean something, with their open
+  files. A full trace of every read and write is available after the macOS password, for up to 10 minutes.
+- **Command line:** `macmetry disk scan`, `largest`, `duplicates`, `cleanup`, `growth` and `activity`.
+- **MCP:** six read-only disk tools, offered only with `macmetry mcp --allow-disk-paths`.
+
+### Changed
+
+- The Disk view is now five tabs; volumes, throughput and physical disks are under **Volumes**.
+
+### Known limits
+
+- APFS copies share space, so the files can add up to more than the volume uses.
+- The full trace can miss events when the Mac is very busy.
+- Unsigned builds may need Full Disk Access granted again after an update.
+- Apple silicon is built and tested in CI but not yet confirmed by hand on real hardware.
+
 ## [0.1.0] - 2026-11-18
 
 The first release.
@@ -38,5 +65,6 @@ The first release.
 - Only the current user's processes are visible without administrator rights.
 - The release builds are not yet signed or notarized.
 
-[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.2.0
 [0.1.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.1.0

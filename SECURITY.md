@@ -1,6 +1,7 @@
 # Security policy
 
-macmetry reads system metrics, process information and sensor values from your Mac. It does not send them anywhere.
+macmetry reads system metrics, process information, sensor values and, when you ask for a disk analysis, the names and
+sizes of your files. It does not send them anywhere.
 
 ## Supported versions
 
@@ -18,6 +19,8 @@ versions. You will get an acknowledgement as soon as the maintainer can review i
 ## What is in scope
 
 - Anything that writes to hardware or system state (macmetry only reads sensors)
+- Removing anything the person did not confirm, or anything listed as protected
+- Running anything as administrator other than the trace described below
 - Network access the app was not documented to have (it should make none)
 - Data written outside the app's own data folder, or without an explicit user action
 - Crashes or unbounded memory use caused by hostile input in parsers and in the MCP server
@@ -29,7 +32,21 @@ What macmetry does with your data and your Mac, feature by feature.
 **Reading the system.** All readings come from system interfaces any program can use without administrator rights:
 kernel counters, the I/O Registry, the SMC and two private frameworks (IOReport and the HID event system). The private
 ones are loaded with `dlopen` at run time, so a macOS update that changes them only hides the cards that depend on
-them. macmetry never asks for a password and never installs a helper.
+them. macmetry never installs a helper. Only one feature needs administrator rights, the full disk trace below.
+
+**The full disk trace.** *Disk > Activity > See everything* runs `/usr/bin/fs_usage` as administrator through the
+password window of macOS itself (`osascript ... with administrator privileges`), so macmetry never sees the password.
+The command has fixed arguments; the only variable part is the path of a socket macmetry creates, which is refused if it
+holds any character outside a short list. The output is piped by `nc` to that socket, root writes no file, and the app
+accepts the connection only from a root peer. The trace ends on Stop, on leaving the tab, when nothing reads it for 10
+seconds, on quit, and after 10 minutes. File names are shown and dropped, never stored.
+
+**Removing files.** Only the desktop app removes anything, after you confirm a list. The confirmation is a random,
+single-use token that expires in 5 minutes and is bound to those exact items. Each item is checked again by device,
+inode and modification time, then moved to the Trash or, after a second confirmation, deleted. Protected places are
+recognised by file identity, not by their spelling, and symbolic links are never followed. A program running as you that
+swaps folders in the instant between the check and the removal is not defended against: it could already remove your
+files itself.
 
 **The SMC is read-only.** Only three commands are ever sent to the System Management Controller: read a key, read a
 key's type, and list keys. The write command is not in the code (`crates/macmetry-sys/src/smc.rs`), so macmetry cannot
@@ -44,14 +61,15 @@ instead of trusting it.
 IPC channel. There is no update check, no analytics and no crash reporting.
 
 **What is stored.** A history database (numbers and timestamps only: no process names, no network addresses) and a
-`settings.json`, both in `~/Library/Application Support/macmetry`, or in `$MACMETRY_HOME`. The settings file is written
+`settings.json`, and, after a disk analysis, `scans.sqlite` with the paths and sizes of large folders (it can be turned
+off and erased in Settings), all in `~/Library/Application Support/macmetry`, or in `$MACMETRY_HOME`. The settings file is written
 to a temporary file and renamed, so a crash cannot leave half a file, and a damaged file falls back to the defaults.
 
-**Files macmetry writes.** Only the two above, and an export **after you choose where to save it**. An export from the
+**Files macmetry writes.** Only those above, and an export **after you choose where to save it**. An export from the
 command line never replaces an existing file unless `--force` is given.
 
 **The command line and the MCP server** open the history read-only. The MCP server offers only read-only tools, marks
-each as such (a test fails otherwise), refuses anything that could name a file path, **removes network addresses** from
+each as such (a test fails otherwise), offers tools that return file paths **only when started with `--allow-disk-paths`** and never one that removes, **removes network addresses** from
 every snapshot before an assistant sees it, and bounds everything: watches (4 at once, a size cap, and a stop after 5
 minutes unread or 1 hour), history points, and the size of a reply. Prompt arguments that end up inside a plan are
 validated so free text cannot be slipped in as an instruction.

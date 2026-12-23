@@ -23,8 +23,11 @@ a command line and an MCP server.
 
 - **Everything about your Mac in one place.** CPU (per core, per cluster), memory with pressure, disks, network per
   interface, GPU, temperatures, fans, power, battery and the busiest processes.
-- **No password, no root.** It reads what macOS shares with any program. Cards for hardware your Mac lacks are hidden,
+- **No root, and no password** except for the one optional full disk trace. It reads what macOS shares with any program. Cards for hardware your Mac lacks are hidden,
   never shown as zero.
+- **What fills your disk**: an interactive map (rings, blocks, tree), largest and old files, duplicates, cleanup
+  suggestions and what grew, with removal to the Trash and protected places it never touches.
+- **Who is using your disk**, under names that mean something, and, with your password, every file being read or written.
 - **A menu bar item** with live numbers and a popover for a quick look. It keeps recording when the window is closed.
 - **A history** of the last 30 days, with the lowest and highest value of each moment so a short spike is never averaged
   away, and **CSV and JSON export**.
@@ -88,6 +91,8 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 | [Metrics](docs/metrics.md) | What every number means |
 | [Sensors, power and what each Mac can report](docs/sensors.md) | Where readings come from, and why a card may be missing |
 | [History](docs/history.md) | What is kept, for how long, and export |
+| [Disk map and cleanup](docs/disk-map.md) | What fills the disk, and removing it safely |
+| [Disk activity](docs/disk-activity.md) | Who is reading and writing, and the full trace |
 | [Alerts](docs/alerts.md) | Rules, the suggested alerts and notifications |
 | [The menu bar](docs/menu-bar.md) | The item, the popover and living in the menu bar |
 | [Command line](docs/cli.md) | Every command and option |
@@ -105,6 +110,7 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 crates/macmetry-core    data model, rates, alert rules, exports (no platform code)
 crates/macmetry-sys     the collectors for macOS
 crates/macmetry-store   the SQLite history
+crates/macmetry-disk    the disk analysis and safe removal
 crates/macmetry-mcp     the MCP server
 crates/macmetry-cli     the `macmetry` command
 apps/desktop            Tauri 2 shell and the Svelte 5 interface
