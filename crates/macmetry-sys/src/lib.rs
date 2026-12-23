@@ -55,6 +55,8 @@ pub mod smart;
 #[cfg(target_os = "macos")]
 pub mod smc;
 #[cfg(target_os = "macos")]
+pub mod space;
+#[cfg(target_os = "macos")]
 pub mod sysctl;
 #[cfg(target_os = "macos")]
 pub mod system;
