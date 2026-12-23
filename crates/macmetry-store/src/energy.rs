@@ -2,6 +2,7 @@
 
 use crate::{DAY_MS, Result, Store};
 use macmetry_core::Metric;
+use macmetry_core::series::rfc3339;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -17,6 +18,31 @@ pub enum EnergyBasis {
     System,
     /// Only the parts that report theirs, such as the processor and the graphics: less than the Mac draws.
     Parts,
+}
+
+/// The most days a report covers; the power history is not kept longer.
+pub const MAX_REPORT_DAYS: u32 = 31;
+
+/// One day of an [`EnergyReport`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportDay {
+    /// The date where the person is, as `2026-12-23`.
+    pub date: String,
+    pub kwh: f64,
+    pub hours_recorded: f64,
+    pub basis: EnergyBasis,
+}
+
+/// The energy of the last days, as the command line and the assistant are told it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EnergyReport {
+    pub days: Vec<ReportDay>,
+    pub total_kwh: f64,
+    /// Some day counts only the parts that report their power, so the Mac used more than this.
+    pub partial: bool,
+    /// Only when the person gave a price in the app.
+    pub cost: Option<f64>,
+    pub currency: Option<String>,
 }
 
 /// The energy of one day, counted from the Unix epoch in the person's time zone.
@@ -73,6 +99,38 @@ impl Store {
                 DayEnergy { day, kwh: sum.joules / 3_600_000.0, minutes: sum.minutes, basis }
             })
             .collect())
+    }
+}
+
+impl Store {
+    /// The energy of the last `days` days, today included, with its cost when there is a price per kWh.
+    pub fn energy_report(
+        &self,
+        now_ms: u64,
+        offset_ms: i64,
+        days: u32,
+        price: Option<(f64, String)>,
+    ) -> Result<EnergyReport> {
+        let today = (now_ms as i64 + offset_ms).max(0) as u64 / DAY_MS;
+        let first = today.saturating_sub(u64::from(days.clamp(1, MAX_REPORT_DAYS) - 1));
+        let days: Vec<ReportDay> = self
+            .daily_energy((first * DAY_MS).saturating_add_signed(-offset_ms), offset_ms)?
+            .into_iter()
+            .map(|d| ReportDay {
+                date: rfc3339(u64::from(d.day) * DAY_MS).chars().take(10).collect(),
+                kwh: d.kwh,
+                hours_recorded: f64::from(d.minutes) / 60.0,
+                basis: d.basis,
+            })
+            .collect();
+        let total_kwh = days.iter().map(|d| d.kwh).sum();
+        Ok(EnergyReport {
+            partial: days.iter().any(|d| d.basis == EnergyBasis::Parts),
+            cost: price.as_ref().map(|(per_kwh, _)| per_kwh * total_kwh),
+            currency: price.map(|(_, currency)| currency).filter(|c| !c.is_empty()),
+            days,
+            total_kwh,
+        })
     }
 }
 
@@ -146,6 +204,21 @@ mod tests {
         assert_eq!(store.daily_energy(0, 3_600_000).unwrap().len(), 1);
         assert_eq!(store.daily_energy(DAY_MS * 10, 0).unwrap().len(), 1);
         assert!(store.daily_energy(DAY_MS * 20, 0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_report_covers_the_last_days_and_costs_them_only_with_a_price() {
+        let (_dir, store) = open();
+        for day in [8, 9, 10] {
+            insert(&store, DAY_MS * day + 3_600_000 * 12, Metric::PowerParts, 60.0);
+        }
+        let report = store.energy_report(DAY_MS * 10 + 3_600_000 * 13, 0, 2, Some((2.0, "BRL".into()))).unwrap();
+        assert_eq!(report.days.iter().map(|d| d.date.as_str()).collect::<Vec<_>>(), ["1970-01-10", "1970-01-11"]);
+        assert!((report.total_kwh - 0.002).abs() < 1e-12);
+        assert!((report.cost.unwrap() - 0.004).abs() < 1e-12);
+        assert_eq!((report.currency.as_deref(), report.partial), (Some("BRL"), true));
+        let free = store.energy_report(DAY_MS * 10, 0, 31, None).unwrap();
+        assert_eq!((free.cost, free.currency), (None, None));
     }
 
     #[test]

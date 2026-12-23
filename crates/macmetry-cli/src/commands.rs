@@ -6,10 +6,10 @@ use crate::render::*;
 use anyhow::{Context, Result, bail};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{Metric, ProcessSort, Series, Snapshot, group_by_app, sort_groups, top};
-use macmetry_store::{Store, app_recording_allowed};
+use macmetry_store::{Store, app_recording_allowed, energy_price};
 use macmetry_sys::process::{AppRecorder, ProcessCollector};
 use macmetry_sys::sampler::{HEALTH_EVERY, SampleOptions, Sampler, run};
-use macmetry_sys::{battery, smart, system};
+use macmetry_sys::{awake, battery, smart, system};
 use std::io::{IsTerminal, Write};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -134,6 +134,24 @@ pub fn run_command(command: Command) -> Result<()> {
             }
             Err(e) => Err(e.into()),
         },
+        Command::Energy { days, json } => {
+            let report = open_history()?.energy_report(now_ms(), system::utc_offset_ms(), days, energy_price())?;
+            if json {
+                print_json(&report)
+            } else {
+                print!("{}", render_energy(&report));
+                Ok(())
+            }
+        }
+        Command::Awake { json } => {
+            let found = awake::read()?;
+            if json {
+                print_json(&found)
+            } else {
+                print!("{}", render_awake(&found, now_ms()));
+                Ok(())
+            }
+        }
         Command::History { metric, since, points, json } => {
             let store = open_history()?;
             let now = now_ms();

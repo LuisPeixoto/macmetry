@@ -109,6 +109,19 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// The energy used per day, and its cost when the app has a price, from the recorded history.
+    Energy {
+        /// How many days, today included.
+        #[arg(long, default_value_t = 7, value_parser = clap::value_parser!(u32).range(1..=31))]
+        days: u32,
+        #[arg(long)]
+        json: bool,
+    },
+    /// What keeps this Mac or its display awake now.
+    Awake {
+        #[arg(long)]
+        json: bool,
+    },
     /// A chart of one metric from the recorded history.
     History {
         #[arg(long, value_parser = parse_metric)]

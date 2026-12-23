@@ -47,6 +47,12 @@ pub struct AppUsage {
     pub limit: Option<usize>,
 }
 
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+pub struct EnergyUsage {
+    /// How many days, today included (1 to 31, default 7).
+    pub days: Option<u32>,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct WatchStart {
     /// The metrics to follow (1 to 10 keys, see list_metrics).

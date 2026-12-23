@@ -39,9 +39,25 @@ fn timeval_ms(seconds: i64, micros: i64) -> u64 {
     u64::try_from(seconds).unwrap_or(0).saturating_mul(1000) + u64::try_from(micros).unwrap_or(0) / 1000
 }
 
+/// What to add to UTC, in milliseconds, for the time where this Mac is now.
+pub fn utc_offset_ms() -> i64 {
+    // SAFETY: a null argument only asks for the time to be returned.
+    let now = unsafe { libc::time(std::ptr::null_mut()) };
+    // SAFETY: a zeroed `tm` is a valid value to be filled in.
+    let mut local: libc::tm = unsafe { std::mem::zeroed() };
+    // SAFETY: both pointers are valid for the call.
+    let filled = unsafe { libc::localtime_r(&now, &mut local) };
+    if filled.is_null() { 0 } else { local.tm_gmtoff as i64 * 1000 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_offset_from_utc_is_a_real_time_zone() {
+        assert!((-14 * 3_600_000..=14 * 3_600_000).contains(&utc_offset_ms()));
+    }
 
     #[test]
     fn converts_a_timeval() {

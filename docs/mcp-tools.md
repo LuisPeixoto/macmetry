@@ -6,7 +6,7 @@ Every tool only reads. Start the server with `macmetry mcp`; see [the MCP guide]
 
 ## `app_usage`: What apps used
 
-Which apps used the CPU, memory and disk over the last hours or days, from the history macmetry recorded (the app or `macmetry record` must have been running, with app history on). Without `app`, each app's totals, the biggest writers first; with it, that app over time. CPU is a percentage of one core. Only app names are recorded: no paths or arguments.
+Which apps used the CPU, memory and disk over the last hours or days, from the history macmetry recorded (the app or `macmetry record` must have been running, with app history on). Without `app`, each app's totals, the biggest writers first; with it, that app over time. CPU is a percentage of one core. Energy, in joules, is given only where the Mac counts it (Apple silicon). Only app names are recorded: no paths or arguments.
 
 | Argument | Type | Required | What it is |
 |---|---|---|---|
@@ -26,6 +26,14 @@ Whether the physical drives are healthy, from what each one reports about itself
 
 No arguments.
 
+## `energy_usage`: Energy used
+
+How much energy this Mac used per day, from the recorded history, and its cost when the person set a price in the app. A day marked `parts` counts only the processor and the graphics, so the Mac drew more than that from the wall; time macmetry was not recording is missing.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `days` | integer | no | How many days, today included (1 to 31, default 7). |
+
 ## `history_query`: History of a metric
 
 How one metric changed over the last minutes, hours or days, from the history macmetry recorded (the app, or `macmetry record`, must have been running). Each point has the average, lowest and highest value of the time it covers. The history keeps 24 hours at one second and 30 days at one minute.
@@ -35,6 +43,12 @@ How one metric changed over the last minutes, hours or days, from the history ma
 | `metric` | string | yes | The metric's key, for example cpu.total or temp.max. list_metrics shows them all. |
 | `points` | integer | no | How many points to return at most (2 to 500, default 60). Each point has the average, lowest and highest value of the time it covers, so a short spike is not lost. |
 | `since` | string | no | How far back to look: 30s, 15m, 6h or 7d (default 1h; the history keeps 30 days). |
+
+## `keeping_awake`: What keeps the Mac awake
+
+Which apps keep this Mac or its display from sleeping right now, what each one holds awake and for how long. The words a program gave as its reason are not included, since they can name a document or a site.
+
+No arguments.
 
 ## `list_metrics`: List metrics
 

@@ -93,7 +93,9 @@ async fn offers_exactly_the_documented_tools_and_all_are_read_only() {
             "app_usage",
             "battery",
             "drive_health",
+            "energy_usage",
             "history_query",
+            "keeping_awake",
             "list_metrics",
             "processes",
             "sensors",
@@ -159,6 +161,7 @@ async fn bad_arguments_are_refused_with_a_reason_the_assistant_can_use() {
         ("processes", json!({ "limit": 0 }), "between 1 and"),
         ("history_query", json!({ "metric": "cpu" }), "not a metric"),
         ("app_usage", json!({ "limit": 0 }), "between 1 and"),
+        ("energy_usage", json!({ "days": 40 }), "between 1 and 31"),
         ("history_query", json!({ "metric": "cpu.total", "since": "forever" }), "not a duration"),
         ("history_query", json!({ "metric": "cpu.total", "points": 1 }), "between 2 and 500"),
         ("watch_start", json!({ "metrics": [] }), "1 to 10"),
@@ -184,6 +187,24 @@ async fn lists_processes_sorted_and_limited() {
     assert!(memory.windows(2).all(|w| w[0] >= w[1]), "{memory:?}");
     let none = json_of(&call(&client, "processes", json!({ "filter": "zzz-no-such-process-zzz" })).await);
     assert!(none.as_array().unwrap().is_empty());
+    client.cancel().await.ok();
+}
+
+#[tokio::test]
+async fn what_keeps_the_mac_awake_comes_without_the_programs_words() {
+    let (_dir, path) = no_history();
+    let client = connect(path).await;
+    // A process of our own, so there is always something to see, with a name that stands for a private reason.
+    let mut holder = std::process::Command::new("/usr/bin/caffeinate").args(["-i", "-t", "30"]).spawn().unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let result = call(&client, "keeping_awake", json!({})).await;
+    holder.kill().ok();
+    holder.wait().ok();
+    let list = json_of(&result);
+    let ours = list.as_array().unwrap().iter().find(|k| k["app"] == "caffeinate").expect("caffeinate is listed");
+    assert!(ours["keeps_awake"].as_array().unwrap().contains(&json!("system")));
+    assert!(ours["for_secs"].is_number());
+    assert!(!text(&result).contains("command-line tool"), "the reason stays on this Mac: {}", text(&result));
     client.cancel().await.ok();
 }
 

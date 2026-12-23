@@ -34,6 +34,22 @@ fn allows_app_recording(settings: Option<&str>) -> bool {
     value.and_then(|v| v.get("record_apps").and_then(serde_json::Value::as_bool)).unwrap_or(true)
 }
 
+/// The price of a kilowatt hour and its currency code (empty when none was chosen), as set in the desktop app.
+pub fn energy_price() -> Option<(f64, String)> {
+    price_in(std::fs::read_to_string(settings_path()).ok().as_deref())
+}
+
+fn price_in(settings: Option<&str>) -> Option<(f64, String)> {
+    let value: serde_json::Value = serde_json::from_str(settings?).ok()?;
+    let price = value.get("kwh_price")?.as_f64().filter(|p| p.is_finite() && *p >= 0.0)?;
+    let currency = value
+        .get("currency")
+        .and_then(serde_json::Value::as_str)
+        .filter(|c| c.len() == 3 && c.bytes().all(|b| b.is_ascii_uppercase()))
+        .unwrap_or_default();
+    Some((price, currency.to_string()))
+}
+
 /// The database of what each disk scan found, to say what grew.
 pub fn scans_path() -> PathBuf {
     data_dir().join("scans.sqlite")
@@ -41,6 +57,16 @@ pub fn scans_path() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_price_comes_from_the_settings_or_not_at_all() {
+        use super::price_in;
+        assert_eq!(price_in(Some(r#"{"kwh_price":0.9,"currency":"BRL"}"#)), Some((0.9, "BRL".into())));
+        assert_eq!(price_in(Some(r#"{"kwh_price":0.9,"currency":"$$$"}"#)), Some((0.9, String::new())));
+        for none in [None, Some("{}"), Some(r#"{"kwh_price":null}"#), Some(r#"{"kwh_price":-1}"#), Some("not json")] {
+            assert_eq!(price_in(none), None, "{none:?}");
+        }
+    }
+
     use super::*;
 
     #[test]
