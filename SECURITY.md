@@ -71,7 +71,7 @@ IPC channel. There is no update check, no analytics and no crash reporting.
 
 **What each app uses.** While *Settings > Remember what each app uses* is on (it is by default, with the history),
 macmetry reads the processes once a minute and keeps, for 30 days, the **names** of the heaviest apps with their CPU,
-memory and disk bytes, in five-minute slots. It never stores paths, arguments, users or files. It stays on this Mac; turn
+memory, disk bytes and, where the Mac counts it, energy, in five-minute slots. It never stores paths, arguments, users or files. It stays on this Mac; turn
 it off, or use *Forget* to erase what was kept.
 
 **What keeps the Mac awake.** macOS lists, to any program, who is holding off sleep and the reason each one gave. A

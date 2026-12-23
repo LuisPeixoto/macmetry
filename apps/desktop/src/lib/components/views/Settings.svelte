@@ -87,7 +87,7 @@
         <Toggle label={t("settings.record")} checked={s.record_history} onchange={(v) => set({ record_history: v })} />
       </SettingRow>
       <SettingRow label={t("settings.record_apps")} description={t("settings.record_apps_text")}>
-        <Button disabled={appsForgotten} onclick={forgetApps}>{appsForgotten ? t("settings.forgotten") : t("settings.forget")}</Button>
+        <Button disabled={appsForgotten} onclick={forgetApps}>{appsForgotten ? t("settings.forgotten") : t("settings.forget_apps")}</Button>
         <Toggle label={t("settings.record_apps")} checked={s.record_apps} disabled={!s.record_history} onchange={(v) => set({ record_apps: v })} />
       </SettingRow>
     </Card>
