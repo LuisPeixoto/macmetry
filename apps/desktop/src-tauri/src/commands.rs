@@ -5,7 +5,7 @@ use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
-use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, DayBytes, DayEnergy};
+use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy};
 use macmetry_sys::awake;
 use macmetry_sys::sampler::Capabilities;
 use macmetry_sys::space::{self, Snapshots};
@@ -191,6 +191,14 @@ pub fn daily_energy(state: State<AppState>, offset_ms: i64) -> Result<Vec<DayEne
     let guard = state.shared.store.lock();
     let store = guard.as_ref().ok_or("The history is not available.")?;
     store.daily_energy(0, offset_ms).map_err(|e| e.to_string())
+}
+
+/// The battery's health on each recorded day.
+#[tauri::command]
+pub fn battery_history(state: State<AppState>) -> Result<Vec<BatteryDay>, String> {
+    let guard = state.shared.store.lock();
+    let store = guard.as_ref().ok_or("The history is not available.")?;
+    store.battery_history().map_err(|e| e.to_string())
 }
 
 /// What keeps the Mac or its display awake now.
