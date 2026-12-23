@@ -57,6 +57,7 @@ The disk view (also demo data):
 | | |
 |---|---|
 | ![Largest files](docs/images/demo-disk-files.png) <br> **Files**, in sortable and resizable tables | ![Disk activity](docs/images/demo-disk-activity.png) <br> **Activity**, who is reading and writing |
+| ![Drive health](docs/images/demo-disk-health.png) <br> **Health**, what each drive says about itself | |
 
 <p align="center"><img src="docs/images/demo-overview-light.png" alt="The light theme" width="760"></p>
 
