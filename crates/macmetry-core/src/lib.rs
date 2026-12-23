@@ -18,7 +18,7 @@ pub mod trend;
 pub mod units;
 
 pub use activity::{DiskProcess, FileEvent, FileOp, IoSource, Service};
-pub use apps::{AppGroup, app_of, bundle_of, group_by_app};
+pub use apps::{AppGroup, app_of, bundle_of, group_by_app, sort_groups};
 pub use health::{DriveDay, DriveHealth, DriveSummary, Grade, HealthStatus};
 pub use heat::{CoreHeat, HeatColumn};
 pub use metric::{Metric, Unit};

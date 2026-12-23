@@ -1,6 +1,7 @@
 //! Which app a process belongs to, and adding an app's processes together.
 
 use crate::model::ProcessSample;
+use crate::processes::ProcessSort;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -61,6 +62,22 @@ pub fn group_by_app(processes: &[ProcessSample]) -> Vec<AppGroup> {
     let mut out: Vec<AppGroup> = groups.into_iter().map(|(g, _)| g).collect();
     out.sort_by(|a, b| b.cpu_pct.total_cmp(&a.cpu_pct).then_with(|| a.name.cmp(&b.name)));
     out
+}
+
+/// Sorts groups by the same keys as processes. A group has no CPU time of its own, so that one orders by CPU.
+pub fn sort_groups(groups: &mut [AppGroup], by: ProcessSort) {
+    groups.sort_by(|a, b| {
+        let order = match by {
+            ProcessSort::Cpu | ProcessSort::CpuTime => b.cpu_pct.total_cmp(&a.cpu_pct),
+            ProcessSort::Memory => b.memory_bytes.cmp(&a.memory_bytes),
+            ProcessSort::DiskRead => b.disk_read_bps.total_cmp(&a.disk_read_bps),
+            ProcessSort::DiskWrite => b.disk_write_bps.total_cmp(&a.disk_write_bps),
+            ProcessSort::Wakeups => b.wakeups_per_s.total_cmp(&a.wakeups_per_s),
+            ProcessSort::Threads => b.threads.cmp(&a.threads),
+            ProcessSort::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        };
+        order.then_with(|| a.name.cmp(&b.name))
+    });
 }
 
 /// What one app used over one interval, ready to be stored.
