@@ -708,6 +708,17 @@ const ptBR: Record<string, string> = {
   "mem.growing": "Apps que só crescem",
   "mem.none_growing": "Nenhum app cresceu sem parar nas últimas {hours} horas.",
   "mem.growing_hint": "Subindo sem pausa nas últimas {hours} horas, pelo histórico de apps. Pode ser um vazamento, ou só mais trabalho.",
+  "gpu.renderer": "Render",
+  "gpu.renderer_hint": "Motor 3D",
+  "gpu.tiler": "Tiler",
+  "gpu.tiler_hint": "Geometria",
+  "gpu.by_process": "Uso por processo",
+  "gpu.idle": "Nenhum processo usou a GPU agora",
+  "gpu.displays": "Monitores",
+  "gpu.display": "Monitor",
+  "gpu.resolution": "Resolução",
+  "gpu.connection": "Conexão",
+  "gpu.internal": "Interna",
 };
 
 export default ptBR;
