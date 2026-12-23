@@ -117,6 +117,20 @@ export interface ProcessSample {
   path: string | null;
 }
 
+/** One point of what an app used. */
+export interface AppPoint {
+  ts_ms: number;
+  cpu_avg: number;
+  cpu_max: number;
+  memory_avg: number;
+  memory_max: number;
+  read_bytes: number;
+  written_bytes: number;
+}
+
+/** An app whose memory only climbed. */
+export interface AppGrowth { name: string; growth_bytes: number; memory_bytes: number }
+
 export type Refusal = "system" | "itself" | "not_yours" | "not_asked";
 
 /** What quitting would end, and what it will not. */

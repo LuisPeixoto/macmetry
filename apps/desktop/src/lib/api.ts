@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, QuitPlan, QuitSent, Signer } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, QuitPlan, QuitSent, Signer } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -29,6 +29,8 @@ export interface Backend {
   /** Checks the chosen processes; quitting them needs the plan's token. Forcing is only for ones already asked. */
   quitPlan(pids: number[], force: boolean): Promise<QuitPlan>;
   quitExecute(token: string): Promise<QuitSent[]>;
+  appHistory(name: string, fromMs: number, toMs: number, maxPoints: number): Promise<AppPoint[]>;
+  appGrowth(fromMs: number, toMs: number): Promise<AppGrowth[]>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -58,6 +60,8 @@ async function tauriBackend(): Promise<Backend> {
     setAllProcesses: (on) => invoke("set_all_processes", { on }),
     quitPlan: (pids, force) => invoke("quit_plan", { pids, force }),
     quitExecute: (token) => invoke("quit_execute", { token }),
+    appHistory: (name, fromMs, toMs, maxPoints) => invoke("app_history", { name, fromMs, toMs, maxPoints }),
+    appGrowth: (fromMs, toMs) => invoke("app_growth", { fromMs, toMs }),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),
