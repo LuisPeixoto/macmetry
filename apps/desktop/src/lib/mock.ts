@@ -4,8 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
-} from "./types.ts";
+  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -86,7 +85,9 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
   });
   const memUsed = system.memory_bytes * clamp(0.58 + 0.04 * wave(t, 120) + 0.01 * noise(t, 3), 0, 1);
   const hot = 49 + load * 0.26 + 2.5 * wave(t, 25);
-  const charge = 72 - ((t / 1000) % 3000) / 100;
+  // It drains through the day, from full enough in the morning.
+  const day = new Date(t);
+  const charge = 92 - (day.getHours() + day.getMinutes() / 60 + day.getSeconds() / 3600) * 2.4;
   const power = m3 ? 2.2 + load * 0.2 + 1.5 * noise(t, 5) : 28 + load * 1.1 + 6 * noise(t, 5);
   const iface = (name: string, kind: InterfaceKind, rx: number, tx: number) => ({
     name, kind, up: true, rx_bps: rx, tx_bps: tx, rx_packets_ps: rx / 900, tx_packets_ps: tx / 1100, rx_errors: 0, tx_errors: 0,
@@ -179,7 +180,8 @@ export function mockDrives(profile: Profile): DriveReport[] {
 }
 
 export class MockBackend {
-  private settings: Settings = defaultSettings();
+  // The demo has a price, so the screens show what a cost looks like.
+  private settings: Settings = { ...defaultSettings(), kwh_price: 0.15, currency: "USD" };
   private listeners = new Set<(s: Snapshot) => void>();
   private alertListeners = new Set<(a: AlertEvent) => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -244,6 +246,31 @@ export class MockBackend {
       points.push({ ts_ms: ts, cpu_avg: cpu, cpu_max: cpu * 1.6, memory_avg: memory, memory_max: Math.round(memory * 1.1), read_bytes: Math.round(noise(ts, 3) * 20 * MB), written_bytes: Math.round(noise(ts, 4) * 40 * MB), energy_j: this.profile === "m3" ? (cpu / 100) * 5 * (step / 1000) : null });
     }
     return points;
+  }
+  async dailyEnergy(offsetMs: number): Promise<DayEnergy[]> {
+    const today = Math.floor((Date.now() + offsetMs) / 86400_000);
+    const desktop = this.profile === "intel";
+    return Array.from({ length: 20 }, (_, i) => ({ day: today - 19 + i, kwh: (desktop ? 0.9 : 0.22) * (0.6 + 0.8 * noise(i * 1000, 31)), minutes: 600, basis: desktop ? "parts" as const : "system" as const }));
+  }
+  async appEnergy(): Promise<AppEnergy[]> {
+    if (this.profile === "intel") return [];
+    return [["Docker", 61_000], ["Google Chrome", 27_000], ["zoom.us", 18_000], ["Xcode", 9_000]].map(([name, joules]) => ({ name: String(name), energy_j: Number(joules), seconds: 14_400 }));
+  }
+  async keepingAwake(): Promise<KeepingAwake[]> {
+    const ago = (minutes: number) => Date.now() - minutes * 60_000;
+    return [
+      { app: "Docker", is_app: true, pid: 411, kinds: ["system"], since_ms: ago(220), reason: "Containers are running" },
+      { app: "zoom.us", is_app: true, pid: 523, kinds: ["system", "display"], since_ms: ago(22), reason: "Meeting in progress" },
+    ];
+  }
+  async batteryHistory(): Promise<BatteryDay[]> {
+    if (this.profile === "intel") return [];
+    const today = Math.floor(Date.now() / 86400_000);
+    return Array.from({ length: 365 }, (_, i) => ({ day: today - 364 + i, health_pct: Math.round((99 - (i / 364) * 5) * 10) / 10, capacity_mah: Math.round(6500 * (0.99 - (i / 364) * 0.05)), cycles: 40 + Math.round(i * 0.4) }));
+  }
+  async batteryDrain(): Promise<Drain> {
+    if (this.profile === "intel") return { screen_on_pct_per_hour: null, asleep_pct_per_hour: null, on_battery_since_ms: null };
+    return { screen_on_pct_per_hour: 11, asleep_pct_per_hour: 0.6, on_battery_since_ms: Date.now() - 95 * 60_000 };
   }
   async appGrowth(): Promise<AppGrowth[]> {
     return [{ name: "Docker", growth_bytes: 900 * MB, memory_bytes: 2 * GB }];

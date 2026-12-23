@@ -229,6 +229,27 @@ export interface LivePoint { ts: number; v: (number | null)[] }
 export interface Point { ts_ms: number; avg: number; min: number; max: number }
 export interface Series { metric: string; resolution_ms: number; points: Point[] }
 
+/** The energy of one day, counted from 1970-01-01 in the person's time zone. */
+export interface DayEnergy {
+  day: number;
+  kwh: number;
+  /** How many minutes were recorded; the rest is missing, not zero. */
+  minutes: number;
+  /** The whole Mac's power, or only the parts that report theirs. */
+  basis: "system" | "parts";
+}
+export interface AppEnergy { name: string; energy_j: number; seconds: number }
+export interface KeepingAwake {
+  app: string;
+  is_app: boolean;
+  pid: number;
+  kinds: ("system" | "display")[];
+  since_ms: number | null;
+  reason: string | null;
+}
+export interface BatteryDay { day: number; health_pct: number | null; capacity_mah: number | null; cycles: number | null }
+export interface Drain { screen_on_pct_per_hour: number | null; asleep_pct_per_hour: number | null; on_battery_since_ms: number | null }
+
 export interface HistoryStats {
   raw_rows: number;
   minute_rows: number;

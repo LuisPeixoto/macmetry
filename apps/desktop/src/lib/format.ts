@@ -57,6 +57,14 @@ export const energy = (joules: number | null | undefined, locale: Locale = "en")
   return wh >= 1000 ? `${num(wh / 1000, 2, locale)} kWh` : `${num(wh, Math.abs(wh) < 10 ? 1 : 0, locale)} Wh`;
 };
 
+/** A price, in its currency when one was chosen. */
+export const money = (v: number | null | undefined, currency: string, locale: Locale = "en") => {
+  if (typeof v !== "number" || !Number.isFinite(v)) return "–";
+  const say = (x: number) => (currency ? new Intl.NumberFormat(locale, { style: "currency", currency }).format(x) : num(x, 2, locale));
+  // Less than half of the smallest coin is not nothing.
+  return v > 0 && v < 0.005 ? `< ${say(0.01)}` : say(v);
+};
+
 export const rpm = (v: number | null | undefined, locale: Locale = "en") =>
   typeof v === "number" && Number.isFinite(v) ? `${num(v, 0, locale)} rpm` : "–";
 
