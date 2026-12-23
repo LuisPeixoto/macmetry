@@ -83,6 +83,8 @@ export interface Gpu {
   temperature_c: number | null;
   power_w: number | null;
   fan_rpm: number | null;
+  renderer_pct: number | null;
+  tiler_pct: number | null;
 }
 export interface Temperature { key: string; label: string; kind: SensorKind; celsius: number }
 export interface Fan { index: number; label: string; rpm: number; min_rpm: number | null; max_rpm: number | null }
@@ -122,6 +124,9 @@ export interface ProcessSample {
   app: string | null;
   path: string | null;
 }
+
+export interface Display { name: string; pixels: string | null; refresh_hz: number | null; connection: string | null; main: boolean }
+export interface GpuProcess { pid: number; name: string; pct: number }
 
 /** The average use of each core over one minute. */
 export interface HeatColumn { minute_ms: number; usage: number[] }

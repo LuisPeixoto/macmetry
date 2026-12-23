@@ -229,6 +229,10 @@ pub struct Gpu {
     pub temperature_c: Option<f64>,
     pub power_w: Option<f64>,
     pub fan_rpm: Option<f64>,
+    /// The 3D engine, where the driver reports engines apart (Apple silicon).
+    pub renderer_pct: Option<f64>,
+    /// The geometry engine, on the same Macs.
+    pub tiler_pct: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default)]

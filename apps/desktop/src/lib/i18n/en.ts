@@ -708,6 +708,17 @@ const en: Record<string, string> = {
   "mem.growing": "Apps that only grow",
   "mem.none_growing": "No app kept growing in the last {hours} hours.",
   "mem.growing_hint": "Climbing without pause over the last {hours} hours, from the app history. It can be a leak, or just more work.",
+  "gpu.renderer": "Render",
+  "gpu.renderer_hint": "3D engine",
+  "gpu.tiler": "Tiler",
+  "gpu.tiler_hint": "Geometry",
+  "gpu.by_process": "Use by process",
+  "gpu.idle": "No process used the GPU just now",
+  "gpu.displays": "Displays",
+  "gpu.display": "Display",
+  "gpu.resolution": "Resolution",
+  "gpu.connection": "Connection",
+  "gpu.internal": "Built in",
 };
 
 export default en;

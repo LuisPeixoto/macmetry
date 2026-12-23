@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
+  AppGrowth, AppPoint, HeatColumn, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
 } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
@@ -121,8 +121,8 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
     },
     network: { interfaces: [iface(m3 ? "en0" : "en0", m3 ? "wifi" : "ethernet", 0.3 * MB + burst, 0.08 * MB + burst * 0.15), iface("lo0", "loopback", 4000, 4000), iface("utun3", "virtual", 0, 0)] },
     gpus: [m3
-      ? { name: "Apple M3 Pro (14 cores)", utilization_pct: clamp(load * 0.5 + 8 * noise(t, 18), 0, 100), memory_used: 2.1 * GB, memory_total: null, core_clock_mhz: 700 + 600 * (load / 100), memory_clock_mhz: null, temperature_c: null, power_w: 0.8 + 3 * (load / 100), fan_rpm: null }
-      : { name: "AMD Radeon RX 6600 XT", utilization_pct: clamp(load * 0.3 + 5 * noise(t, 18), 0, 100), memory_used: 2.9 * GB, memory_total: 8 * GB, core_clock_mhz: 111 + 1900 * (load / 100) ** 2, memory_clock_mhz: 1990, temperature_c: 48 + load * 0.3, power_w: 14 + load * 0.5, fan_rpm: 683 }],
+      ? { name: "Apple M3 Pro (14 cores)", utilization_pct: clamp(load * 0.5 + 8 * noise(t, 18), 0, 100), memory_used: 2.1 * GB, memory_total: null, core_clock_mhz: 700 + 600 * (load / 100), memory_clock_mhz: null, temperature_c: null, power_w: 0.8 + 3 * (load / 100), fan_rpm: null, renderer_pct: load * 0.4, tiler_pct: load * 0.25 }
+      : { name: "AMD Radeon RX 6600 XT", utilization_pct: clamp(load * 0.3 + 5 * noise(t, 18), 0, 100), memory_used: 2.9 * GB, memory_total: 8 * GB, core_clock_mhz: 111 + 1900 * (load / 100) ** 2, memory_clock_mhz: 1990, temperature_c: 48 + load * 0.3, power_w: 14 + load * 0.5, fan_rpm: 683, renderer_pct: null, tiler_pct: null }],
     sensors: caps.temperatures ? {
       temperatures: m3
         ? [
@@ -204,6 +204,15 @@ export class MockBackend {
     return Object.fromEntries(pids.map((pid) => [pid, signers[pid % 3]]));
   }
   async setAllProcesses() {}
+  async gpuProcesses(): Promise<GpuProcess[]> {
+    return [{ pid: 448, name: "WindowServer", pct: 11 }, { pid: 337, name: "Google Chrome", pct: 7 }, { pid: 596, name: "Figma", pct: 4 }];
+  }
+  async connectedDisplays(): Promise<Display[]> {
+    return [
+      { name: "Built-in Display", pixels: "3024 x 1964", refresh_hz: 120, connection: "internal", main: true },
+      { name: "Demo 27", pixels: "2560 x 1440", refresh_hz: 60, connection: "DisplayPort", main: false },
+    ];
+  }
   async coreHeat(): Promise<HeatColumn[]> {
     const now = Math.floor(Date.now() / 60_000) * 60_000;
     return Array.from({ length: 60 }, (_, i) => {

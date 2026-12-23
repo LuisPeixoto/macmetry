@@ -7,7 +7,8 @@ use crate::error::{Result, SysError};
 use crate::iokit;
 use crate::value::Value;
 use macmetry_core::Gpu;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 
 /// The text of a registry property that is either a string or NUL-terminated bytes (the `model` of a PCI device).
 fn text(value: &Value) -> Option<String> {
@@ -48,6 +49,8 @@ pub fn gpu_from(accelerator: &Value, owner: Option<&Value>) -> Option<Gpu> {
         temperature_c: stat("Temperature(C)").filter(|t| (0.0..=150.0).contains(t)),
         power_w: stat("Total Power(W)").filter(|w| *w >= 0.0),
         fan_rpm: stat("Fan Speed(RPM)").filter(|r| *r >= 0.0),
+        renderer_pct: percent("Renderer Utilization %"),
+        tiler_pct: percent("Tiler Utilization %"),
     })
 }
 
@@ -151,6 +154,58 @@ mod tests {
         assert_eq!(gpu.utilization_pct, Some(12.0));
         assert_eq!(gpu.memory_used, Some(734_003_200));
         assert_eq!(gpu.temperature_c, None);
+        assert_eq!(gpu.renderer_pct, None, "a driver without engines reports none");
+    }
+
+    #[test]
+    fn reads_the_engines_where_the_driver_reports_them() {
+        let accel = Value::from_plist_bytes(
+            br#"<plist version="1.0"><dict><key>PerformanceStatistics</key><dict>
+                <key>Renderer Utilization %</key><integer>21</integer>
+                <key>Tiler Utilization %</key><integer>14</integer></dict></dict></plist>"#,
+        )
+        .unwrap();
+        let gpu = gpu_from(&accel, None).unwrap();
+        assert_eq!((gpu.renderer_pct, gpu.tiler_pct), (Some(21.0), Some(14.0)));
+    }
+
+    #[test]
+    fn reads_a_client_in_either_shape() {
+        let amd = Value::from_plist_bytes(
+            br#"<plist version="1.0"><dict><key>IOUserClientCreator</key><string>pid 205, WindowServer</string>
+                <key>accumulatedGPUTime</key><integer>5000</integer></dict></plist>"#,
+        )
+        .unwrap();
+        assert_eq!(client_from(&amd), Some(Client { pid: 205, name: "WindowServer".into(), gpu_ns: 5000 }));
+        let apple = Value::from_plist_bytes(
+            br#"<plist version="1.0"><dict><key>IOUserClientCreator</key><string>pid 9, A, B</string>
+                <key>AppUsage</key><array><dict><key>accumulatedGPUTime</key><integer>10</integer></dict>
+                <dict><key>accumulatedGPUTime</key><integer>5</integer></dict></array></dict></plist>"#,
+        )
+        .unwrap();
+        assert_eq!(client_from(&apple), Some(Client { pid: 9, name: "A, B".into(), gpu_ns: 15 }));
+        let silent = Value::from_plist_bytes(
+            br#"<plist version="1.0"><dict><key>IOUserClientCreator</key><string>pid 9, A</string></dict></plist>"#,
+        )
+        .unwrap();
+        assert_eq!(client_from(&silent), None);
+    }
+
+    #[test]
+    fn adds_a_processs_clients_and_ignores_new_and_reset_ones() {
+        let client = |pid, gpu_ns| Client { pid, name: "p".into(), gpu_ns };
+        let before =
+            HashMap::from([(1, client(10, 100)), (2, client(10, 100)), (3, client(11, 900)), (4, client(12, 0))]);
+        let now = HashMap::from([
+            (1, client(10, 200)),
+            (2, client(10, 150)),
+            (3, client(11, 50)),
+            (4, client(13, 500)),
+            (5, client(14, 700)),
+        ]);
+        let usage = usage_between(&before, &now, 1_000);
+        assert_eq!(usage, [GpuProcess { pid: 10, name: "p".into(), pct: 15.0 }]);
+        assert!(usage_between(&before, &now, 0).is_empty());
     }
 
     #[test]
@@ -163,5 +218,95 @@ mod tests {
             }
             Err(e) => assert!(e.is_unsupported(), "unexpected error: {e}"),
         }
+    }
+}
+
+/// The GPU time one client of the accelerator has used since it started, in nanoseconds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Client {
+    pub pid: i32,
+    pub name: String,
+    pub gpu_ns: u64,
+}
+
+/// What a process used of the GPU over an interval.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct GpuProcess {
+    pub pid: i32,
+    pub name: String,
+    pub pct: f64,
+}
+
+/// Reads a client from its registry properties. AMD publishes the time beside the creator; Apple's driver publishes
+/// a list, one entry per programming interface. `None` for an entry that says nothing about time.
+pub fn client_from(properties: &Value) -> Option<Client> {
+    let creator = properties.get("IOUserClientCreator")?.as_str()?;
+    let (pid, name) = creator.strip_prefix("pid ")?.split_once(", ")?;
+    let time = |v: &Value| v.get("accumulatedGPUTime").and_then(Value::as_u64);
+    let gpu_ns = match properties.get("AppUsage").and_then(Value::as_array) {
+        Some(usage) => usage.iter().filter_map(time).fold(0, u64::saturating_add),
+        None => time(properties)?,
+    };
+    Some(Client { pid: pid.parse().ok()?, name: name.to_string(), gpu_ns })
+}
+
+/// Each process's share of the interval, the busiest first. A client seen for the first time has no starting point,
+/// and one whose counter went back was replaced, so neither counts.
+pub fn usage_between(before: &HashMap<u64, Client>, now: &HashMap<u64, Client>, elapsed_ns: u64) -> Vec<GpuProcess> {
+    if elapsed_ns == 0 {
+        return Vec::new();
+    }
+    let mut by_pid: HashMap<i32, (String, u64)> = HashMap::new();
+    for (id, client) in now {
+        let Some(earlier) = before.get(id).filter(|e| e.pid == client.pid) else { continue };
+        let used = client.gpu_ns.saturating_sub(earlier.gpu_ns);
+        let entry = by_pid.entry(client.pid).or_insert_with(|| (client.name.clone(), 0));
+        entry.1 = entry.1.saturating_add(used);
+    }
+    let mut processes: Vec<GpuProcess> = by_pid
+        .into_iter()
+        .filter(|(_, (_, used))| *used > 0)
+        .map(|(pid, (name, used))| GpuProcess { pid, name, pct: (used as f64 / elapsed_ns as f64 * 100.0).min(100.0) })
+        .collect();
+    processes.sort_by(|a, b| b.pct.total_cmp(&a.pct).then(a.pid.cmp(&b.pid)));
+    processes
+}
+
+fn read_clients() -> Result<HashMap<u64, Client>> {
+    let mut clients = HashMap::new();
+    for accelerator in iokit::services("IOAccelerator")? {
+        for child in accelerator.children() {
+            let Some(id) = child.entry_id() else { continue };
+            if let Some(client) = child.properties().ok().as_ref().and_then(client_from) {
+                clients.insert(id, client);
+            }
+        }
+    }
+    Ok(clients)
+}
+
+/// Keeps the previous counters so each call returns what was used since the last one.
+#[derive(Default)]
+pub struct GpuClients {
+    previous: Option<(HashMap<u64, Client>, Instant)>,
+}
+
+impl GpuClients {
+    /// `None` when the driver publishes no time per process. An empty list means none used the GPU, or that this is
+    /// the first call (or the first after a long pause) and there is nothing to compare with yet.
+    pub fn sample(&mut self) -> Result<Option<Vec<GpuProcess>>> {
+        let now = read_clients()?;
+        if now.is_empty() {
+            return Ok(None);
+        }
+        let at = Instant::now();
+        let usage = match &self.previous {
+            Some((before, then)) if at.duration_since(*then) < Duration::from_secs(30) => {
+                usage_between(before, &now, at.duration_since(*then).as_nanos() as u64)
+            }
+            _ => Vec::new(),
+        };
+        self.previous = Some((now, at));
+        Ok(Some(usage))
     }
 }
