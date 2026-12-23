@@ -1,7 +1,7 @@
 //! Who is using the disk, by names a person recognises.
 
 use crate::open_files;
-use macmetry_core::{DiskProcess, ProcessSample, Service};
+use macmetry_core::{DiskProcess, ProcessSample, Service, app_of};
 use std::collections::HashMap;
 
 /// The most groups and the most files of each.
@@ -12,11 +12,6 @@ const MAX_MEMBERS: usize = 8;
 
 const INTERPRETERS: &[&str] = &["node", "python", "python3", "ruby", "java", "bun", "deno", "php"];
 const BUILD_TOOLS: &[&str] = &["cargo", "rustc", "clang", "clang++", "swift", "swiftc", "swift-frontend", "ld", "make"];
-
-/// The name of the outermost app bundle in a path, so helpers inside an app count as the app.
-pub fn app_of(path: &str) -> Option<&str> {
-    path.split('/').find_map(|part| part.strip_suffix(".app"))
-}
 
 /// The script an interpreter runs, by file name only: the other arguments can hold secrets.
 pub fn script_of(arguments: &[String]) -> Option<&str> {

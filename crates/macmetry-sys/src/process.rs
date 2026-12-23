@@ -4,8 +4,8 @@
 //! those are skipped. Activity Monitor shows them through a privileged helper that macmetry does not have.
 
 use crate::error::{Result, SysError};
-use macmetry_core::ProcessSample;
 use macmetry_core::rates::{per_second, process_cpu_percent};
+use macmetry_core::{ProcessSample, app_of};
 use std::collections::HashMap;
 use std::ffi::CStr;
 
@@ -27,6 +27,14 @@ pub struct ProcessCounters {
     pub threads: u32,
     pub disk_read: u64,
     pub disk_write: u64,
+    pub ppid: i32,
+    /// When the process started, in milliseconds since the Unix epoch.
+    pub started_ms: u64,
+    pub peak_footprint: u64,
+    /// Times the process has woken the processor from idle.
+    pub wakeups: u64,
+    pub translated: Option<bool>,
+    pub path: Option<String>,
 }
 
 impl ProcessCounters {
@@ -64,6 +72,14 @@ pub fn samples_from(
                 threads: now.threads,
                 disk_read_bps: before.map_or(0.0, |b| per_second(b.disk_read, now.disk_read, elapsed_ms)),
                 disk_write_bps: before.map_or(0.0, |b| per_second(b.disk_write, now.disk_write, elapsed_ms)),
+                ppid: now.ppid,
+                started_ms: now.started_ms,
+                cpu_time_ms: now.cpu_ns / 1_000_000,
+                peak_memory_bytes: now.peak_footprint.max(now.footprint),
+                wakeups_per_s: before.map_or(0.0, |b| per_second(b.wakeups, now.wakeups, elapsed_ms)),
+                translated: now.translated,
+                app: now.path.as_deref().and_then(app_of).map(str::to_string),
+                path: now.path.clone(),
             }
         })
         .collect()
@@ -96,8 +112,30 @@ pub fn executable_path(pid: i32) -> Option<String> {
     (len > 0).then(|| String::from_utf8_lossy(&buf[..len as usize]).into_owned())
 }
 
-fn executable_name(pid: i32) -> String {
-    if let Some(path) = executable_path(pid)
+/// The Mach CPU type of an x86_64 program.
+const CPU_TYPE_X86_64: i32 = 0x0100_0007;
+const PROC_PIDARCHINFO: libc::c_int = 19;
+
+/// Whether an x86_64 program is being translated. Only Apple silicon runs such a program through Rosetta; on Intel
+/// every process is native, so there is nothing to say.
+fn translated(pid: i32) -> Option<bool> {
+    if !cfg!(target_arch = "aarch64") {
+        return None;
+    }
+    #[repr(C)]
+    struct ArchInfo {
+        cpu_type: i32,
+        cpu_subtype: i32,
+    }
+    let mut info = ArchInfo { cpu_type: 0, cpu_subtype: 0 };
+    let size = std::mem::size_of::<ArchInfo>() as libc::c_int;
+    // SAFETY: `info` has `size` writable bytes and matches `struct proc_archinfo`.
+    let got = unsafe { libc::proc_pidinfo(pid, PROC_PIDARCHINFO, 0, (&mut info as *mut ArchInfo).cast(), size) };
+    (got == size).then_some(info.cpu_type == CPU_TYPE_X86_64)
+}
+
+fn executable_name(pid: i32, path: Option<&str>) -> String {
+    if let Some(path) = path
         && let Some(name) = path.rsplit('/').next().filter(|n| !n.is_empty())
     {
         return name.to_string();
@@ -136,16 +174,28 @@ fn read_process(pid: i32, numer: u32, denom: u32) -> Option<ProcessCounters> {
     };
     let uid = if got == bsd_size { bsd.pbi_uid } else { u32::MAX };
 
+    let known = got == bsd_size;
+    let path = executable_path(pid);
     Some(ProcessCounters {
         pid,
         start: usage.ri_proc_start_abstime,
-        name: executable_name(pid),
+        name: executable_name(pid, path.as_deref()),
         uid,
         cpu_ns: mach_to_ns(usage.ri_user_time.saturating_add(usage.ri_system_time), numer, denom),
         footprint: usage.ri_phys_footprint,
         threads,
         disk_read: usage.ri_diskio_bytesread,
         disk_write: usage.ri_diskio_byteswritten,
+        ppid: if known { i32::try_from(bsd.pbi_ppid).unwrap_or(0) } else { 0 },
+        started_ms: if known {
+            bsd.pbi_start_tvsec.saturating_mul(1000).saturating_add(bsd.pbi_start_tvusec / 1000)
+        } else {
+            0
+        },
+        peak_footprint: usage.ri_lifetime_max_phys_footprint,
+        wakeups: usage.ri_pkg_idle_wkups,
+        translated: translated(pid),
+        path,
     })
 }
 
@@ -217,6 +267,7 @@ mod tests {
             threads: 3,
             disk_read: read,
             disk_write: 0,
+            ..Default::default()
         }
     }
 
@@ -237,6 +288,21 @@ mod tests {
         assert_eq!(out[0].disk_read_bps, 4_000.0);
         assert_eq!(out[0].user, "luis");
         assert_eq!(out[0].threads, 3);
+    }
+
+    #[test]
+    fn carries_the_details_and_names_the_app() {
+        let mut before = counters(20, 1, 0, 0);
+        before.wakeups = 100;
+        let mut now = counters(20, 1, 3_000_000, 0);
+        now.wakeups = 130;
+        now.peak_footprint = 5 << 20;
+        now.path = Some("/Applications/Tool.app/Contents/MacOS/tool".into());
+        let before: HashMap<_, _> = [before].into_iter().map(|c| (c.key(), c)).collect();
+        let out = samples_from(&before, &[now], 2_000, |_| String::new());
+        assert_eq!(out[0].wakeups_per_s, 15.0);
+        assert_eq!((out[0].cpu_time_ms, out[0].peak_memory_bytes), (3, 5 << 20));
+        assert_eq!(out[0].app.as_deref(), Some("Tool"));
     }
 
     #[test]
@@ -262,6 +328,10 @@ mod tests {
         let mine = all.iter().find(|p| p.pid == me).expect("this test process is readable");
         assert!(mine.footprint > 0 && mine.threads >= 1 && mine.cpu_ns > 0);
         assert!(!mine.name.is_empty());
+        assert!(mine.ppid > 1, "a test is started by a test runner");
+        assert!(mine.peak_footprint >= mine.footprint / 2, "the peak is near or above what it holds now");
+        assert!(mine.started_ms > 1_600_000_000_000, "started {}", mine.started_ms);
+        assert!(mine.path.as_deref().is_some_and(|p| p.starts_with('/')));
     }
 
     #[test]

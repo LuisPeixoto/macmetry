@@ -151,6 +151,21 @@ impl Owned {
         (!entry.is_null()).then_some(entry)
     }
 
+    /// Like [`Owned::dict_ptr`], for a key that is already a CoreFoundation object, such as a framework constant.
+    ///
+    /// # Safety
+    /// `key` must be a valid CoreFoundation object.
+    pub unsafe fn entry(&self, key: CFTypeRef) -> Option<CFTypeRef> {
+        // SAFETY: `self.0` is a valid object, checked to be a dictionary; `key` is valid per the contract.
+        let entry = unsafe {
+            if CFGetTypeID(self.0) != CFDictionaryGetTypeID() {
+                return None;
+            }
+            CFDictionaryGetValue(self.0, key)
+        };
+        (!entry.is_null()).then_some(entry)
+    }
+
     /// The items of an array, as borrowed pointers that stay valid while `self` is alive. Empty for a non-array.
     pub fn array_items(&self) -> Vec<CFTypeRef> {
         // SAFETY: `self.0` is a valid object, and the array calls only run after the type check.

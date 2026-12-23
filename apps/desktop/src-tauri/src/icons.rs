@@ -1,6 +1,7 @@
 //! The icon of the app a process belongs to, as macOS draws it, for the process lists.
 
 use base64::Engine as _;
+use macmetry_core::bundle_of;
 use objc2::AllocAnyThread;
 use objc2::rc::autoreleasepool;
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace, NSGraphicsContext, NSWorkspace};
@@ -20,11 +21,6 @@ const MAX_PIDS: usize = 256;
 /// PNG data URLs by app bundle.
 #[derive(Clone, Default)]
 pub struct IconCache(Arc<Mutex<HashMap<String, Option<String>>>>);
-
-/// The outermost `.app` a path is inside, so a helper shows the icon of the app it works for.
-fn bundle_of(path: &str) -> Option<&str> {
-    path.find(".app/").map(|at| &path[..at + 4])
-}
 
 fn render(bundle: &str) -> Option<String> {
     autoreleasepool(|_| {
@@ -79,13 +75,6 @@ pub async fn process_icons(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_helper_belongs_to_the_outer_app() {
-        let path = "/Applications/Browser.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper";
-        assert_eq!(bundle_of(path), Some("/Applications/Browser.app"));
-        assert_eq!(bundle_of("/usr/sbin/cfprefsd"), None);
-    }
 
     #[test]
     fn a_system_app_has_an_icon_and_a_bare_program_has_none() {

@@ -333,6 +333,22 @@ pub struct ProcessSample {
     pub threads: u32,
     pub disk_read_bps: f64,
     pub disk_write_bps: f64,
+    /// The process that started it; 1 is `launchd`, 0 when unknown.
+    pub ppid: i32,
+    /// When it started, in milliseconds since the Unix epoch; 0 when unknown.
+    pub started_ms: u64,
+    /// CPU time used since it started.
+    pub cpu_time_ms: u64,
+    /// The most memory it has held since it started.
+    pub peak_memory_bytes: u64,
+    /// Times per second it woke the processor from idle.
+    pub wakeups_per_s: f64,
+    /// Whether it runs through Rosetta (Apple silicon only).
+    pub translated: Option<bool>,
+    /// The app bundle it is part of, such as `Google Chrome`.
+    pub app: Option<String>,
+    /// Where the executable is. It can name your folders, so an assistant is not sent it.
+    pub path: Option<String>,
 }
 
 /// One reading of everything. Parts the Mac cannot provide are `None` or empty.
