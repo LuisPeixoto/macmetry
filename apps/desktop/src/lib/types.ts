@@ -104,7 +104,21 @@ export interface ProcessSample {
   threads: number;
   disk_read_bps: number;
   disk_write_bps: number;
+  ppid: number;
+  /** When it started, or 0 when unknown. */
+  started_ms: number;
+  cpu_time_ms: number;
+  peak_memory_bytes: number;
+  wakeups_per_s: number;
+  /** Running under Rosetta; `null` where that does not exist. */
+  translated: boolean | null;
+  /** The app it belongs to, by name. */
+  app: string | null;
+  path: string | null;
 }
+
+/** Who signed a program, as far as the Mac can tell. */
+export type Signer = { kind: "apple" | "ad_hoc" | "unverified" | "unsigned" } | { kind: "developer"; name: string };
 
 export interface Snapshot {
   timestamp_ms: number;
