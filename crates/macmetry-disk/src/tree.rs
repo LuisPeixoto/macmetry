@@ -75,7 +75,7 @@ pub struct Entry {
     pub denied: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Tree {
     pub root: PathBuf,
     /// The first folder is the root.
