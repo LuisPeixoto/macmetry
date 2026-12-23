@@ -117,6 +117,9 @@ export interface ProcessSample {
   path: string | null;
 }
 
+/** The average use of each core over one minute. */
+export interface HeatColumn { minute_ms: number; usage: number[] }
+
 /** One point of what an app used. */
 export interface AppPoint {
   ts_ms: number;

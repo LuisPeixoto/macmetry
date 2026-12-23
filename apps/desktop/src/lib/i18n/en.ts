@@ -694,6 +694,11 @@ const en: Record<string, string> = {
   "app.attention": "Attention",
   "app.growing": "Its memory kept climbing by {amount} over the last {hours} hours. It may be a leak.",
   "app.processes": "Processes of the app",
+  "cpu.limited": "Slowed by heat today",
+  "cpu.limited_hint": "While macmetry was recording",
+  "cpu.heat": "Each core, last hour",
+  "cpu.heat_hint": "One square per minute; stronger means busier. Empty squares were not measured.",
+  "cpu.wakers": "What wakes the CPU most",
 };
 
 export default en;
