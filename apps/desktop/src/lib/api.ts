@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, Signer } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, QuitPlan, QuitSent, Signer } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -26,6 +26,9 @@ export interface Backend {
   processSignatures(pids: number[]): Promise<Record<number, Signer | null>>;
   /** Asks for every process rather than only the busiest, while a screen that lists them all is open. */
   setAllProcesses(on: boolean): Promise<void>;
+  /** Checks the chosen processes; quitting them needs the plan's token. Forcing is only for ones already asked. */
+  quitPlan(pids: number[], force: boolean): Promise<QuitPlan>;
+  quitExecute(token: string): Promise<QuitSent[]>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -53,6 +56,8 @@ async function tauriBackend(): Promise<Backend> {
     processIcons: (pids) => invoke("process_icons", { pids }),
     processSignatures: (pids) => invoke("process_signatures", { pids }),
     setAllProcesses: (on) => invoke("set_all_processes", { on }),
+    quitPlan: (pids, force) => invoke("quit_plan", { pids, force }),
+    quitExecute: (token) => invoke("quit_execute", { token }),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),

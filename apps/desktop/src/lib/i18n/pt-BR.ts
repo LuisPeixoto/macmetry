@@ -653,6 +653,23 @@ const ptBR: Record<string, string> = {
   "proc.reading": "{rate} de leitura",
   "proc.writing": "{rate} de escrita",
   "proc.disk_idle": "Sem atividade",
+  "quit.app": "Encerrar app…",
+  "quit.process": "Encerrar processo…",
+  "quit.note": "Você confirma antes. Processos do macOS são protegidos.",
+  "quit.title": "Encerrar {name}?",
+  "quit.text": "É feito um pedido para sair, para que o trabalho possa ser salvo. Serão afetados:",
+  "quit.confirm": "Encerrar",
+  "quit.cancel": "Cancelar",
+  "quit.waiting": "Pedido de saída enviado. Aguardando…",
+  "quit.still_open": "Continua aberto.",
+  "quit.force": "Forçar encerramento…",
+  "quit.force_title": "Forçar o encerramento de {name}?",
+  "quit.force_text": "É encerrado na hora e o trabalho não salvo é perdido. Não há como desfazer.",
+  "quit.force_confirm": "Forçar",
+  "quit.refused.system": "{n} não serão tocados: fazem parte do macOS ou são protegidos.",
+  "quit.refused.itself": "{n} não serão tocados: são o próprio macmetry.",
+  "quit.refused.not_yours": "{n} não serão tocados: já fechados ou de outro usuário.",
+  "quit.refused.not_asked": "{n} não serão tocados: ainda não foi pedido que saíssem.",
 };
 
 export default ptBR;

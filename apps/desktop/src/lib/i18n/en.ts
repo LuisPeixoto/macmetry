@@ -653,6 +653,23 @@ const en: Record<string, string> = {
   "proc.reading": "{rate} read",
   "proc.writing": "{rate} written",
   "proc.disk_idle": "No activity",
+  "quit.app": "Quit app…",
+  "quit.process": "Quit process…",
+  "quit.note": "You confirm first. Processes of macOS are protected.",
+  "quit.title": "Quit {name}?",
+  "quit.text": "It is asked to quit, so it can save its work. These are affected:",
+  "quit.confirm": "Quit",
+  "quit.cancel": "Cancel",
+  "quit.waiting": "Asked to quit. Waiting…",
+  "quit.still_open": "It is still open.",
+  "quit.force": "Force quit…",
+  "quit.force_title": "Force quit {name}?",
+  "quit.force_text": "It is ended at once and unsaved work is lost. This cannot be undone.",
+  "quit.force_confirm": "Force quit",
+  "quit.refused.system": "{n} left alone: part of macOS or protected.",
+  "quit.refused.itself": "{n} left alone: this is macmetry.",
+  "quit.refused.not_yours": "{n} left alone: already closed, or another user's.",
+  "quit.refused.not_asked": "{n} left alone: not asked to quit first.",
 };
 
 export default en;

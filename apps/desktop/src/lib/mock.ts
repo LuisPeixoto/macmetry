@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  Signer, Snapshot, SystemInfo, DriveReport,
+  QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
 } from "./types.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -201,6 +201,10 @@ export class MockBackend {
     return Object.fromEntries(pids.map((pid) => [pid, signers[pid % 3]]));
   }
   async setAllProcesses() {}
+  async quitPlan(pids: number[], force: boolean): Promise<QuitPlan> {
+    return { token: "demo", force, targets: pids.map((pid) => ({ pid, name: `pid ${pid}`, app: false })), refused: [] };
+  }
+  async quitExecute(): Promise<QuitSent[]> { return []; }
   async latest() { return snapshotAt(this.profile, Date.now()); }
   async recent(count: number): Promise<LivePoint[]> {
     const now = Date.now();

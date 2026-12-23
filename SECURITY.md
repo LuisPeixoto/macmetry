@@ -70,6 +70,13 @@ macmetry reads the processes once a minute and keeps, for 30 days, the **names**
 memory and disk bytes, in five-minute slots. It never stores paths, arguments, users or files. It stays on this Mac; turn
 it off, or use *Forget* to erase what was kept.
 
+**Quitting processes.** The desktop app can ask an app or process you select to quit, after you confirm; the command
+line and the MCP server cannot. The confirmation is a single-use token, valid for one minute and tied to each process's
+id and start time, which are checked again before anything is signalled. It refuses macOS's own programs, Finder, Dock,
+loginwindow, pid 1, other users' processes and macmetry itself. *Force quit* is offered only for what was first asked to
+quit, and asks again. The limit of this: the confirmation is drawn by the app's own window, so it protects against
+mistakes and reused process ids, not against code already running inside that window.
+
 **What is stored.** A history database (numbers, timestamps and, unless turned off, app names; never network
 addresses) and a
 `settings.json`, and, after a disk analysis, `scans.sqlite` with the paths and sizes of large folders (it can be turned
