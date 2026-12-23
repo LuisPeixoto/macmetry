@@ -54,6 +54,7 @@ mod tests {
             sensors: Some(Sensors {
                 temperatures: vec![Temperature { kind: SensorKind::Cpu, celsius: 61.2, ..Default::default() }],
                 fans: vec![],
+                ..Default::default()
             }),
             power: Some(PowerDraw { cpu_w: Some(23.6), ..Default::default() }),
             network: Some(NetworkStats {

@@ -187,6 +187,7 @@ mod tests {
                     Temperature { kind: SensorKind::Storage, celsius: 70.0, ..Default::default() },
                 ],
                 fans: vec![Fan { rpm: 1200.0, ..Default::default() }, Fan { rpm: 1800.0, ..Default::default() }],
+                ..Default::default()
             }),
             ..Default::default()
         };

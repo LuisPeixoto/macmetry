@@ -155,7 +155,6 @@ const en: Record<string, string> = {
   "sensors.subtitle": "Temperatures, fans and power",
   "sensors.none": "No sensors to show",
   "sensors.none_text": "This Mac does not share temperature, fan or power readings with apps.",
-  "sensors.history": "Temperature over time",
   "sensors.fans": "Fans",
   "sensors.power": "Power by part",
   "sensors.power.cpu": "CPU",
@@ -732,6 +731,11 @@ const en: Record<string, string> = {
   "disk.no_snapshots": "No local Time Machine snapshots.",
   "disk.health_failing": "Replace {n}",
   "disk.health_hint": "Most worn drive's life used",
+  "sensors.together": "Temperature, fan and load",
+  "sensors.electrical": "Voltages and currents",
+  "sensors.now": "Now",
+  "sensors.min": "Min",
+  "sensors.max": "Max",
 };
 
 export default en;

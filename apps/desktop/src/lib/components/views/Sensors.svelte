@@ -27,6 +27,16 @@
           .map(([k, w, color]) => ({ label: t(`sensors.power.${k}`), value: w as number, color, text: fmt.watts(w) }))
       : [],
   );
+  const has = (key: string) => (series[key] ?? []).some((v) => v !== null);
+  const together = $derived([
+    { key: "temp.max", unit: "celsius" as const, color: C.temperature },
+    { key: "fan.rpm", unit: "rpm" as const, color: C.fan },
+    { key: "cpu.total", unit: "percent" as const, color: C.cpu },
+  ].filter((m) => has(m.key)));
+  const electrical = $derived([
+    ...(s?.sensors?.voltages ?? []).map((e) => ({ ...e, text: `${fmt.num(e.value, 2)} V` })),
+    ...(s?.sensors?.currents ?? []).map((e) => ({ ...e, text: `${fmt.num(e.value, 2)} A` })),
+  ]);
   const nothing = $derived(!s?.sensors && !s?.power && !s?.thermal_pressure);
 </script>
 
@@ -49,13 +59,13 @@
         </div>
       </Card>
 
-      {#if (series["temp.max"] ?? []).some((v) => v !== null)}
-        <Card title={t("sensors.history")} icon="sensors">
-          <LineChart times={live.times} height={200} unit="celsius" label={t("sensors.history")}
-            series={[
-              { key: "max", label: t("metric.temp.max"), color: C.temperature, values: series["temp.max"] ?? [] },
-              ...((series["temp.cpu"] ?? []).some((v) => v !== null) ? [{ key: "cpu", label: t("metric.temp.cpu"), color: C.cpu, values: series["temp.cpu"] ?? [] }] : []),
-            ]} />
+      {#if together.length}
+        <Card title={t("sensors.together")} icon="sensors">
+          {#each together as m (m.key)}
+            <p class="muted chart-name">{t(`metric.${m.key}`)}</p>
+            <LineChart times={live.times} height={96} unit={m.unit} legend={false} table={false} label={t(`metric.${m.key}`)}
+              series={[{ key: m.key, label: t(`metric.${m.key}`), color: m.color, values: series[m.key] ?? [] }]} />
+          {/each}
         </Card>
       {/if}
 
@@ -80,15 +90,28 @@
         </Card>
       {/if}
 
+      {#if electrical.length}
+        <Card title={t("sensors.electrical")} icon="bolt">
+          <ul class="list">
+            {#each electrical as e (e.key)}
+              <li><span class="name" title={e.key}>{e.label}</span><span></span><b class="num">{e.text}</b><span></span></li>
+            {/each}
+          </ul>
+        </Card>
+      {/if}
+
       {#each groups as g (g.kind)}
         <Card title={t(`sensors.kind.${g.kind}`)} icon="sensors">
-          <ul class="list">
+          <ul class="list temps">
+            <li class="head muted"><span></span><span></span><span>{t("sensors.now")}</span><span>{t("sensors.min")}</span><span>{t("sensors.max")}</span></li>
             {#each g.items as x (x.key)}
+              {@const range = live.temperatureRange[x.key]}
               <li>
                 <span class="name" title={x.key}>{x.label}</span>
                 <span class="meter"><i style="width:{Math.min(100, (x.celsius / 110) * 100)}%;background:{heat(x.celsius)}"></i></span>
                 <b class="num">{fmt.temp(x.celsius)}</b>
-                <span></span>
+                <span class="muted num">{range ? fmt.temp(range.min) : "–"}</span>
+                <span class="muted num">{range ? fmt.temp(range.max) : "–"}</span>
               </li>
             {/each}
           </ul>
@@ -104,4 +127,7 @@
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   b { text-align: right; font-weight: 600; }
   .muted { text-align: right; font-size: 12px; }
+  .temps li { grid-template-columns: minmax(130px, 1.2fr) minmax(60px, 3fr) 70px 70px 70px; }
+  .head span { text-align: right; }
+  .chart-name { text-align: left; margin: 8px 0 2px; }
 </style>

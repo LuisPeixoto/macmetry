@@ -124,6 +124,7 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
       ? { name: "Apple M3 Pro (14 cores)", utilization_pct: clamp(load * 0.5 + 8 * noise(t, 18), 0, 100), memory_used: 2.1 * GB, memory_total: null, core_clock_mhz: 700 + 600 * (load / 100), memory_clock_mhz: null, temperature_c: null, power_w: 0.8 + 3 * (load / 100), fan_rpm: null, renderer_pct: load * 0.4, tiler_pct: load * 0.25 }
       : { name: "AMD Radeon RX 6600 XT", utilization_pct: clamp(load * 0.3 + 5 * noise(t, 18), 0, 100), memory_used: 2.9 * GB, memory_total: 8 * GB, core_clock_mhz: 111 + 1900 * (load / 100) ** 2, memory_clock_mhz: 1990, temperature_c: 48 + load * 0.3, power_w: 14 + load * 0.5, fan_rpm: 683, renderer_pct: null, tiler_pct: null }],
     sensors: caps.temperatures ? {
+      voltages: m3 ? [] : [{ key: "VC0C", label: "CPU core", value: 1.12 }], currents: [],
       temperatures: m3
         ? [
           { key: "Tp01", label: "CPU performance core 1", kind: "cpu", celsius: hot + 3 }, { key: "Tp05", label: "CPU performance core 2", kind: "cpu", celsius: hot + 1 },
