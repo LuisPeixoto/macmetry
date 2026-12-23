@@ -167,6 +167,11 @@ export class MockBackend {
     return { version: "0.2.0", system: p.system, capabilities: p.capabilities, metrics: METRICS, data_dir: "~/Library/Application Support/macmetry" };
   }
   async driveHealth() { return mockDrives(this.profile); }
+  /** Drawn placeholders for every other process, so both the icon and its fallback are seen. */
+  async processIcons(pids: number[]) {
+    const square = (hue: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect x="1" y="1" width="18" height="18" rx="5" fill="hsl(${hue} 60% 52%)"/><circle cx="10" cy="10" r="4" fill="white"/></svg>`)}`;
+    return Object.fromEntries(pids.map((pid) => [pid, pid % 2 ? square((pid * 47) % 360) : null]));
+  }
   async latest() { return snapshotAt(this.profile, Date.now()); }
   async recent(count: number): Promise<LivePoint[]> {
     const now = Date.now();

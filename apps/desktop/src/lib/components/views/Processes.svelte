@@ -4,6 +4,7 @@
   import { t } from "../../stores/i18n.svelte.ts";
   import { C } from "../../colors.ts";
   import { defaultDirection, filterProcesses, sortProcesses, type SortKey } from "../../processes.ts";
+  import AppIcon from "../ui/AppIcon.svelte";
   import Card from "../ui/Card.svelte";
   import Icon from "../ui/Icon.svelte";
   import EmptyState from "../ui/EmptyState.svelte";
@@ -58,7 +59,7 @@
           <tbody>
             {#each rows as p (p.pid)}
               <tr>
-                <td class="name" title={p.name}>{p.name}</td>
+                <td class="name" title={p.name}><AppIcon pid={p.pid} name={p.name} />{p.name}</td>
                 <td class="r num muted">{p.pid}</td>
                 <td class="muted">{p.user}</td>
                 <td class="r num"><span class="cpu"><i style="width:{Math.min(100, (p.cpu_pct / topCpu) * 100)}%;background:{C.cpu}"></i><b>{fmt.num(p.cpu_pct, 1)}%</b></span></td>

@@ -18,6 +18,8 @@ export interface Backend {
   alertStatus(): Promise<string[]>;
   /** The health of each physical drive, with its recorded days. */
   driveHealth(): Promise<DriveReport[]>;
+  /** For each process, its app's icon as a data URL, or `null` when it is not part of an app. */
+  processIcons(pids: number[]): Promise<Record<number, string | null>>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -41,6 +43,7 @@ async function tauriBackend(): Promise<Backend> {
     setSettings: (settings) => invoke("set_settings", { settings }),
     alertStatus: () => invoke("alert_status"),
     driveHealth: () => invoke("drive_health"),
+    processIcons: (pids) => invoke("process_icons", { pids }),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),
