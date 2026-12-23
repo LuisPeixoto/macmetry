@@ -6,8 +6,8 @@ use crate::render::*;
 use anyhow::{Context, Result, bail};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{Metric, ProcessSort, Series, Snapshot, top};
-use macmetry_store::Store;
-use macmetry_sys::process::ProcessCollector;
+use macmetry_store::{Store, app_recording_allowed};
+use macmetry_sys::process::{AppRecorder, ProcessCollector};
 use macmetry_sys::sampler::{HEALTH_EVERY, SampleOptions, Sampler, run};
 use macmetry_sys::{battery, smart, system};
 use std::io::{IsTerminal, Write};
@@ -191,12 +191,19 @@ fn record(interval: f64) -> Result<()> {
     let stop = AtomicBool::new(false);
     let (mut recorded, mut last_maintenance) = (0u64, now_ms());
     let mut last_drives: Option<Instant> = None;
+    // The app's switch for remembering apps is honoured here too.
+    let mut apps = app_recording_allowed().then(AppRecorder::new);
     run(&mut sampler, Duration::from_secs_f64(interval), 1_000_000, &stop, |snapshot| {
         if let Err(e) = store.record(&snapshot) {
             eprintln!("macmetry: {e}");
             return;
         }
         recorded += 1;
+        if let Some(busiest) = apps.as_mut().and_then(AppRecorder::due)
+            && let Err(e) = store.record_apps(snapshot.timestamp_ms, &busiest)
+        {
+            eprintln!("macmetry: {e}");
+        }
         if last_drives.is_none_or(|at| at.elapsed() >= HEALTH_EVERY) {
             last_drives = Some(Instant::now());
             match smart::health() {
