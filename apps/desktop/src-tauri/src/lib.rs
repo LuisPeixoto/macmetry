@@ -6,6 +6,7 @@ mod disk;
 mod engine;
 mod health;
 mod icons;
+mod quit;
 mod settings;
 mod signatures;
 mod state;
@@ -32,6 +33,7 @@ pub fn run() {
         .manage(disk::DiskState::new())
         .manage(icons::IconCache::default())
         .manage(signatures::SignatureCache::default())
+        .manage(quit::QuitState::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::latest,
@@ -50,6 +52,8 @@ pub fn run() {
             health::drive_health,
             icons::process_icons,
             signatures::process_signatures,
+            quit::quit_plan,
+            quit::quit_execute,
             disk::disk_scan_start,
             disk::disk_scan_cancel,
             disk::disk_scan_status,
