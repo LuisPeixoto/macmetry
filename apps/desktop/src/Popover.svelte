@@ -6,13 +6,23 @@
   import { t } from "./lib/stores/i18n.svelte.ts";
   import { getBackend } from "./lib/api.ts";
   import { C } from "./lib/colors.ts";
+  import { GRADE } from "./lib/health.ts";
+  import type { DriveReport } from "./lib/types.ts";
   import PopRow from "./lib/components/ui/PopRow.svelte";
   import Icon from "./lib/components/ui/Icon.svelte";
+
+  let drives = $state.raw<DriveReport[]>([]);
+  // A popover is small: only the drives with something to say are listed.
+  const readDrives = async () => {
+    try { drives = (await (await getBackend()).driveHealth()).filter((d) => d.grade === "attention" || d.grade === "replace"); } catch { drives = []; }
+  };
 
   onMount(() => {
     settings.load();
     live.start();
-    return () => live.dispose();
+    void readDrives();
+    const timer = setInterval(readDrives, 30 * 60_000);
+    return () => { clearInterval(timer); live.dispose(); };
   });
 
   const s = $derived(live.snapshot);
@@ -46,7 +56,17 @@
       {#if s.battery}<PopRow icon="battery" label={t("nav.battery")} value={fmt.percent(s.battery.percent)} hint={s.battery.minutes_remaining ? fmt.minutes(s.battery.minutes_remaining) : t(`battery.state.${s.battery.state}`)} spark={series["battery.percent"]} color={C.battery} max={100} />{/if}
     </div>
 
-    {#if live.processes.length}
+    {#if drives.length}
+      <div class="procs">
+        <div class="eyebrow">{t("health.drives")}</div>
+        {#each drives.slice(0, 3) as d (d.id)}
+          <div class="proc"><span class="pname">{d.model}</span><b><span aria-hidden="true">{GRADE[d.grade].mark}</span> {t(`health.grade.${d.grade}`)}</b></div>
+        {/each}
+      </div>
+    {/if}
+
+    <!-- There is room for one of the two, and a drive that needs attention comes first. -->
+    {#if live.processes.length && !drives.length}
       <div class="procs">
         <div class="eyebrow">{t("overview.top_processes")}</div>
         {#each live.processes.slice(0, 3) as p (p.pid)}
