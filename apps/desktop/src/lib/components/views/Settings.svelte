@@ -49,6 +49,10 @@
     catch (e) { error = String(e); confirming = false; }
   }
 
+  const CURRENCIES = ["BRL", "USD", "EUR", "GBP", "JPY", "CNY", "CAD", "AUD", "CHF", "MXN", "ARS", "INR"];
+  // An empty field means no price, so no cost is shown.
+  const setPrice = (text: string) => set({ kwh_price: text.trim() === "" ? null : Number(text) });
+
   const MENU_ITEMS = ["cpu", "memory", "temp", "power", "network", "gpu"];
   const toggleItem = (item: string) => {
     const has = s.menu_bar_items.includes(item);
@@ -95,6 +99,15 @@
       </SettingRow>
     </Card>
 
+    <Card title={t("settings.energy")} icon="battery">
+      <SettingRow label={t("settings.price")} description={t("settings.price_text")}>
+        <input class="price num" type="number" min="0" step="0.01" inputmode="decimal" aria-label={t("settings.price")}
+          value={s.kwh_price ?? ""} onchange={(e) => setPrice(e.currentTarget.value)} />
+        <Select label={t("settings.currency")} value={s.currency} onchange={(v) => set({ currency: v })}
+          options={[{ value: "", label: t("settings.no_currency") }, ...CURRENCIES.map((c) => ({ value: c, label: c }))]} />
+      </SettingRow>
+    </Card>
+
     <Card title={t("settings.menu_bar")} icon="overview">
       <SettingRow label={t("settings.menu_bar_show")} description={t("settings.menu_bar_text")}>
         <Toggle label={t("settings.menu_bar_show")} checked={s.menu_bar_enabled} onchange={(v) => set(v ? { menu_bar_enabled: true } : { menu_bar_enabled: false, hide_dock_icon: false })} />
@@ -136,5 +149,6 @@
 
 <style>
   .msg { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--card); border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); color: var(--bad); font-size: 12.5px; user-select: text; -webkit-user-select: text; }
+  .price { width: 96px; font: inherit; color: var(--text); background: var(--card-2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; text-align: right; }
   code { font: 12px var(--mono); background: var(--card-2); border: 1px solid var(--line); padding: 4px 8px; border-radius: 7px; user-select: text; -webkit-user-select: text; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

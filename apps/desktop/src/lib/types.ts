@@ -251,6 +251,8 @@ export interface Settings {
   keep_running: boolean;
   notifications: boolean;
   remember_scans: boolean;
+  kwh_price: number | null;
+  currency: string;
   alerts: Rule[];
   presets_version: number;
 }
