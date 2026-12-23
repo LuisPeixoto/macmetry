@@ -4,6 +4,7 @@
 use crate::state::{LivePoint, Shared};
 use crate::title::menu_bar_title;
 use macmetry_core::alerts::{EventKind, Rule};
+use macmetry_sys::process::AppRecorder;
 use macmetry_sys::sampler::{SampleOptions, Sampler};
 use serde::Serialize;
 use std::sync::Arc;
@@ -33,6 +34,8 @@ fn any_window_visible(app: &AppHandle) -> bool {
 pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
     let spawned = std::thread::Builder::new().name("macmetry-sampler".into()).spawn(move || {
         let (mut tick, mut last_maintenance, mut last_title) = (0u64, 0u64, String::new());
+        // Present only while apps are being recorded, so turning it off stops reading them for this.
+        let mut apps: Option<AppRecorder> = None;
         let mut next = Instant::now() + Duration::from_millis(u64::from(shared.settings.read().interval_ms));
         while !shared.stop.load(Ordering::Relaxed) {
             // Wait in short steps so quitting is never held up by a long interval.
@@ -42,9 +45,16 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                 }
                 std::thread::sleep((next - Instant::now()).min(Duration::from_millis(50)));
             }
-            let (interval, record, menu_bar, items, notifications) = {
+            let (interval, record, record_apps, menu_bar, items, notifications) = {
                 let s = shared.settings.read();
-                (s.interval_ms, s.record_history, s.menu_bar_enabled, s.menu_bar_items.clone(), s.notifications)
+                (
+                    s.interval_ms,
+                    s.record_history,
+                    s.record_history && s.record_apps,
+                    s.menu_bar_enabled,
+                    s.menu_bar_items.clone(),
+                    s.notifications,
+                )
             };
             let visible = any_window_visible(&app);
             // Processes cost the most to read, so they are read every other tick, and only when someone can see them.
@@ -68,6 +78,18 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                         tracing::warn!("Could not tidy the history: {e}");
                     }
                 }
+            }
+
+            if record_apps {
+                let recorder = apps.get_or_insert_with(AppRecorder::new);
+                if let Some(busiest) = recorder.due()
+                    && let Some(store) = shared.store.lock().as_ref()
+                    && let Err(e) = store.record_apps(snapshot.timestamp_ms, &busiest)
+                {
+                    tracing::warn!("Could not record the apps: {e}");
+                }
+            } else {
+                apps = None;
             }
 
             let events = shared.alerts.lock().evaluate(&snapshot);

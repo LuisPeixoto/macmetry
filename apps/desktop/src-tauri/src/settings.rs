@@ -34,6 +34,8 @@ pub struct Settings {
     pub keep_running: bool,
     /// Show system notifications for alerts.
     pub notifications: bool,
+    /// Remember what each app used, by name, in the history.
+    pub record_apps: bool,
     /// Remember the large folders of each disk scan, to say what grew.
     pub remember_scans: bool,
     pub alerts: Vec<Rule>,
@@ -59,6 +61,7 @@ impl Default for Settings {
             theme: "light".into(),
             interval_ms: 1_000,
             record_history: true,
+            record_apps: true,
             menu_bar_enabled: true,
             menu_bar_items: vec!["cpu".into(), "temp".into()],
             hide_dock_icon: false,
@@ -153,7 +156,7 @@ mod tests {
         let s = Settings::default().validated().unwrap();
         assert_eq!(s.interval_ms, 1_000);
         assert_eq!(s.theme, "light", "a new install starts light");
-        assert!(s.keep_running && s.record_history);
+        assert!(s.keep_running && s.record_history && s.record_apps);
         assert_eq!(s.alerts.iter().filter(|r| r.enabled).count(), 3, "only the protective alerts start on");
     }
 
