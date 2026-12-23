@@ -4,6 +4,7 @@
 
 pub mod activity;
 pub mod alerts;
+pub mod health;
 pub mod metric;
 pub mod model;
 pub mod processes;
@@ -14,6 +15,7 @@ pub mod timespec;
 pub mod units;
 
 pub use activity::{DiskProcess, FileEvent, FileOp, IoSource, Service};
+pub use health::{DriveDay, DriveHealth, DriveSummary, Grade, HealthStatus};
 pub use metric::{Metric, Unit};
 pub use model::*;
 pub use processes::{ProcessSort, busiest, sort_processes, top};
