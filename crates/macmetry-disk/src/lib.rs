@@ -10,6 +10,7 @@ mod insights;
 mod remove;
 mod scan;
 mod tree;
+mod view;
 
 pub use bulk::{Kind, Meta, read_folder};
 pub use category::Category;
@@ -21,3 +22,4 @@ pub use insights::{
 pub use remove::{Mode, Outcome, Plan, PlanItem, Refusal, Remover, Rules};
 pub use scan::{Progress, ScanError, ScanOptions, scan};
 pub use tree::{Entry, EntryKind, FileEntry, Folder, Tree, VolumeSpace};
+pub use view::{Hit, MapNode};

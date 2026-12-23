@@ -2,6 +2,7 @@
 //! commands and two events (`snapshot` and `alert`).
 
 mod commands;
+mod disk;
 mod engine;
 mod settings;
 mod state;
@@ -25,6 +26,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .manage(state)
+        .manage(disk::DiskState::new())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::latest,
@@ -38,6 +40,31 @@ pub fn run() {
             commands::alert_status,
             commands::show_main_window,
             commands::quit_app,
+            disk::disk_scan_start,
+            disk::disk_scan_cancel,
+            disk::disk_scan_status,
+            disk::disk_choose_folder,
+            disk::disk_folder,
+            disk::disk_search,
+            disk::disk_locked,
+            disk::disk_find,
+            disk::disk_files,
+            disk::disk_cleanup,
+            disk::disk_duplicates_start,
+            disk::disk_duplicates_cancel,
+            disk::disk_duplicates_status,
+            disk::disk_growth,
+            disk::disk_history_clear,
+            disk::disk_plan,
+            disk::disk_execute,
+            disk::disk_reveal,
+            disk::disk_quick_look,
+            disk::disk_open_trash,
+            disk::disk_open_full_access,
+            disk::disk_activity,
+            disk::disk_trace_start,
+            disk::disk_trace_stop,
+            disk::disk_trace_read,
         ])
         .setup(move |app| {
             let settings = shared.settings.read().clone();
@@ -65,7 +92,10 @@ pub fn run() {
     app.run(|app, event| match event {
         // Clicking the Dock icon brings the window back.
         RunEvent::Reopen { .. } => window::show_main(app),
-        RunEvent::Exit => app.state::<AppState>().shared.stop.store(true, std::sync::atomic::Ordering::Relaxed),
+        RunEvent::Exit => {
+            app.state::<AppState>().shared.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            app.state::<disk::DiskState>().shut_down();
+        }
         _ => {}
     });
 }

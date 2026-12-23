@@ -180,6 +180,7 @@ export interface Settings {
   hide_dock_icon: boolean;
   keep_running: boolean;
   notifications: boolean;
+  remember_scans: boolean;
   alerts: Rule[];
 }
 

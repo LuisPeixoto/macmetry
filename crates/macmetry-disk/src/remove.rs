@@ -157,7 +157,14 @@ pub struct Outcome {
     pub path: String,
     /// `None` when it was removed.
     pub error: Option<String>,
+    /// Set when macmetry itself refused, so the interface can say why in its own language.
+    pub refusal: Option<Refusal>,
     pub size: u64,
+}
+
+enum Failure {
+    Refused(Refusal),
+    System(String),
 }
 
 pub struct Remover {
@@ -194,6 +201,11 @@ impl Remover {
     }
 
     /// Checks and measures `paths`. Replaces any earlier plan. A path inside another listed folder is dropped.
+    /// Why this path would not be removed, so the interface can show it before anything is chosen.
+    pub fn refusal(&self, path: &str) -> Option<Refusal> {
+        self.rules.check(Path::new(path)).err()
+    }
+
     pub fn plan(&mut self, paths: &[String]) -> Result<Plan, String> {
         self.pending = None;
         if paths.is_empty() || paths.len() > MAX_ITEMS {
@@ -257,30 +269,39 @@ impl Remover {
             .items
             .iter()
             .map(|item| {
-                let error = self.remove(item, mode).err();
-                Outcome { path: item.path.clone(), size: item.size, error }
+                let failed = self.remove(item, mode).err();
+                let refusal = match &failed {
+                    Some(Failure::Refused(why)) => Some(*why),
+                    _ => None,
+                };
+                let error = failed.map(|f| match f {
+                    Failure::Refused(why) => why.to_string(),
+                    Failure::System(text) => text,
+                });
+                Outcome { path: item.path.clone(), size: item.size, error, refusal }
             })
             .collect())
     }
 
-    fn remove(&self, item: &PlanItem, mode: Mode) -> Result<(), String> {
+    fn remove(&self, item: &PlanItem, mode: Mode) -> Result<(), Failure> {
         let path = Path::new(&item.path);
-        let meta = self.rules.check(path).map_err(|e| e.to_string())?;
+        let meta = self.rules.check(path).map_err(Failure::Refused)?;
         let changed = (meta.dev(), meta.ino()) != item.identity
             || meta.is_dir() != item.folder
             || (!item.folder && meta.mtime() != item.modified);
         if changed {
-            return Err(Refusal::Changed.to_string());
+            return Err(Failure::Refused(Refusal::Changed));
         }
         if item.folder && holds_mount(path, meta.dev()) {
-            return Err(Refusal::Volume.to_string());
+            return Err(Failure::Refused(Refusal::Volume));
         }
-        match mode {
+        let done = match mode {
             Mode::Trash => trash(path),
             // Neither call follows a symbolic link.
             Mode::Permanent if item.folder => std::fs::remove_dir_all(path).map_err(|e| e.to_string()),
             Mode::Permanent => std::fs::remove_file(path).map_err(|e| e.to_string()),
-        }
+        };
+        done.map_err(Failure::System)
     }
 }
 
