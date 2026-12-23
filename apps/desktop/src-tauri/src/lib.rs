@@ -41,6 +41,7 @@ pub fn run() {
             commands::latest,
             commands::recent,
             commands::core_heat,
+            commands::disk_summary,
             commands::query_history,
             commands::history_stats,
             commands::clear_history,
