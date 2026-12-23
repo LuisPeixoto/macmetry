@@ -198,6 +198,7 @@
         <Card title={t("battery.status")}>
           <div class="tiles">
             <StatTile label={t("battery.status")} value={t(`battery.state.${b.state}`)} hint={b.on_ac_power ? t("battery.plugged") : t("battery.unplugged")} />
+            <StatTile label={t("energy.today")} value={energy(sum.today)} hint={note(money(sum.today?.kwh ?? null), parts(sum.today))} />
             {#if b.power_w != null}<StatTile label={t("battery.power")} value={fmt.watts(Math.abs(b.power_w))} hint={b.power_w < 0 ? t("battery.draining") : t("battery.charging_power")} />{/if}
             {#if watts !== null}<StatTile label={t("energy.power_now")} value={fmt.watts(watts)} hint={wholeMac ? undefined : t("energy.parts_only")} />{/if}
             {#if b.temperature_c != null}<StatTile label={t("battery.temperature")} value={fmt.temp(b.temperature_c)} />{/if}
