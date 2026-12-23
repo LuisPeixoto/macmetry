@@ -72,3 +72,11 @@ test("energy is given in watt-hours, then kilowatt-hours, and unknown is a dash"
   assert.equal(f.energy(null, "en"), "–");
   assert.equal(f.energy(Number.NaN, "en"), "–");
 });
+
+test("a cost is said in its currency, and a tiny one is not called nothing", () => {
+  assert.equal(f.money(0.66, "USD", "en"), "$0.66");
+  assert.equal(f.money(0.0026, "USD", "en"), "< $0.01");
+  assert.equal(f.money(0, "USD", "en"), "$0.00");
+  assert.equal(f.money(2.5, "", "pt-BR"), "2,50");
+  assert.equal(f.money(null, "BRL", "pt-BR"), "–");
+});
