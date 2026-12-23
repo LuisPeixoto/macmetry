@@ -74,6 +74,9 @@ impl Rule {
     pub fn message(&self, value: f64) -> String {
         // A level (memory or thermal pressure) has a threshold between two states, such as 1.5; saying "above
         // warning" for it would be wrong. The state itself is the message.
+        if self.metric == Metric::DriveFailing {
+            return "A drive is predicted to fail. Back up and check its health.".into();
+        }
         if self.metric.unit() == Unit::Level {
             return format!("{} is {}", self.metric.label(), format_value(self.metric, value));
         }
@@ -118,7 +121,12 @@ pub fn format_value(metric: Metric, value: f64) -> String {
     }
 }
 
-/// The rules offered the first time. Only the two that protect the Mac are on; the rest are one click away.
+/// Raised when rules are added to [`presets`], so people who already have settings are offered them once.
+pub const PRESETS_VERSION: u32 = 2;
+/// The rules that came with version 2.
+pub const PRESETS_ADDED_IN_2: [&str; 4] = ["drive_failing", "drive_wear", "drive_spare", "drive_hot"];
+
+/// The rules offered the first time. Only those that protect the Mac are on; the rest are one click away.
 pub fn presets() -> Vec<Rule> {
     let rule = |id: &str, name: &str, metric, comparator, threshold, for_secs, cooldown_secs, enabled| Rule {
         id: id.into(),
@@ -155,6 +163,10 @@ pub fn presets() -> Vec<Rule> {
             false,
         ),
         rule("battery_low", "Battery is low", Metric::BatteryPercent, Comparator::Below, 15.0, 0, 1800, false),
+        rule("drive_failing", "A drive may fail", Metric::DriveFailing, Comparator::Above, 0.5, 0, 86_400, true),
+        rule("drive_wear", "A drive is wearing out", Metric::DriveWear, Comparator::Above, 80.0, 0, 86_400, false),
+        rule("drive_spare", "A drive's spare is low", Metric::DriveSpare, Comparator::Below, 20.0, 0, 86_400, false),
+        rule("drive_hot", "A drive is hot", Metric::DriveTemperature, Comparator::Above, 70.0, 300, 3600, false),
     ]
 }
 
@@ -426,7 +438,8 @@ mod tests {
         let ids: std::collections::HashSet<_> = presets.iter().map(|r| &r.id).collect();
         assert_eq!(ids.len(), presets.len());
         let enabled: Vec<_> = presets.iter().filter(|r| r.enabled).map(|r| r.id.as_str()).collect();
-        assert_eq!(enabled, ["disk_low", "temp_critical"], "only the two that protect the Mac start on");
+        assert_eq!(enabled, ["disk_low", "temp_critical", "drive_failing"], "only those that protect the Mac start on");
+        assert!(PRESETS_ADDED_IN_2.iter().all(|id| presets.iter().any(|r| r.id == *id)));
     }
 
     #[test]
@@ -439,6 +452,12 @@ mod tests {
         assert_eq!(mem.message(2.0), "Memory pressure is critical", "a level reads as its state, not as 'above 1.5'");
         let thermal = Rule { metric: Metric::ThermalPressure, threshold: 1.5, ..rule(0, 0) };
         assert_eq!(thermal.message(2.0), "Thermal pressure is heavy");
+    }
+
+    #[test]
+    fn a_failing_drive_is_said_in_words() {
+        let r = Rule { metric: Metric::DriveFailing, threshold: 0.5, ..rule(0, 0) };
+        assert!(r.message(1.0).starts_with("A drive is predicted to fail"));
     }
 
     #[test]
