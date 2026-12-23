@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arcs } from "./sunburst.ts";
-import { squarify, tiles } from "./treemap.ts";
+import { arcAt, arcMiddle, arcs } from "./sunburst.ts";
+import { squarify, tileAt, tiles } from "./treemap.ts";
 import type { MapNode } from "./types.ts";
 
 const node = (name: string, size: number, children: MapNode[] = []): MapNode => ({ name, size, children, path: name, id: null, kind: "folder", category: "other" });
@@ -40,13 +40,28 @@ test("children sit inside their block", () => {
 test("a ring per level, and an arc's angle follows its size", () => {
   const all = arcs(sample);
   assert.deepEqual(all.map((a) => `${a.node.name}:${a.level}`), ["a:0", "a1:1", "a2:1", "b:0", "c:0"]);
-  assert.ok(all.every((a) => !a.d.includes("NaN")));
+  assert.ok(all.every((a) => [a.from, a.to, a.r0, a.r1].every(Number.isFinite)));
+  assert.ok(Math.abs(all[0].to - 0.6 * Math.PI * 2) < 1e-9);
 });
 
 test("a single child and an empty folder are drawn safely", () => {
   const lone = arcs(node("r", 10, [node("x", 10)]));
   assert.equal(lone.length, 1);
-  assert.ok(lone[0].d.includes(" 0 1 1 "), "the long way round");
+  assert.ok(Math.abs(lone[0].to - lone[0].from - Math.PI * 2) < 1e-9, "a whole ring");
   assert.deepEqual(arcs(node("r", 0)), []);
   assert.deepEqual(arcs(node("r", 10, [node("tiny", 0)])), []);
+});
+
+test("the pointer finds the arc or block under it, and nothing elsewhere", () => {
+  const rings = arcs(sample);
+  for (const [i, arc] of rings.entries()) {
+    const { x, y } = arcMiddle(arc);
+    assert.equal(arcAt(rings, x, y), i);
+  }
+  assert.equal(arcAt(rings, 200, 200), -1, "the hole in the middle");
+  assert.equal(arcAt(rings, 1, 1), -1, "outside the rings");
+  const all = tiles(sample, 600, 400);
+  const child = all.findIndex((t) => t.node.name === "a1");
+  assert.equal(tileAt(all, all[child].x + 2, all[child].y + 2), child, "the child, not the block around it");
+  assert.equal(tileAt(all, -1, 5), -1);
 });
