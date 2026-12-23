@@ -44,8 +44,21 @@ itself and checked in CI so it cannot go stale.
 There are also **prompts** for common questions (`why_is_my_mac_slow`, `whats_heating_up`, `battery_health`,
 `summarize_recent_activity`) and **resources** (`macmetry://guide`, `system`, `snapshot` and `metrics`).
 
+## Disk tools
+
+Six more tools answer what fills the disk and who is using it: `disk_scan`, `disk_largest`, `disk_duplicates`,
+`disk_cleanup`, `disk_growth` and `disk_activity`. Their answers contain the **names and paths of your files and
+folders**, so they are off unless you start the server with:
+
+```bash
+macmetry mcp --allow-disk-paths
+```
+
+They only read. None removes anything, writes anything or asks for a password.
+
 ## What the assistant is not sent
 
+- **File and folder paths**, unless you start the server with `--allow-disk-paths`.
 - **Network addresses** of your interfaces are removed from every snapshot. Speeds and totals are kept.
 - The server **never writes** to the history; it opens it read-only.
 - Process names and users are included, because they are what explains a slow Mac. If that matters to you, ask for

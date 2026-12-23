@@ -8,6 +8,7 @@ crates/
   macmetry-core    the data model, units, rates from counters, alert rules, exports. No platform code.
   macmetry-sys     the collectors for macOS, plus pure parsers tested with fixtures
   macmetry-store   the SQLite history
+  macmetry-disk    the disk analysis, the earlier analyses and safe removal
   macmetry-mcp     the MCP server
   macmetry-cli     the `macmetry` command
 apps/desktop       Tauri 2 shell (src-tauri, Rust) and the Svelte 5 + TypeScript + Tailwind 4 interface (src)
@@ -51,6 +52,16 @@ SQLite with a `raw` table (one row a second, one column per metric, `NULL` where
 table (average, lowest, highest and a count per metric). New metrics add columns automatically. `maintain` aggregates
 completed minutes and prunes by retention. The command line and the MCP server open the file read-only. See
 [History](history.md).
+
+## macmetry-disk
+
+Folders are read with `getattrlistbulk` on a few threads. The tree keeps every folder, and by name only files of 1 MB or
+more; smaller ones become a total per folder, which bounds the memory (about 200 MB for four million items). The startup
+disk and its Data volume are read as one. `remove` is the only code in the project that deletes, and only the desktop
+app calls it: see [the security policy](../SECURITY.md). `growth` keeps large folders of past analyses in SQLite.
+
+The full disk trace lives in `macmetry-sys/src/fs_trace.rs`: a parser of `fs_usage` lines tested with a real capture,
+and the little that runs it.
 
 ## The desktop app
 
