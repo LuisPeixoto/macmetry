@@ -142,6 +142,74 @@ pub fn render_processes(processes: &[ProcessSample]) -> String {
     out
 }
 
+pub fn render_apps(apps: &[macmetry_core::AppGroup]) -> String {
+    let mut out = format!(
+        "{:<30} {:>5} {:>7} {:>10} {:>5}  {:>10} {:>10}\n",
+        "APP", "PROCS", "CPU", "MEMORY", "THR", "READ", "WRITE"
+    );
+    for a in apps {
+        let name: String = a.name.chars().take(30).collect();
+        let _ = writeln!(
+            out,
+            "{:<30} {:>5} {:>6.1}% {:>10} {:>5}  {:>10} {:>10}",
+            name,
+            a.processes,
+            a.cpu_pct,
+            format_bytes(a.memory_bytes),
+            a.threads,
+            format_rate(a.disk_read_bps),
+            format_rate(a.disk_write_bps)
+        );
+    }
+    out
+}
+
+const NO_APPS: &str = "No apps recorded in this range. The app or `macmetry record` must have been running.\n";
+
+pub fn render_app_totals(totals: &[macmetry_store::AppTotal]) -> String {
+    if totals.is_empty() {
+        return NO_APPS.to_string();
+    }
+    let mut out = format!(
+        "{:<30} {:>8} {:>8} {:>12} {:>10} {:>10}\n",
+        "APP", "CPU AVG", "CPU MAX", "MEMORY MAX", "READ", "WRITTEN"
+    );
+    for a in totals {
+        let name: String = a.name.chars().take(30).collect();
+        let _ = writeln!(
+            out,
+            "{:<30} {:>7.1}% {:>7.1}% {:>12} {:>10} {:>10}",
+            name,
+            a.cpu_avg,
+            a.cpu_max,
+            format_bytes(a.memory_max),
+            format_bytes(a.read_bytes),
+            format_bytes(a.written_bytes)
+        );
+    }
+    out
+}
+
+pub fn render_app_points(app: &str, points: &[macmetry_store::AppPoint]) -> String {
+    if points.is_empty() {
+        return NO_APPS.to_string();
+    }
+    let mut out =
+        format!("{app}\n{:<22} {:>8} {:>12} {:>10} {:>10}\n", "TIME (UTC)", "CPU AVG", "MEMORY MAX", "READ", "WRITTEN");
+    for p in points {
+        let _ = writeln!(
+            out,
+            "{:<22} {:>7.1}% {:>12} {:>10} {:>10}",
+            macmetry_core::series::rfc3339(p.ts_ms),
+            p.cpu_avg,
+            format_bytes(p.memory_max),
+            format_bytes(p.read_bytes),
+            format_bytes(p.written_bytes)
+        );
+    }
+    out
+}
+
 pub fn render_sensors(s: &macmetry_core::Sensors) -> String {
     let mut out = String::new();
     if s.temperatures.is_empty() && s.fans.is_empty() {
@@ -153,6 +221,11 @@ pub fn render_sensors(s: &macmetry_core::Sensors) -> String {
     for f in &s.fans {
         let max = f.max_rpm.map(|m| format!(" of {m:.0}")).unwrap_or_default();
         let _ = writeln!(out, "{:<28} {:>6.0} rpm{max}", f.label, f.rpm);
+    }
+    for (values, unit) in [(&s.voltages, "V"), (&s.currents, "A")] {
+        for e in values {
+            let _ = writeln!(out, "{:<28} {:>6.2} {unit}   {}", e.label, e.value, e.key);
+        }
     }
     out
 }

@@ -23,6 +23,9 @@ pub enum SortBy {
     Memory,
     DiskRead,
     DiskWrite,
+    Wakeups,
+    Threads,
+    CpuTime,
     Name,
 }
 
@@ -33,6 +36,9 @@ impl From<SortBy> for ProcessSort {
             SortBy::Memory => ProcessSort::Memory,
             SortBy::DiskRead => ProcessSort::DiskRead,
             SortBy::DiskWrite => ProcessSort::DiskWrite,
+            SortBy::Wakeups => ProcessSort::Wakeups,
+            SortBy::Threads => ProcessSort::Threads,
+            SortBy::CpuTime => ProcessSort::CpuTime,
             SortBy::Name => ProcessSort::Name,
         }
     }
@@ -82,8 +88,16 @@ pub enum Command {
         /// Only processes whose name contains this text.
         #[arg(long)]
         filter: Option<String>,
+        /// Add each app's processes together.
+        #[arg(long)]
+        by_app: bool,
         #[arg(long)]
         json: bool,
+    },
+    /// What apps used over time, from the recorded history.
+    Apps {
+        #[command(subcommand)]
+        command: AppsCommand,
     },
     /// Temperatures and fans.
     Sensors {
@@ -149,6 +163,23 @@ pub enum Command {
         /// Also offer the disk tools, which tell the assistant the names and paths of your files and folders.
         #[arg(long)]
         allow_disk_paths: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AppsCommand {
+    /// Each app's totals, or one app over time.
+    History {
+        /// How far back to look: 15m, 6h or 7d.
+        #[arg(long, default_value = "24h", value_parser = parse_duration)]
+        since: u64,
+        /// Show this app over time instead of the totals of all.
+        #[arg(long)]
+        app: Option<String>,
+        #[arg(long, default_value_t = 15, value_parser = clap::value_parser!(u32).range(1..=200))]
+        limit: u32,
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -277,6 +308,8 @@ mod tests {
         assert!(parse(&["record", "--interval", "5"]).is_ok());
         assert!(parse(&["metrics"]).is_ok());
         assert!(parse(&["mcp"]).is_ok());
+        assert!(parse(&["top", "--by-app", "--sort", "wakeups"]).is_ok());
+        assert!(parse(&["apps", "history", "--since", "7d", "--app", "Safari"]).is_ok());
     }
 
     #[test]

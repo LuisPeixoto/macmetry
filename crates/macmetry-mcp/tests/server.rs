@@ -90,6 +90,7 @@ async fn offers_exactly_the_documented_tools_and_all_are_read_only() {
     assert_eq!(
         names,
         [
+            "app_usage",
             "battery",
             "drive_health",
             "history_query",
@@ -157,6 +158,7 @@ async fn bad_arguments_are_refused_with_a_reason_the_assistant_can_use() {
         ("processes", json!({ "sort": "colour" }), "not a sort"),
         ("processes", json!({ "limit": 0 }), "between 1 and"),
         ("history_query", json!({ "metric": "cpu" }), "not a metric"),
+        ("app_usage", json!({ "limit": 0 }), "between 1 and"),
         ("history_query", json!({ "metric": "cpu.total", "since": "forever" }), "not a duration"),
         ("history_query", json!({ "metric": "cpu.total", "points": 1 }), "between 2 and 500"),
         ("watch_start", json!({ "metrics": [] }), "1 to 10"),

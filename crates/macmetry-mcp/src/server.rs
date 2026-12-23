@@ -307,7 +307,7 @@ impl MacmetryServer {
                 let sort = match a.sort.as_deref() {
                     None => ProcessSort::Cpu,
                     Some(key) => ProcessSort::from_key(key).ok_or_else(|| {
-                        format!("`{key}` is not a sort. Use cpu, memory, disk_read, disk_write or name.")
+                        format!("`{key}` is not a sort. Use cpu, memory, disk_read, disk_write, wakeups, threads, cpu_time or name.")
                     })?,
                 };
                 let limit = a.limit.unwrap_or(15);
@@ -349,6 +349,8 @@ impl MacmetryServer {
                 json(&serde_json::json!({
                     "temperatures": snapshot.sensors.as_ref().map(|s| &s.temperatures),
                     "fans": snapshot.sensors.as_ref().map(|s| &s.fans),
+                    "voltages_v": snapshot.sensors.as_ref().map(|s| &s.voltages),
+                    "currents_a": snapshot.sensors.as_ref().map(|s| &s.currents),
                     "power": snapshot.power,
                     "gpu_temperatures_c": snapshot.gpus.iter().map(|g| (g.name.clone(), g.temperature_c)).collect::<Vec<_>>(),
                     "thermal_pressure": snapshot.thermal_pressure,
@@ -423,6 +425,36 @@ impl MacmetryServer {
                         "time": macmetry_core::series::rfc3339(p.ts_ms), "avg": round(p.avg), "min": round(p.min), "max": round(p.max),
                     })).collect::<Vec<_>>(),
                 }))
+            }
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Which apps used the CPU, memory and disk over the last hours or days, from the history macmetry recorded (the app or `macmetry record` must have been running, with app history on). Without `app`, each app's totals, the biggest writers first; with it, that app over time. CPU is a percentage of one core. Only app names are recorded: no paths or arguments.",
+        title = "What apps used",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn app_usage(&self, Parameters(a): Parameters<args::AppUsage>) -> CallToolResult {
+        reply(
+            async {
+                let since = parse_duration(a.since.as_deref().unwrap_or("24h"))?;
+                let limit = a.limit.unwrap_or(15);
+                if !(1..=MAX_PROCESSES).contains(&limit) {
+                    return Err(format!("limit must be between 1 and {MAX_PROCESSES}."));
+                }
+                let store = self.open_history()?;
+                let end = now_ms();
+                let from = end.saturating_sub(since);
+                match a.app.as_deref() {
+                    Some(app) => {
+                        let points = store.app_series(app, from, end, limit).map_err(|e| e.to_string())?;
+                        json(&serde_json::json!({ "app": app, "points": points }))
+                    }
+                    None => json(&serde_json::json!({
+                        "apps": store.app_totals(from, end, limit).map_err(|e| e.to_string())?,
+                    })),
+                }
             }
             .await,
         )

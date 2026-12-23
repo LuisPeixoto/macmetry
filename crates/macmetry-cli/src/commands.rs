@@ -1,11 +1,11 @@
 //! What each command does. Collectors and the database are used as they are; this module only wires them up and
 //! prints.
 
-use crate::args::{Command, Format, resolve_range};
+use crate::args::{AppsCommand, Command, Format, resolve_range};
 use crate::render::*;
 use anyhow::{Context, Result, bail};
 use macmetry_core::series::{to_csv, to_json};
-use macmetry_core::{Metric, ProcessSort, Series, Snapshot, top};
+use macmetry_core::{Metric, ProcessSort, Series, Snapshot, group_by_app, sort_groups, top};
 use macmetry_store::{Store, app_recording_allowed};
 use macmetry_sys::process::{AppRecorder, ProcessCollector};
 use macmetry_sys::sampler::{HEALTH_EVERY, SampleOptions, Sampler, run};
@@ -56,16 +56,54 @@ pub fn run_command(command: Command) -> Result<()> {
             }
         }
         Command::Watch { interval, count, processes } => watch(interval, count, processes as usize),
-        Command::Top { sort, limit, filter, json } => {
+        Command::Top { sort, limit, filter, by_app, json } => {
             let mut collector = ProcessCollector::new();
             std::thread::sleep(Duration::from_millis(1000));
             let all = collector.sample(1000).context("Could not read the processes")?;
+            if by_app {
+                let needle = filter.unwrap_or_default().to_lowercase();
+                let mut groups = group_by_app(&all);
+                groups.retain(|g| g.name.to_lowercase().contains(&needle));
+                sort_groups(&mut groups, ProcessSort::from(sort));
+                groups.truncate(limit as usize);
+                return if json {
+                    print_json(&groups)
+                } else {
+                    print!("{}", render_apps(&groups));
+                    Ok(())
+                };
+            }
             let picked = top(&all, ProcessSort::from(sort), limit as usize, filter.as_deref());
             if json {
                 print_json(&picked)
             } else {
                 print!("{}", render_processes(&picked));
                 Ok(())
+            }
+        }
+        Command::Apps { command: AppsCommand::History { since, app, limit, json } } => {
+            let store = open_history()?;
+            let now = now_ms();
+            let from = now.saturating_sub(since);
+            match app {
+                Some(app) => {
+                    let points = store.app_series(&app, from, now, limit as usize)?;
+                    if json {
+                        print_json(&points)
+                    } else {
+                        print!("{}", render_app_points(&app, &points));
+                        Ok(())
+                    }
+                }
+                None => {
+                    let totals = store.app_totals(from, now, limit as usize)?;
+                    if json {
+                        print_json(&totals)
+                    } else {
+                        print!("{}", render_app_totals(&totals));
+                        Ok(())
+                    }
+                }
             }
         }
         Command::Sensors { json } => {

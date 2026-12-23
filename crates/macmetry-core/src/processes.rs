@@ -12,6 +12,9 @@ pub enum ProcessSort {
     Memory,
     DiskRead,
     DiskWrite,
+    Wakeups,
+    Threads,
+    CpuTime,
     Name,
 }
 
@@ -22,6 +25,9 @@ impl ProcessSort {
             "memory" | "mem" => Some(Self::Memory),
             "disk_read" | "read" => Some(Self::DiskRead),
             "disk_write" | "write" => Some(Self::DiskWrite),
+            "wakeups" => Some(Self::Wakeups),
+            "threads" => Some(Self::Threads),
+            "cpu_time" => Some(Self::CpuTime),
             "name" => Some(Self::Name),
             _ => None,
         }
@@ -36,6 +42,9 @@ pub fn sort_processes(processes: &mut [ProcessSample], by: ProcessSort) {
             ProcessSort::Memory => b.memory_bytes.cmp(&a.memory_bytes),
             ProcessSort::DiskRead => b.disk_read_bps.total_cmp(&a.disk_read_bps),
             ProcessSort::DiskWrite => b.disk_write_bps.total_cmp(&a.disk_write_bps),
+            ProcessSort::Wakeups => b.wakeups_per_s.total_cmp(&a.wakeups_per_s),
+            ProcessSort::Threads => b.threads.cmp(&a.threads),
+            ProcessSort::CpuTime => b.cpu_time_ms.cmp(&a.cpu_time_ms),
             ProcessSort::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
         };
         order.then(a.pid.cmp(&b.pid))
