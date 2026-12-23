@@ -40,7 +40,7 @@ temperature, bytes written and errors, with a plain verdict and the reason · a 
 estimate · health alerts · the same on the command line and in the MCP server · real application icons for processes
 and canvas disk maps.
 
-## Phase 4: Richer readings (v0.4)
+## ✅ Phase 4: Richer readings (v0.4)
 
 Design:
 [Overview](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM#artboard-Main) ·
@@ -69,6 +69,10 @@ under **Details**, and costly readings run only while their screen is open.
   temperature and load.
 - **Every screen**: lowest, average, highest and trend beside the current value.
 - **Light theme by default**; dark and following the system stay as choices in Settings.
+
+Not in v0.4, because no reading was found or it is not written yet: **time at each frequency**, the **distance to a
+temperature limit** (the Mac reports no limit) and the **size** of Time Machine snapshots. The Apple silicon readings
+are tested with fixtures only.
 
 ## Phase 5: Deeper energy (v0.5)
 
