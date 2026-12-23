@@ -14,6 +14,7 @@
   import NeedScan from "../disk/NeedScan.svelte";
   import MapTab from "../disk/MapTab.svelte";
   import RemoveDialogs from "../disk/RemoveDialogs.svelte";
+  import Summary from "../disk/Summary.svelte";
   import VolumesTab from "../disk/VolumesTab.svelte";
 
   // The volume that holds what was analyzed, else the startup disk.
@@ -40,6 +41,8 @@
     <Segmented label={t("disk.tabs")} value={store.tab} onchange={(v) => (store.tab = v)} options={tabs} />
   {/snippet}
 </ViewHeader>
+
+<Summary />
 
 {#if store.error}<p class="error" role="alert">{store.error}</p>{/if}
 

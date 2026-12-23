@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
+  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
 } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
@@ -117,7 +117,7 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
         { name: m3 ? "Macintosh HD" : "MACOS", mount_point: "/", fs_type: "apfs", total: 994 * GB, free: 412 * GB },
         ...(m3 ? [] : [{ name: "SSD512", mount_point: "/Volumes/SSD512", fs_type: "apfs", total: 512 * GB, free: 58 * GB }]),
       ],
-      io: [{ name: "disk0", read_bps: 40 * MB * Math.max(0, wave(t, 27)) * noise(t, 14), write_bps: 18 * MB * Math.max(0, wave(t, 19, 2)) * noise(t, 15), read_ops: 300 * noise(t, 16), write_ops: 120 * noise(t, 17) }],
+      io: [{ name: "disk0", read_bps: 40 * MB * Math.max(0, wave(t, 27)) * noise(t, 14), write_bps: 18 * MB * Math.max(0, wave(t, 19, 2)) * noise(t, 15), read_ops: 300 * noise(t, 16), write_ops: 120 * noise(t, 17), read_latency_ms: 0.2 + noise(t, 18), write_latency_ms: 0.3 + noise(t, 19), queue_depth: 2 * noise(t, 20) }],
     },
     network: { interfaces: [iface(m3 ? "en0" : "en0", m3 ? "wifi" : "ethernet", 0.3 * MB + burst, 0.08 * MB + burst * 0.15), iface("lo0", "loopback", 4000, 4000), iface("utun3", "virtual", 0, 0)] },
     gpus: [m3
@@ -204,6 +204,15 @@ export class MockBackend {
     return Object.fromEntries(pids.map((pid) => [pid, signers[pid % 3]]));
   }
   async setAllProcesses() {}
+  async diskSummary(): Promise<DiskSummary> {
+    const today = Math.floor(Date.now() / 86400_000);
+    return {
+      purgeable: 41 * GB,
+      snapshots: { count: 4, oldest: "2026-12-20", newest: "2026-12-23" },
+      days: Array.from({ length: 14 }, (_, i) => ({ day: today - 13 + i, bytes: (8 + 30 * noise(i * 1000, 5)) * GB })),
+      apps: [["Docker", 14], ["Xcode", 9], ["Google Chrome", 4], ["mds_stores", 2]].map(([name, gb]) => ({ name: String(name), written_bytes: Number(gb) * GB, read_bytes: GB })),
+    };
+  }
   async gpuProcesses(): Promise<GpuProcess[]> {
     return [{ pid: 448, name: "WindowServer", pct: 11 }, { pid: 337, name: "Google Chrome", pct: 7 }, { pid: 596, name: "Figma", pct: 4 }];
   }

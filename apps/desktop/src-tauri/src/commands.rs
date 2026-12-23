@@ -5,8 +5,9 @@ use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{HeatColumn, Metric, Series, Snapshot, SystemInfo, Unit};
-use macmetry_store::{AppGrowth, AppPoint};
+use macmetry_store::{AppGrowth, AppPoint, AppTotal, DayBytes};
 use macmetry_sys::sampler::Capabilities;
+use macmetry_sys::space::{self, Snapshots};
 use serde::Serialize;
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager, State};
@@ -149,6 +150,30 @@ pub fn app_growth(state: State<AppState>, from_ms: u64, to_ms: u64) -> Result<Ve
     let guard = state.shared.store.lock();
     let store = guard.as_ref().ok_or("The history is not available.")?;
     store.growing_apps(from_ms, to_ms).map_err(|e| e.to_string())
+}
+
+/// What the disk screen shows above its tabs, beyond the live readings.
+#[derive(Debug, Serialize)]
+pub struct DiskSummary {
+    pub purgeable: Option<u64>,
+    pub snapshots: Option<Snapshots>,
+    pub days: Vec<DayBytes>,
+    pub apps: Vec<AppTotal>,
+}
+
+/// `offset_ms` is what to add to UTC for the person's time, and `midnight_ms` the start of their day.
+#[tauri::command]
+pub async fn disk_summary(state: State<'_, AppState>, offset_ms: i64, midnight_ms: u64) -> Result<DiskSummary, String> {
+    let (purgeable, snapshots) = tauri::async_runtime::spawn_blocking(|| (space::purgeable(), space::snapshots()))
+        .await
+        .map_err(|e| e.to_string())?;
+    let guard = state.shared.store.lock();
+    let (mut days, mut apps) = (Vec::new(), Vec::new());
+    if let Some(store) = guard.as_ref() {
+        days = store.daily_bytes(Metric::DiskWriteBps, 0, offset_ms).map_err(|e| e.to_string())?;
+        apps = store.app_totals(midnight_ms, u64::MAX / 2, 6).map_err(|e| e.to_string())?;
+    }
+    Ok(DiskSummary { purgeable, snapshots, days, apps })
 }
 
 /// Asks where to save, then writes the file. Returns the path, or nothing when the person cancelled. The file is
