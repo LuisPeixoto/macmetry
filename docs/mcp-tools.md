@@ -10,6 +10,12 @@ The battery: charge, whether it is charging, health (maximum capacity against de
 
 No arguments.
 
+## `drive_health`: Drive health
+
+Whether the physical drives are healthy, from what each one reports about itself (SMART): a grade with its reasons, life used, spare space, temperature, bytes written and errors. A number a drive does not report is null, not zero; most USB drives report nothing. A lifetime estimate appears after two weeks of recorded history. Serial numbers are never returned.
+
+No arguments.
+
 ## `history_query`: History of a metric
 
 How one metric changed over the last minutes, hours or days, from the history macmetry recorded (the app, or `macmetry record`, must have been running). Each point has the average, lowest and highest value of the time it covers. The history keeps 24 hours at one second and 30 days at one minute.
