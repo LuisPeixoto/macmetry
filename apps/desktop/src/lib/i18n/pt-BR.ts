@@ -694,6 +694,11 @@ const ptBR: Record<string, string> = {
   "app.attention": "Atenção",
   "app.growing": "A memória subiu {amount} sem parar nas últimas {hours} horas. Pode ser um vazamento.",
   "app.processes": "Processos do app",
+  "cpu.limited": "Limitada por calor hoje",
+  "cpu.limited_hint": "Enquanto o macmetry gravava",
+  "cpu.heat": "Cada núcleo, última hora",
+  "cpu.heat_hint": "Um quadrado por minuto; mais forte é mais uso. Quadrados vazios não foram medidos.",
+  "cpu.wakers": "Quem mais acorda a CPU",
 };
 
 export default ptBR;

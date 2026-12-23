@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
+  AppGrowth, AppPoint, HeatColumn, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport,
 } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
@@ -202,6 +202,14 @@ export class MockBackend {
     return Object.fromEntries(pids.map((pid) => [pid, signers[pid % 3]]));
   }
   async setAllProcesses() {}
+  async coreHeat(): Promise<HeatColumn[]> {
+    const now = Math.floor(Date.now() / 60_000) * 60_000;
+    return Array.from({ length: 60 }, (_, i) => {
+      const minute_ms = now - (59 - i) * 60_000;
+      const cores = snapshotAt(this.profile, minute_ms).cpu!.cores;
+      return { minute_ms, usage: cores.map((c) => c.usage_pct) };
+    });
+  }
   async appHistory(name: string, fromMs: number, toMs: number, maxPoints: number): Promise<AppPoint[]> {
     const step = appStep(fromMs, toMs, maxPoints);
     const seed = name.length;

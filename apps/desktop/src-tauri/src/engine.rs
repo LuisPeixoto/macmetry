@@ -66,6 +66,9 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
             tick += 1;
 
             shared.live.lock().push(LivePoint::from_snapshot(&snapshot));
+            if let Some(cpu) = &snapshot.cpu {
+                shared.heat.lock().push(snapshot.timestamp_ms, cpu.cores.iter().map(|c| c.usage_pct));
+            }
             *shared.latest.write() = Some(snapshot.clone());
 
             if record && let Some(store) = shared.store.lock().as_ref() {

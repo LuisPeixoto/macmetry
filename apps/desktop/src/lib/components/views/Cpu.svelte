@@ -1,4 +1,16 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { getBackend } from "../../api.ts";
+  import { midnight } from "../../app.ts";
+  import { duration } from "../../format.ts";
+  import { limitedMs } from "../../heat.ts";
+  import { rowsFor } from "../../processes.ts";
+  import { leaders } from "../../ranks.ts";
+  import { watchAllProcesses } from "../../stores/processes.ts";
+  import type { HeatColumn } from "../../types.ts";
+  import HeatMap from "../charts/HeatMap.svelte";
+  import RangeLine from "../ui/RangeLine.svelte";
+  import Ranks from "../ui/Ranks.svelte";
   import { live } from "../../stores/live.svelte.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
@@ -6,7 +18,6 @@
   import { loadLevel } from "../../chart.ts";
   import Card from "../ui/Card.svelte";
   import StatTile from "../ui/StatTile.svelte";
-  import ProcessList from "../ui/ProcessList.svelte";
   import LineChart from "../charts/LineChart.svelte";
   import CoreBars from "../charts/CoreBars.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
@@ -31,6 +42,39 @@
         cluster: cpu.clusters.find((c) => c.name.toLowerCase() === k) ?? null,
       }));
   });
+
+  let heat = $state.raw<HeatColumn[]>([]);
+  let limited = $state<number | null>(null);
+  let now = $state(Date.now());
+
+  async function load() {
+    try {
+      const backend = await getBackend();
+      const at = Date.now();
+      const [columns, thermal] = await Promise.all([backend.coreHeat(), backend.queryHistory(["thermal.pressure"], midnight(at), at, 1440)]);
+      [heat, limited, now] = [columns, limitedMs(thermal[0]), at];
+    } catch { /* without a history the rest of the page still shows */ }
+  }
+
+  onMount(() => {
+    const stop = watchAllProcesses();
+    void load();
+    const timer = setInterval(load, 15_000);
+    return () => { clearInterval(timer); stop(); };
+  });
+
+  const apps = $derived(rowsFor(live.processes, "apps"));
+  const busiest = $derived(leaders(apps, (r) => r.cpu_pct, (v) => `${fmt.num(v, 1)}%`));
+  const wakers = $derived(leaders(apps, (r) => r.wakeups_per_s, (v) => `${fmt.num(v)}/s`));
+  /** P1, E1… where the cores differ, otherwise numbered. */
+  const names = $derived.by(() => {
+    const seen: Record<string, number> = {};
+    return (cpu?.cores ?? []).map((c) => {
+      const letter = c.kind === "performance" ? "P" : c.kind === "efficiency" ? "E" : "";
+      seen[letter] = (seen[letter] ?? 0) + 1;
+      return `${letter}${seen[letter]}`;
+    });
+  });
 </script>
 
 <ViewHeader title={t("nav.cpu")} {subtitle} />
@@ -48,7 +92,11 @@
           {#if live.snapshot?.thermal_pressure}
             <StatTile label={t("thermal.title")} value={t(`thermal.${live.snapshot.thermal_pressure}`)} tone={live.snapshot.thermal_pressure === "nominal" ? "good" : live.snapshot.thermal_pressure === "moderate" ? "warn" : "bad"} />
           {/if}
+          {#if limited !== null}
+            <StatTile label={t("cpu.limited")} value={duration(limited / 1000)} tone={limited ? "warn" : "good"} hint={t("cpu.limited_hint")} />
+          {/if}
         </div>
+        <RangeLine values={series["cpu.total"] ?? []} unit="percent" />
       </Card>
 
       <Card title={t("cpu.history")} icon="cpu">
@@ -70,13 +118,23 @@
         </Card>
       {/each}
 
-      <Card title={t("cpu.busiest")} icon="processes">
-        <ProcessList processes={live.processes} by="cpu" />
-      </Card>
+      {#if heat.length}
+        <Card title={t("cpu.heat")}>
+          <HeatMap columns={heat} {names} {now} label={t("cpu.heat")} />
+          <p class="muted hint">{t("cpu.heat_hint")}</p>
+        </Card>
+      {/if}
+
+      <div class="pair">
+        <Card title={t("cpu.busiest")} icon="processes"><Ranks items={busiest} color={C.cpu} /></Card>
+        <Card title={t("cpu.wakers")}><Ranks items={wakers} color={C.cpuSystem} /></Card>
+      </div>
     </div>
   {/if}
 </div>
 
 <style>
   b { color: var(--text); font-weight: 600; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .hint { font-size: 12px; margin: 8px 0 0; }
 </style>

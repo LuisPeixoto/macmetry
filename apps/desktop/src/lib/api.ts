@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, QuitPlan, QuitSent, Signer } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, QuitPlan, QuitSent, Signer } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -31,6 +31,7 @@ export interface Backend {
   quitExecute(token: string): Promise<QuitSent[]>;
   appHistory(name: string, fromMs: number, toMs: number, maxPoints: number): Promise<AppPoint[]>;
   appGrowth(fromMs: number, toMs: number): Promise<AppGrowth[]>;
+  coreHeat(): Promise<HeatColumn[]>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -62,6 +63,7 @@ async function tauriBackend(): Promise<Backend> {
     quitExecute: (token) => invoke("quit_execute", { token }),
     appHistory: (name, fromMs, toMs, maxPoints) => invoke("app_history", { name, fromMs, toMs, maxPoints }),
     appGrowth: (fromMs, toMs) => invoke("app_growth", { fromMs, toMs }),
+    coreHeat: () => invoke("core_heat"),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),
