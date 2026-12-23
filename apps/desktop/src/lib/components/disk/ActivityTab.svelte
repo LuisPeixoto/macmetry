@@ -8,6 +8,7 @@
   import { C } from "../../colors.ts";
   import type { DiskProcess, FileEvent } from "../../disk/types.ts";
   import LineChart from "../charts/LineChart.svelte";
+  import AppIcon from "../ui/AppIcon.svelte";
   import Button from "../ui/Button.svelte";
   import DataTable from "../ui/DataTable.svelte";
   import type { Column } from "../../table.ts";
@@ -164,7 +165,7 @@
             {#snippet cell(p, c)}
               {#if c.key === "name"}
                 <button type="button" class="who-button" tabindex="-1" aria-expanded={open === p.title} onclick={() => (open = open === p.title ? null : p.title)}>
-                  <span class="icon" aria-hidden="true">{title(p).charAt(0).toUpperCase()}</span><b>{title(p)}</b> {open === p.title ? "▾" : "▸"}
+                  <AppIcon pid={p.pid} name={p.name} /><b>{title(p)}</b> {open === p.title ? "▾" : "▸"}
                 </button>
               {:else}
                 {c.text ? c.text(p) : c.value(p)}
@@ -204,7 +205,6 @@
   .text { flex: 1; }
   p { margin: 0; }
   .who-button { border: 0; background: transparent; padding: 0; cursor: pointer; }
-  .icon { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; font-weight: 700; font-size: 11px; background: var(--card-2); border: 1px solid var(--line-2); }
   .open { padding-left: 30px; user-select: text; -webkit-user-select: text; }
   .path { font: 11.5px var(--mono); color: var(--text-2); padding-top: 3px; overflow-wrap: anywhere; }
   .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
