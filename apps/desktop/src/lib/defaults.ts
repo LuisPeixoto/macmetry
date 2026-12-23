@@ -20,6 +20,11 @@ export function defaultSettings(): Settings {
       { id: "memory_critical", name: "Memory pressure is critical", metric: "memory.pressure", comparator: "above", threshold: 1.5, for_secs: 30, cooldown_secs: 900, enabled: false },
       { id: "thermal_heavy", name: "The Mac is slowing down to cool off", metric: "thermal.pressure", comparator: "above", threshold: 1.5, for_secs: 30, cooldown_secs: 900, enabled: false },
       { id: "battery_low", name: "Battery is low", metric: "battery.percent", comparator: "below", threshold: 15, for_secs: 0, cooldown_secs: 1800, enabled: false },
+      { id: "drive_failing", name: "A drive may fail", metric: "disk.failing_drives", comparator: "above", threshold: 0.5, for_secs: 0, cooldown_secs: 86400, enabled: true },
+      { id: "drive_wear", name: "A drive is wearing out", metric: "disk.wear_pct", comparator: "above", threshold: 80, for_secs: 0, cooldown_secs: 86400, enabled: false },
+      { id: "drive_spare", name: "A drive's spare is low", metric: "disk.spare_pct", comparator: "below", threshold: 20, for_secs: 0, cooldown_secs: 86400, enabled: false },
+      { id: "drive_hot", name: "A drive is hot", metric: "temp.drive", comparator: "above", threshold: 70, for_secs: 300, cooldown_secs: 3600, enabled: false },
     ],
+    presets_version: 2,
   };
 }

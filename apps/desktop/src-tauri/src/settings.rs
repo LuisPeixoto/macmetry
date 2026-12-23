@@ -1,7 +1,7 @@
 //! What the person has chosen: language, theme, refresh rate, the menu bar, history and alerts. Saved as one JSON
 //! file in the data folder, written atomically so a crash cannot leave half a file.
 
-use macmetry_core::alerts::{Rule, presets};
+use macmetry_core::alerts::{PRESETS_ADDED_IN_2, PRESETS_VERSION, Rule, presets};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -36,6 +36,13 @@ pub struct Settings {
     /// Remember the large folders of each disk scan, to say what grew.
     pub remember_scans: bool,
     pub alerts: Vec<Rule>,
+    /// Which suggested rules this file has already been offered.
+    #[serde(default = "first_presets")]
+    pub presets_version: u32,
+}
+
+fn first_presets() -> u32 {
+    1
 }
 
 impl Default for Settings {
@@ -52,11 +59,26 @@ impl Default for Settings {
             notifications: true,
             remember_scans: true,
             alerts: presets(),
+            presets_version: PRESETS_VERSION,
         }
     }
 }
 
 impl Settings {
+    /// Adds the suggested rules that did not exist when this file was written. A rule the person deleted later stays
+    /// deleted, because the file then records the newer version.
+    fn offer_new_presets(mut self) -> Self {
+        if self.presets_version < 2 {
+            for rule in presets().into_iter().filter(|r| PRESETS_ADDED_IN_2.contains(&r.id.as_str())) {
+                if self.alerts.len() < MAX_RULES && !self.alerts.iter().any(|r| r.id == rule.id) {
+                    self.alerts.push(rule);
+                }
+            }
+        }
+        self.presets_version = PRESETS_VERSION;
+        self
+    }
+
     /// Checks settings that came from outside (the interface, or a file edited by hand) and fixes what can be fixed.
     /// What cannot is an error that says what to change.
     pub fn validated(mut self) -> Result<Self, String> {
@@ -100,7 +122,7 @@ pub fn load(path: &Path) -> Settings {
     std::fs::read_to_string(path)
         .ok()
         .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
-        .and_then(|s| s.validated().ok())
+        .and_then(|s| s.offer_new_presets().validated().ok())
         .unwrap_or_default()
 }
 
@@ -124,7 +146,7 @@ mod tests {
         let s = Settings::default().validated().unwrap();
         assert_eq!(s.interval_ms, 1_000);
         assert!(s.keep_running && s.record_history);
-        assert_eq!(s.alerts.iter().filter(|r| r.enabled).count(), 2, "only the protective alerts start on");
+        assert_eq!(s.alerts.iter().filter(|r| r.enabled).count(), 3, "only the protective alerts start on");
     }
 
     #[test]
@@ -184,6 +206,19 @@ mod tests {
         let flood: Vec<Rule> =
             (0..60).map(|i| Rule { id: format!("r{i}"), metric: Metric::CpuTotal, ..presets().remove(0) }).collect();
         assert!(Settings { alerts: flood, ..Default::default() }.validated().unwrap_err().contains("at most"));
+    }
+
+    #[test]
+    fn an_older_file_is_offered_the_new_rules_once() {
+        let path = tempfile_dir().join("settings.json");
+        let mine = presets().remove(0);
+        let old = serde_json::json!({ "alerts": [mine] });
+        std::fs::write(&path, old.to_string()).unwrap();
+        let mut loaded = load(&path);
+        assert_eq!(loaded.alerts.len(), 1 + PRESETS_ADDED_IN_2.len());
+        loaded.alerts.retain(|r| r.id != "drive_hot");
+        save(&path, &loaded).unwrap();
+        assert!(!load(&path).alerts.iter().any(|r| r.id == "drive_hot"), "a deleted rule stays deleted");
     }
 
     #[test]

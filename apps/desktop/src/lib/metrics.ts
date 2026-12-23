@@ -29,6 +29,10 @@ export const METRICS: MetricInfo[] = [
   { key: "power.system", label: "System power", unit: "watts" },
   { key: "battery.percent", label: "Battery charge", unit: "percent" },
   { key: "battery.temperature", label: "Battery temperature", unit: "celsius" },
+  { key: "disk.failing_drives", label: "Drives predicted to fail", unit: "level" },
+  { key: "disk.wear_pct", label: "Highest drive wear", unit: "percent" },
+  { key: "disk.spare_pct", label: "Lowest drive spare", unit: "percent" },
+  { key: "temp.drive", label: "Hottest drive", unit: "celsius" },
 ];
 
 export const THERMAL_LEVEL: Record<ThermalPressure, number> = { nominal: 0, moderate: 1, heavy: 2, trapping: 3, sleeping: 4 };
@@ -70,6 +74,10 @@ export function metricValue(key: string, s: Snapshot): number | null {
     case "power.system": return s.power?.system_w ?? null;
     case "battery.percent": return s.battery?.percent ?? null;
     case "battery.temperature": return s.battery?.temperature_c ?? null;
+    case "disk.failing_drives": return s.drive_health?.failing ?? null;
+    case "disk.wear_pct": return s.drive_health?.worst_used_pct ?? null;
+    case "disk.spare_pct": return s.drive_health?.lowest_spare_pct ?? null;
+    case "temp.drive": return s.drive_health?.hottest_c ?? null;
     default: return null;
   }
 }

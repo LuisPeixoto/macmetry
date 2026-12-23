@@ -353,6 +353,8 @@ pub struct Snapshot {
     pub power: Option<PowerDraw>,
     pub battery: Option<Battery>,
     pub processes: Vec<ProcessSample>,
+    /// The worst numbers across the drives that report their health; read every few minutes.
+    pub drive_health: Option<crate::health::DriveSummary>,
 }
 
 #[cfg(test)]
