@@ -140,8 +140,8 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
         : [{ index: 0, label: "Fan 1", rpm: 1100 + load * 14, min_rpm: null, max_rpm: 3315 }, { index: 1, label: "Fan 2", rpm: 0, min_rpm: null, max_rpm: 3315 }, { index: 2, label: "Fan 3", rpm: 0, min_rpm: null, max_rpm: 3315 }, { index: 3, label: "Fan 4", rpm: 0, min_rpm: null, max_rpm: 3315 }, { index: 4, label: "Fan 5", rpm: 1000 + load * 11, min_rpm: null, max_rpm: 3315 }],
     } : null,
     power: m3
-      ? { cpu_w: power, gpu_w: 0.8 + 3 * (load / 100), ane_w: 0.05 * noise(t, 22), dram_w: 0.9 + 0.8 * noise(t, 23), system_w: power + 5.5 }
-      : { cpu_w: power, gpu_w: null, ane_w: null, dram_w: null, system_w: null },
+      ? { cpu_w: power, gpu_w: 0.8 + 3 * (load / 100), ane_w: 0.05 * noise(t, 22), dram_w: 0.9 + 0.8 * noise(t, 23), system_w: power + 5.5, parts_w: power + 1.7 + 3 * (load / 100) }
+      : { cpu_w: power, gpu_w: 21 + 40 * (load / 100), ane_w: null, dram_w: null, system_w: null, parts_w: power + 21 + 40 * (load / 100) },
     battery: caps.battery ? { percent: charge, state, on_ac_power: false, health_pct: 94, cycle_count: 187, temperature_c: 31 + wave(t, 200), voltage_v: 12.1, current_a: -(power + 5.5) / 12.1, power_w: -(power + 5.5), minutes_remaining: Math.round((charge / 100) * 60 * 9), adapter_w: null } : null,
     processes: procs,
   };

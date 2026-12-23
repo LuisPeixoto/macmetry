@@ -78,6 +78,7 @@ const ptBR: Record<string, string> = {
   "metric.power.cpu": "Energia da CPU",
   "metric.power.gpu": "Energia da GPU",
   "metric.power.system": "Energia do sistema",
+  "metric.power.parts": "Energia de CPU e GPU",
   "metric.battery.percent": "Carga da bateria",
   "metric.battery.temperature": "Temperatura da bateria",
   "metric.disk.failing_drives": "Discos com falha prevista",
