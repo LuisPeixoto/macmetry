@@ -5,6 +5,7 @@
 
 mod bulk;
 mod category;
+mod growth;
 mod insights;
 mod remove;
 mod scan;
@@ -12,6 +13,7 @@ mod tree;
 
 pub use bulk::{Kind, Meta, read_folder};
 pub use category::Category;
+pub use growth::{GrownFolder, Growth, History};
 pub use insights::{
     Copy, DuplicateGroup, FileFilter, FileHit, Found, Rule, Suggestion, check_duplicates, cleanup, duplicates, files,
     same_content,

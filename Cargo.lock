@@ -2313,6 +2313,7 @@ dependencies = [
  "libc",
  "objc2",
  "objc2-foundation",
+ "rusqlite",
  "serde",
  "tempfile",
  "thiserror 2.0.21",
