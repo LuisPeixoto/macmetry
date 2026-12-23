@@ -88,15 +88,19 @@ fn list_pids() -> Result<Vec<i32>> {
     Ok(pids)
 }
 
-fn executable_name(pid: i32) -> String {
+/// Where a process runs from, or `None` when the kernel does not say.
+pub fn executable_path(pid: i32) -> Option<String> {
     let mut buf = [0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
     // SAFETY: `buf` has the size passed.
     let len = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr().cast(), buf.len() as u32) };
-    if len > 0 {
-        let path = String::from_utf8_lossy(&buf[..len as usize]).into_owned();
-        if let Some(name) = path.rsplit('/').next().filter(|n| !n.is_empty()) {
-            return name.to_string();
-        }
+    (len > 0).then(|| String::from_utf8_lossy(&buf[..len as usize]).into_owned())
+}
+
+fn executable_name(pid: i32) -> String {
+    if let Some(path) = executable_path(pid)
+        && let Some(name) = path.rsplit('/').next().filter(|n| !n.is_empty())
+    {
+        return name.to_string();
     }
     let mut short = [0u8; 64];
     // SAFETY: `short` has the size passed.
