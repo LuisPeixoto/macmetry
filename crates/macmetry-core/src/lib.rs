@@ -13,7 +13,7 @@ pub mod series;
 pub mod timespec;
 pub mod units;
 
-pub use activity::{FileEvent, FileOp, IoSource};
+pub use activity::{DiskProcess, FileEvent, FileOp, IoSource, Service};
 pub use metric::{Metric, Unit};
 pub use model::*;
 pub use processes::{ProcessSort, busiest, sort_processes, top};
