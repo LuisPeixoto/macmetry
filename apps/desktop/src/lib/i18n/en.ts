@@ -534,7 +534,7 @@ const en: Record<string, string> = {
   "table.reverse": "Reverse the order",
   "disk.small_open": "click to list them",
 
-  "alerts.failing_drive": "When a drive says it will fail",
+  "alerts.failing_drive": "When a drive is graded Replace soon",
   "disk.tab.health": "Health",
   "health.drives": "Drive health",
   "health.reading": "Asking the drives…",
