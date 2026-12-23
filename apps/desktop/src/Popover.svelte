@@ -53,7 +53,7 @@
       {#if net.length}<PopRow icon="network" label={t("nav.network")} value={fmt.rate(net.reduce((a, i) => a + i.rx_bps, 0))} hint="↓ {t('overview.download')} · ↑ {fmt.rate(net.reduce((a, i) => a + i.tx_bps, 0))}" spark={series["net.rx_bps"]} color={C.netDown} />{/if}
       {#if hottest != null}<PopRow icon="sensors" label={t("pop.temp")} value={fmt.temp(hottest)} hint={s.sensors?.fans.length ? `${t("overview.fan")} ${fmt.rpm(Math.max(...s.sensors.fans.map((f) => f.rpm)))}` : undefined} spark={series["temp.max"]} color={C.temperature} />{/if}
       {#if s.power?.cpu_w != null}<PopRow icon="bolt" label={t("pop.power")} value={fmt.watts(s.power.cpu_w)} spark={series["power.cpu"]} color={C.power} />{/if}
-      {#if s.battery}<PopRow icon="battery" label={t("nav.battery")} value={fmt.percent(s.battery.percent)} hint={s.battery.minutes_remaining ? fmt.minutes(s.battery.minutes_remaining) : t(`battery.state.${s.battery.state}`)} spark={series["battery.percent"]} color={C.battery} max={100} />{/if}
+      {#if s.battery}<PopRow icon="battery" label={t("overview.battery")} value={fmt.percent(s.battery.percent)} hint={s.battery.minutes_remaining ? fmt.minutes(s.battery.minutes_remaining) : t(`battery.state.${s.battery.state}`)} spark={series["battery.percent"]} color={C.battery} max={100} />{/if}
     </div>
 
     {#if drives.length}

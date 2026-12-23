@@ -20,11 +20,11 @@ export const NAV: NavItem[] = [
   { id: "settings", icon: "settings", group: "app" },
 ];
 
-/** The views this Mac can show: no battery view on a desktop, no sensors page on a machine that has none. */
+/** The views this Mac can show: no energy view where there is neither a battery nor a power reading, no sensors page on a machine that has none. */
 export function availableViews(caps: Capabilities | null): NavItem[] {
   if (!caps) return NAV;
   return NAV.filter((item) => {
-    if (item.id === "battery") return caps.battery;
+    if (item.id === "battery") return caps.battery || caps.power;
     if (item.id === "gpu") return caps.gpu;
     if (item.id === "sensors") return caps.temperatures || caps.fans || caps.power;
     return true;
