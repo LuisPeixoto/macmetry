@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { duration } from "../../format.ts";
   import { findRow, location, MODES, rowsFor, type Mode, type Row } from "../../processes.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
@@ -98,10 +98,29 @@
     if (selected) signatures.want(selected.lead.pid, selected.lead.name);
   });
 
-  /** Asks for the signature of a row once it is on screen. */
-  function want(_: Element, r: Row) {
-    signatures.want(r.lead.pid, r.lead.name);
-    return { update: (next: Row) => signatures.want(next.lead.pid, next.lead.name) };
+  /** The row each name cell shows, for the observer below. */
+  const shown = new WeakMap<Element, Row>();
+  const onScreen = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const r = e.isIntersecting ? shown.get(e.target) : undefined;
+      if (r) signatures.want(r.lead.pid, r.lead.name);
+    }
+  });
+  onDestroy(() => onScreen.disconnect());
+
+  /** Asks for the signature of a row once it is on screen: checking every process would take a while and be wasted. */
+  function want(node: Element, r: Row) {
+    shown.set(node, r);
+    onScreen.observe(node);
+    return {
+      update(next: Row) {
+        const changed = shown.get(node)?.lead.pid !== next.lead.pid;
+        shown.set(node, next);
+        // Observing again reports whether the cell is on screen now.
+        if (changed) { onScreen.unobserve(node); onScreen.observe(node); }
+      },
+      destroy: () => onScreen.unobserve(node),
+    };
   }
 </script>
 
