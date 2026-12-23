@@ -30,6 +30,9 @@ Deeper energy.
 
 - A discrete AMD graphics card now counts in the GPU's power on Intel.
 - Reading a history written by an earlier version no longer fails on a metric it does not have.
+- Dates are written in the app's language, not the system's.
+- The button that erases the remembered apps no longer says it erases disk scans.
+- A chart point with nothing beside it is drawn, so a single day or a lone reading is seen.
 
 ### Known limits
 
