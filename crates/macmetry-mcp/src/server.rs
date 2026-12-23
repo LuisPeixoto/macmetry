@@ -6,6 +6,7 @@ use crate::disk::DiskAccess;
 use crate::privacy::for_assistant;
 use crate::watch::{DEFAULT_KEPT, MAX_KEPT, WatchHub};
 use macmetry_core::alerts::format_value;
+use macmetry_core::health::lifetime;
 use macmetry_core::timespec::parse_duration;
 use macmetry_core::{Metric, ProcessSort, Snapshot, top};
 use macmetry_store::Store;
@@ -91,6 +92,7 @@ pub(crate) fn pick_sections(mut snapshot: Snapshot, sections: &[String]) -> Resu
     }
     if !wants("disks") {
         snapshot.disks = None;
+        snapshot.drive_health = None;
     }
     if !wants("network") {
         snapshot.network = None;
@@ -128,6 +130,27 @@ fn parse_metrics(keys: &[String]) -> Result<Vec<Metric>, String> {
             })
         })
         .collect()
+}
+
+/// The health of every drive, without what could identify the hardware.
+fn drive_report(history: &std::path::Path) -> Result<String, String> {
+    let drives = macmetry_sys::smart::health().map_err(|e| e.to_string())?;
+    // No history yet only means there is no estimate.
+    let store = Store::open_read_only(history).ok();
+    let report: Vec<serde_json::Value> = drives
+        .iter()
+        .map(|d| {
+            let days = store.as_ref().and_then(|s| s.drive_history(&d.id).ok()).unwrap_or_default();
+            let mut value = serde_json::to_value(d).map_err(|e| e.to_string())?;
+            if let Some(fields) = value.as_object_mut() {
+                fields.remove("id");
+                fields.remove("attributes");
+                fields.insert("lifetime".into(), serde_json::json!(lifetime(&days)));
+            }
+            Ok(value)
+        })
+        .collect::<Result<_, String>>()?;
+    json(&report)
 }
 
 impl MacmetryServer {
@@ -222,6 +245,17 @@ impl MacmetryServer {
         .map_err(|e| e.to_string())
         .and_then(|(system, capabilities)| json(&serde_json::json!({ "system": system, "can_read": capabilities })));
         reply(result)
+    }
+
+    #[tool(
+        description = "Whether the physical drives are healthy, from what each one reports about itself (SMART): a grade with its reasons, life used, spare space, temperature, bytes written and errors. A number a drive does not report is null, not zero; most USB drives report nothing. A lifetime estimate appears after two weeks of recorded history. Serial numbers are never returned.",
+        title = "Drive health",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn drive_health(&self) -> CallToolResult {
+        let history = self.history.clone();
+        let result = tokio::task::spawn_blocking(move || drive_report(&history)).await;
+        reply(result.unwrap_or_else(|e| Err(format!("The drives could not be read: {e}"))))
     }
 
     #[tool(

@@ -67,6 +67,20 @@ fn no_history() -> (TempDir, PathBuf) {
 }
 
 #[tokio::test]
+async fn drive_health_says_nothing_that_identifies_the_hardware() {
+    let (_dir, path) = no_history();
+    let client = connect(path).await;
+    let drives = json_of(&call(&client, "drive_health", json!({})).await);
+    for drive in drives.as_array().unwrap() {
+        assert!(drive["grade"].is_string(), "{drive}");
+        for hidden in ["id", "serial", "attributes"] {
+            assert!(drive.get(hidden).is_none(), "{hidden} in {drive}");
+        }
+    }
+    client.cancel().await.ok();
+}
+
+#[tokio::test]
 async fn offers_exactly_the_documented_tools_and_all_are_read_only() {
     let (_dir, path) = no_history();
     let client = connect(path).await;
@@ -77,6 +91,7 @@ async fn offers_exactly_the_documented_tools_and_all_are_read_only() {
         names,
         [
             "battery",
+            "drive_health",
             "history_query",
             "list_metrics",
             "processes",
