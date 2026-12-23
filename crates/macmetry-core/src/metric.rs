@@ -81,6 +81,10 @@ metrics! {
     PowerSystem => ("power.system", "System power", Unit::Watts),
     BatteryPercent => ("battery.percent", "Battery charge", Unit::Percent),
     BatteryTemperature => ("battery.temperature", "Battery temperature", Unit::Celsius),
+    DriveFailing => ("disk.failing_drives", "Drives predicted to fail", Unit::Level),
+    DriveWear => ("disk.wear_pct", "Highest drive wear", Unit::Percent),
+    DriveSpare => ("disk.spare_pct", "Lowest drive spare", Unit::Percent),
+    DriveTemperature => ("temp.drive", "Hottest drive", Unit::Celsius),
 }
 
 impl Metric {
@@ -121,6 +125,10 @@ impl Metric {
             PowerSystem => s.power.as_ref().and_then(|p| p.system_w),
             BatteryPercent => s.battery.as_ref().map(|b| b.percent),
             BatteryTemperature => s.battery.as_ref().and_then(|b| b.temperature_c),
+            DriveFailing => s.drive_health.map(|h| f64::from(h.failing)),
+            DriveWear => s.drive_health.and_then(|h| h.worst_used_pct).map(f64::from),
+            DriveSpare => s.drive_health.and_then(|h| h.lowest_spare_pct).map(f64::from),
+            DriveTemperature => s.drive_health.and_then(|h| h.hottest_c),
         }
     }
 }
