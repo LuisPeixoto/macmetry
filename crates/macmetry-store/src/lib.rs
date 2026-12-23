@@ -15,7 +15,7 @@ mod error;
 mod paths;
 
 pub use error::{Result, StoreError};
-pub use paths::{HOME_ENV, data_dir, history_path};
+pub use paths::{HOME_ENV, data_dir, history_path, scans_path};
 
 use macmetry_core::{Metric, Point, Series, Snapshot};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params, params_from_iter};

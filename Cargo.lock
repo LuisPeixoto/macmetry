@@ -2270,6 +2270,7 @@ dependencies = [
  "anyhow",
  "clap",
  "macmetry-core",
+ "macmetry-disk",
  "macmetry-mcp",
  "macmetry-store",
  "macmetry-sys",

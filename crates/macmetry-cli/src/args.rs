@@ -3,6 +3,7 @@
 use clap::{Parser, Subcommand, ValueEnum};
 use macmetry_core::timespec::{parse_duration, parse_time};
 use macmetry_core::{Metric, ProcessSort};
+use macmetry_disk::Category;
 use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
@@ -137,9 +138,81 @@ pub enum Command {
     },
     /// List the metric keys that history and export understand.
     Metrics,
+    /// What fills a disk, and who is using it. Everything here only reads.
+    Disk {
+        #[command(subcommand)]
+        command: DiskCommand,
+    },
     /// Start the MCP server on standard input and output, so an AI assistant can read how this Mac is doing.
     /// Every tool only reads.
     Mcp,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum DiskCommand {
+    /// The biggest things in a folder or a volume.
+    Scan {
+        #[arg(default_value = "/")]
+        path: PathBuf,
+        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=500))]
+        limit: u32,
+        #[arg(long)]
+        json: bool,
+    },
+    /// The largest files.
+    Largest {
+        /// Defaults to your home folder.
+        path: Option<PathBuf>,
+        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=1000))]
+        limit: u32,
+        /// Only files of at least this many megabytes.
+        #[arg(long, default_value_t = 100, value_parser = clap::value_parser!(u64).range(1..))]
+        min_mb: u64,
+        /// Only files not changed for this many days.
+        #[arg(long)]
+        older_than: Option<u32>,
+        /// apps, developer, video, photos, documents, caches, other or system.
+        #[arg(long = "type", value_parser = parse_category)]
+        category: Option<Category>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Files with identical contents. Reads a lot of the disk.
+    Duplicates {
+        /// Defaults to your home folder.
+        path: Option<PathBuf>,
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..))]
+        min_mb: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Things in your home folder that can be made again.
+    Cleanup {
+        #[arg(long)]
+        json: bool,
+    },
+    /// What grew between the last two scans the app made.
+    Growth {
+        #[arg(default_value = "/")]
+        path: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Your processes that are reading or writing now, with the files they hold open.
+    Activity {
+        /// How long to measure, in seconds.
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u64).range(1..=60))]
+        seconds: u64,
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+fn parse_category(key: &str) -> Result<Category, String> {
+    Category::from_key(key).ok_or_else(|| {
+        let keys: Vec<&str> = Category::ALL.iter().map(|c| c.key()).collect();
+        format!("`{key}` is not a type. Choose one of: {}", keys.join(", "))
+    })
 }
 
 fn parse_interval(text: &str) -> Result<f64, String> {

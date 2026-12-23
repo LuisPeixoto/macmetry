@@ -17,3 +17,8 @@ pub fn data_dir() -> PathBuf {
 pub fn history_path() -> PathBuf {
     data_dir().join("history.sqlite")
 }
+
+/// The database of what each disk scan found, to say what grew.
+pub fn scans_path() -> PathBuf {
+    data_dir().join("scans.sqlite")
+}
