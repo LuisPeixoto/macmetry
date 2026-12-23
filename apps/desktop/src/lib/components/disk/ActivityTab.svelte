@@ -98,23 +98,23 @@
 
   const title = (p: DiskProcess) => (p.service ? t(`disk.service.${p.service}`) : p.title);
   const processColumns = $derived<Column<DiskProcess>[]>([
-    { key: "name", label: t("disk.act.who"), width: 320, grow: true, fixed: true, value: title },
-    { key: "technical", label: t("disk.act.technical"), width: 200, value: (p) => p.name },
-    { key: "pid", label: "PID", width: 90, right: true, value: (p) => p.pid },
-    { key: "count", label: t("disk.act.count"), width: 100, right: true, value: (p) => p.processes },
-    { key: "read", label: t("overview.read"), width: 110, right: true, value: (p) => p.read_bps, text: (p) => fmt.rate(p.read_bps) },
-    { key: "write", label: t("overview.write"), width: 110, right: true, value: (p) => p.write_bps, text: (p) => fmt.rate(p.write_bps) },
-    { key: "files", label: t("disk.act.open_files"), width: 100, right: true, value: (p) => p.files.length },
+    { key: "name", label: t("disk.act.who"), width: 220, grow: true, fixed: true, value: title },
+    { key: "technical", label: t("disk.act.technical"), width: 130, value: (p) => p.name },
+    { key: "pid", label: "PID", width: 70, right: true, value: (p) => p.pid },
+    { key: "count", label: t("disk.act.count"), width: 90, right: true, value: (p) => p.processes },
+    { key: "read", label: t("overview.read"), width: 95, right: true, value: (p) => p.read_bps, text: (p) => fmt.rate(p.read_bps) },
+    { key: "write", label: t("overview.write"), width: 95, right: true, value: (p) => p.write_bps, text: (p) => fmt.rate(p.write_bps) },
+    { key: "files", label: t("disk.act.open_files"), width: 90, right: true, value: (p) => p.files.length },
   ]);
 
   type Seen = FileEvent & { key: number };
   const eventColumns = $derived<Column<Seen>[]>([
-    { key: "time", label: t("disk.act.time"), width: 90, value: (e) => e.key, text: (e) => e.time.slice(0, 8) },
-    { key: "who", label: t("disk.act.who"), width: 220, fixed: true, value: (e) => (e.service ? `${t(`disk.service.${e.service}`)} (${e.process})` : e.process) },
-    { key: "action", label: t("disk.act.action"), width: 90, value: (e) => (e.op === "read" ? t("disk.act.read") : t("disk.act.write")) },
-    { key: "file", label: t("disk.act.file"), width: 420, grow: true, fixed: true, value: (e) => e.path },
-    { key: "bytes", label: t("disk.act.bytes"), width: 90, right: true, value: (e) => e.bytes, text: (e) => fmt.disk(e.bytes) },
-    { key: "from", label: t("disk.act.from"), width: 90, right: true, value: (e) => (e.source === "disk" ? t("disk.act.from_disk") : t("disk.act.from_cache")) },
+    { key: "time", label: t("disk.act.time"), width: 80, value: (e) => e.key, text: (e) => e.time.slice(0, 8) },
+    { key: "who", label: t("disk.act.who"), width: 180, fixed: true, value: (e) => (e.service ? `${t(`disk.service.${e.service}`)} (${e.process})` : e.process) },
+    { key: "action", label: t("disk.act.action"), width: 80, value: (e) => (e.op === "read" ? t("disk.act.read") : t("disk.act.write")) },
+    { key: "file", label: t("disk.act.file"), width: 260, grow: true, fixed: true, value: (e) => e.path },
+    { key: "bytes", label: t("disk.act.bytes"), width: 80, right: true, value: (e) => e.bytes, text: (e) => fmt.disk(e.bytes) },
+    { key: "from", label: t("disk.act.from"), width: 80, right: true, value: (e) => (e.source === "disk" ? t("disk.act.from_disk") : t("disk.act.from_cache")) },
   ]);
 
   const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;

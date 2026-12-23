@@ -34,11 +34,11 @@
 
   const name = (f: FileHit) => f.path.slice(f.path.lastIndexOf("/") + 1);
   const columns = $derived<Column<FileHit>[]>([
-    { key: "name", label: t("disk.col.name"), width: 280, fixed: true, value: name },
-    { key: "folder", label: t("disk.col.folder"), width: 320, grow: true, value: (f) => f.path.slice(0, f.path.lastIndexOf("/")) || "/" },
-    { key: "kind", label: t("disk.color.kind"), width: 130, value: (f) => t(`disk.cat.${f.category === "system" ? "other" : f.category}`) },
-    { key: "size", label: t("disk.col.size"), width: 100, right: true, value: (f) => f.size, text: (f) => fmt.disk(f.size) },
-    { key: "changed", label: t("disk.col.changed"), width: 110, right: true, value: (f) => f.modified, text: (f) => new Date(f.modified * 1000).toLocaleDateString() },
+    { key: "name", label: t("disk.col.name"), width: 200, fixed: true, value: name },
+    { key: "folder", label: t("disk.col.folder"), width: 200, grow: true, value: (f) => f.path.slice(0, f.path.lastIndexOf("/")) || "/" },
+    { key: "kind", label: t("disk.color.kind"), width: 100, value: (f) => t(`disk.cat.${f.category === "system" ? "other" : f.category}`) },
+    { key: "size", label: t("disk.col.size"), width: 90, right: true, value: (f) => f.size, text: (f) => fmt.disk(f.size) },
+    { key: "changed", label: t("disk.col.changed"), width: 100, right: true, value: (f) => f.modified, text: (f) => new Date(f.modified * 1000).toLocaleDateString() },
   ]);
 </script>
 
@@ -65,7 +65,7 @@
       <div class="card">
         {#if mode === "old"}<p class="muted">{t("disk.files.old_note")}</p>{/if}
         <DataTable id="files" {columns} rows={hits} rowKey={(f) => f.path} sort={{ key: "size", desc: true }} empty={t("disk.files.none")}
-          item={(f) => ({ path: f.path, size: f.size, name: name(f) })} onopen={(f) => store.show(f.path)}>
+          item={(f) => ({ path: f.path, size: f.size, name: name(f) })} onopen={(f) => store.show(f.path)} trailingWidth={110}>
           {#snippet cell(f, c)}
             {#if c.key === "name"}
               <i class="dot" style="background:{CATEGORY_COLOR[f.category]}"></i><b>{name(f)}</b>{#if f.cloned}<span class="muted" title={t("disk.note.cloned")}> ⧉</span>{/if}

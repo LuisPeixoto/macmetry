@@ -136,7 +136,7 @@ export class MockBackend {
 
   async appInfo(): Promise<AppInfo> {
     const p = PROFILES[this.profile];
-    return { version: "0.1.0", system: p.system, capabilities: p.capabilities, metrics: METRICS, data_dir: "~/Library/Application Support/macmetry" };
+    return { version: "0.2.0", system: p.system, capabilities: p.capabilities, metrics: METRICS, data_dir: "~/Library/Application Support/macmetry" };
   }
   async latest() { return snapshotAt(this.profile, Date.now()); }
   async recent(count: number): Promise<LivePoint[]> {
