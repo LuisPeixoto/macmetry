@@ -1,6 +1,7 @@
 // The live readings: the latest snapshot, a short history of every metric for the sparklines, and the processes.
 
 import { getBackend } from "../api.ts";
+import { widen, type Extreme } from "../extremes.ts";
 import { METRICS, metricValue } from "../metrics.ts";
 import type { AlertEvent, AppInfo, ProcessSample, Snapshot } from "../types.ts";
 
@@ -17,6 +18,8 @@ class LiveStore {
   /** The last `LIVE_POINTS` values of each metric by key; `null` where the Mac did not provide it. */
   series = $state.raw<Record<string, (number | null)[]>>({});
   alerts = $state.raw<AlertEvent[]>([]);
+  /** Lowest and highest of each temperature sensor, by SMC key, since the window opened. */
+  temperatureRange = $state.raw<Record<string, Extreme>>({});
   ready = $state(false);
   private stop: (() => void)[] = [];
 
@@ -39,6 +42,7 @@ class LiveStore {
   private accept(snapshot: Snapshot) {
     this.snapshot = snapshot;
     if (snapshot.processes.length) this.processes = snapshot.processes;
+    this.temperatureRange = widen(this.temperatureRange, (snapshot.sensors?.temperatures ?? []).map((t) => [t.key, t.celsius]));
     // New objects on every update, so anything that watches them redraws.
     const series: Record<string, (number | null)[]> = {};
     for (const m of METRICS) series[m.key] = [...(this.series[m.key] ?? []), metricValue(m.key, snapshot)].slice(-LIVE_POINTS);

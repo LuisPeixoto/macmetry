@@ -155,7 +155,6 @@ const ptBR: Record<string, string> = {
   "sensors.subtitle": "Temperaturas, ventoinhas e energia",
   "sensors.none": "Nenhum sensor para mostrar",
   "sensors.none_text": "Este Mac não compartilha leituras de temperatura, ventoinha ou energia com os apps.",
-  "sensors.history": "Temperatura ao longo do tempo",
   "sensors.fans": "Ventoinhas",
   "sensors.power": "Energia por componente",
   "sensors.power.cpu": "CPU",
@@ -732,6 +731,11 @@ const ptBR: Record<string, string> = {
   "disk.no_snapshots": "Nenhum snapshot local do Time Machine.",
   "disk.health_failing": "Trocar {n}",
   "disk.health_hint": "Vida usada do disco mais gasto",
+  "sensors.together": "Temperatura, ventoinha e carga",
+  "sensors.electrical": "Tensões e correntes",
+  "sensors.now": "Agora",
+  "sensors.min": "Mín",
+  "sensors.max": "Máx",
 };
 
 export default ptBR;

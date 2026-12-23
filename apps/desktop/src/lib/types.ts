@@ -91,7 +91,8 @@ export interface Gpu {
 }
 export interface Temperature { key: string; label: string; kind: SensorKind; celsius: number }
 export interface Fan { index: number; label: string; rpm: number; min_rpm: number | null; max_rpm: number | null }
-export interface Sensors { temperatures: Temperature[]; fans: Fan[] }
+export interface Electrical { key: string; label: string; value: number }
+export interface Sensors { temperatures: Temperature[]; fans: Fan[]; voltages: Electrical[]; currents: Electrical[]; }
 export interface PowerDraw { cpu_w: number | null; gpu_w: number | null; ane_w: number | null; dram_w: number | null; system_w: number | null }
 export interface Battery {
   percent: number;
