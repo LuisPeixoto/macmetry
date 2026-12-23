@@ -2,6 +2,7 @@
 //! line use, so a number means the same thing everywhere. Every tool only reads.
 
 use crate::args;
+use crate::disk::DiskAccess;
 use crate::privacy::for_assistant;
 use crate::watch::{DEFAULT_KEPT, MAX_KEPT, WatchHub};
 use macmetry_core::alerts::format_value;
@@ -47,6 +48,7 @@ pub struct MacmetryServer {
     processes: Arc<Mutex<Option<Processes>>>,
     watches: Arc<WatchHub>,
     history: PathBuf,
+    pub(crate) disk: Option<Arc<DiskAccess>>,
     tool_router: ToolRouter<MacmetryServer>,
 }
 
@@ -137,11 +139,25 @@ impl MacmetryServer {
             processes: Arc::new(Mutex::new(None)),
             watches: WatchHub::new(),
             history,
+            disk: None,
             tool_router,
         }
     }
 
-    /// The tools this server offers, without starting any collector. Used to generate the reference.
+    /// Adds the disk tools, which answer with file paths. `scans` is the database of earlier analyses.
+    #[must_use]
+    pub fn with_disk(mut self, scans: PathBuf) -> Self {
+        self.disk = Some(Arc::new(DiskAccess::new(scans)));
+        self.tool_router += Self::disk_router();
+        self
+    }
+
+    /// The disk tools, which are offered only when allowed.
+    pub fn disk_tool_definitions() -> Vec<rmcp::model::Tool> {
+        Self::disk_router().list_all()
+    }
+
+    /// The tools this server offers by default, without starting any collector. Used to generate the reference.
     pub fn tool_definitions() -> Vec<rmcp::model::Tool> {
         (Self::metrics_router() + Self::history_router() + Self::watches_router()).list_all()
     }
@@ -149,6 +165,9 @@ impl MacmetryServer {
     /// Ends every watch the session started.
     pub fn shutdown(&self) {
         self.watches.shutdown();
+        if let Some(disk) = &self.disk {
+            disk.cancel();
+        }
     }
 
     /// Measures with the shared sampler, waiting until at least `wait` has passed since its last reading so rates mean

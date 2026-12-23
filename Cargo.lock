@@ -2326,6 +2326,7 @@ name = "macmetry-mcp"
 version = "0.1.0"
 dependencies = [
  "macmetry-core",
+ "macmetry-disk",
  "macmetry-store",
  "macmetry-sys",
  "parking_lot",

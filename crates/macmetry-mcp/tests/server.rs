@@ -306,3 +306,41 @@ async fn prompts_and_resources_are_available_and_safe() {
     }
     client.cancel().await.ok();
 }
+
+#[tokio::test]
+async fn the_disk_tools_exist_only_when_allowed_and_only_read() {
+    let dir = TempDir::new().unwrap();
+    let folder = dir.path().canonicalize().unwrap();
+    std::fs::write(folder.join("big.bin"), vec![7u8; 2_000_000]).unwrap();
+    std::fs::write(folder.join("copy.bin"), vec![7u8; 2_000_000]).unwrap();
+
+    let closed = connect(folder.join("history.db")).await;
+    let names = |tools: Vec<rmcp::model::Tool>| tools.into_iter().map(|t| t.name.to_string()).collect::<Vec<_>>();
+    assert!(!names(closed.list_all_tools().await.unwrap()).iter().any(|n| n.starts_with("disk_")));
+
+    let (client_io, server_io) = tokio::io::duplex(1 << 20);
+    let server = MacmetryServer::new(folder.join("history.db")).with_disk(folder.join("scans.sqlite"));
+    tokio::spawn(async move {
+        if let Ok(running) = server.serve(server_io).await {
+            let _ = running.waiting().await;
+        }
+    });
+    let open = ().serve(client_io).await.unwrap();
+    let tools = open.list_all_tools().await.unwrap();
+    let disk: Vec<_> = tools.iter().filter(|t| t.name.starts_with("disk_")).collect();
+    assert_eq!(disk.len(), 6);
+    assert!(disk.iter().all(|t| t.annotations.as_ref().and_then(|a| a.read_only_hint) == Some(true)));
+
+    let path = json!(folder);
+    let scan = json_of(&call(&open, "disk_scan", json!({ "path": path })).await);
+    assert!(scan["entries"].as_array().unwrap().iter().any(|e| e["name"] == "big.bin"), "{scan}");
+    let largest = json_of(&call(&open, "disk_largest", json!({ "path": path, "min_mb": 1 })).await);
+    assert_eq!(largest["files"].as_array().unwrap().len(), 2);
+    let same = json_of(&call(&open, "disk_duplicates", json!({ "path": path })).await);
+    assert_eq!(same["groups_found"], 1);
+    assert!(is_error(&call(&open, "disk_growth", json!({ "path": path })).await));
+    assert!(!folder.join("scans.sqlite").exists(), "reading never creates the database");
+    for bad in [json!({ "path": "relative" }), json!({ "path": path, "limit": 0 }), json!({ "path": "/no/such" })] {
+        assert!(is_error(&call(&open, "disk_scan", bad).await));
+    }
+}
