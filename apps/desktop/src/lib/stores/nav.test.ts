@@ -9,9 +9,11 @@ const caps = (over: Partial<Capabilities> = {}): Capabilities => ({
   battery: true, thermal_pressure: true, processes: true, ...over,
 });
 
-test("a desktop has no battery view, and every Mac has the rest", () => {
+test("the energy view needs a battery or a power reading, and every Mac has the rest", () => {
   const ids = (c: Capabilities) => availableViews(c).map((n) => n.id);
-  assert.ok(!ids(caps({ battery: false })).includes("battery"));
+  assert.ok(ids(caps({ battery: false })).includes("battery"), "a desktop that reports its power");
+  assert.ok(ids(caps({ power: false })).includes("battery"));
+  assert.ok(!ids(caps({ battery: false, power: false })).includes("battery"));
   assert.ok(ids(caps()).includes("battery"));
   assert.deepEqual(ids(caps()), NAV.map((n) => n.id));
 });

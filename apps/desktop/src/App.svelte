@@ -13,7 +13,7 @@
   import Network from "./lib/components/views/Network.svelte";
   import Gpu from "./lib/components/views/Gpu.svelte";
   import Sensors from "./lib/components/views/Sensors.svelte";
-  import Battery from "./lib/components/views/Battery.svelte";
+  import Energy from "./lib/components/views/Energy.svelte";
   import Processes from "./lib/components/views/Processes.svelte";
   import AppPage from "./lib/components/views/AppPage.svelte";
   import History from "./lib/components/views/History.svelte";
@@ -57,7 +57,7 @@
     {:else if nav.view === "sensors"}
       <Sensors />
     {:else if nav.view === "battery"}
-      <Battery />
+      <Energy />
     {:else if nav.view === "processes"}
       <Processes />
     {:else if nav.view === "app"}
