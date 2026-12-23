@@ -429,6 +429,10 @@ pub struct Snapshot {
     pub sensors: Option<Sensors>,
     pub power: Option<PowerDraw>,
     pub battery: Option<Battery>,
+    /// Whether the screen is on, read on Macs with a battery.
+    pub display_on: Option<bool>,
+    /// The stretch of sleep that ended just before this reading.
+    pub sleep: Option<crate::drain::Sleep>,
     pub processes: Vec<ProcessSample>,
     /// The worst numbers across the drives that report their health; read every few minutes.
     pub drive_health: Option<crate::health::DriveSummary>,

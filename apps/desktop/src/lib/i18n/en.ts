@@ -79,6 +79,8 @@ const en: Record<string, string> = {
   "metric.power.gpu": "GPU power",
   "metric.power.system": "System power",
   "metric.power.parts": "CPU and GPU power",
+  "metric.power.on_ac": "On the charger",
+  "metric.display.on": "Screen on",
   "metric.battery.percent": "Battery charge",
   "metric.battery.temperature": "Battery temperature",
   "metric.disk.failing_drives": "Drives predicted to fail",

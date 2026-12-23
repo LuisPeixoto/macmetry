@@ -23,6 +23,8 @@ pub mod disk;
 #[cfg(target_os = "macos")]
 pub mod disk_activity;
 #[cfg(target_os = "macos")]
+pub mod display;
+#[cfg(target_os = "macos")]
 pub mod displays;
 #[cfg(target_os = "macos")]
 pub mod fs_trace;

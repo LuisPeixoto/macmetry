@@ -144,6 +144,7 @@ export function snapshotAt(profile: Profile, t: number): Snapshot {
     power: m3
       ? { cpu_w: power, gpu_w: 0.8 + 3 * (load / 100), ane_w: 0.05 * noise(t, 22), dram_w: 0.9 + 0.8 * noise(t, 23), system_w: power + 5.5, parts_w: power + 1.7 + 3 * (load / 100) }
       : { cpu_w: power, gpu_w: 21 + 40 * (load / 100), ane_w: null, dram_w: null, system_w: null, parts_w: power + 21 + 40 * (load / 100) },
+    display_on: caps.battery ? true : null,
     battery: caps.battery ? { percent: charge, state, on_ac_power: false, health_pct: 94, capacity_mah: 6120, design_mah: 6500, cell_voltages_v: [4.19, 4.2, 4.17].map((v) => v - (80 - charge) * 0.004), cycle_count: 187, temperature_c: 31 + wave(t, 200), voltage_v: 12.1, current_a: -(power + 5.5) / 12.1, power_w: -(power + 5.5), minutes_remaining: Math.round((charge / 100) * 60 * 9), adapter_w: null } : null,
     processes: procs,
   };

@@ -45,6 +45,7 @@ pub fn run() {
             commands::daily_energy,
             commands::keeping_awake,
             commands::battery_history,
+            commands::battery_drain,
             commands::query_history,
             commands::history_stats,
             commands::clear_history,

@@ -1,16 +1,24 @@
 //! The battery's health over the years: one row per day with the last reading of it.
 
-use crate::{DAY_MS, Result, Store};
-use macmetry_core::Battery;
+use crate::{DAY_MS, ENERGY_RETENTION_MS, Result, Store};
+use macmetry_core::{Battery, BatteryMinute, Drain, Metric, Sleep, drain};
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
+/// The drain is worked out from the last week, so it says how the Mac behaves now.
+const DRAIN_RANGE_MS: u64 = 7 * DAY_MS;
+/// Stretches of sleep are kept as long as the power minutes.
+pub(crate) const SLEEP_RETENTION_MS: u64 = ENERGY_RETENTION_MS;
 /// How long daily battery rows are kept.
 pub const BATTERY_RETENTION_DAYS: u32 = 5 * 365;
 
 pub(crate) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS battery_days (
     day INTEGER PRIMARY KEY,
     health REAL, capacity INTEGER, cycles INTEGER
+);
+CREATE TABLE IF NOT EXISTS sleeps (
+    start INTEGER PRIMARY KEY, end INTEGER NOT NULL, asleep INTEGER NOT NULL,
+    percent_before REAL, percent_after REAL, ac_before INTEGER NOT NULL, ac_after INTEGER NOT NULL
 );";
 
 /// The battery on one day, counted from the Unix epoch.
@@ -47,6 +55,79 @@ impl Store {
             Ok(BatteryDay { day: row.get(0)?, health_pct: row.get(1)?, capacity_mah: row.get(2)?, cycles: row.get(3)? })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+}
+
+impl Store {
+    pub(crate) fn record_sleep(&self, sleep: &Sleep) -> Result<()> {
+        let int = |v: u64| i64::try_from(v).unwrap_or(i64::MAX);
+        self.conn.execute(
+            "INSERT OR REPLACE INTO sleeps (start, end, asleep, percent_before, percent_after, ac_before, ac_after)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                int(sleep.start_ms),
+                int(sleep.end_ms),
+                int(sleep.asleep_ms),
+                sleep.percent_before,
+                sleep.percent_after,
+                sleep.on_ac_before,
+                sleep.on_ac_after
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// The stretches of sleep that ended after `from_ms`, oldest first.
+    pub fn sleeps(&self, from_ms: u64) -> Result<Vec<Sleep>> {
+        if !self.has_table("sleeps")? {
+            return Ok(Vec::new());
+        }
+        let mut statement = self.conn.prepare(
+            "SELECT start, end, asleep, percent_before, percent_after, ac_before, ac_after FROM sleeps
+             WHERE end >= ?1 ORDER BY start",
+        )?;
+        let rows = statement.query_map([i64::try_from(from_ms).unwrap_or(i64::MAX)], |row| {
+            let time = |i| row.get::<_, i64>(i).map(|v| v.max(0) as u64);
+            Ok(Sleep {
+                start_ms: time(0)?,
+                end_ms: time(1)?,
+                asleep_ms: time(2)?,
+                percent_before: row.get(3)?,
+                percent_after: row.get(4)?,
+                on_ac_before: row.get(5)?,
+                on_ac_after: row.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// How fast the battery has been going down over the last week.
+    pub fn battery_drain(&self, now_ms: u64) -> Result<Drain> {
+        let from = now_ms.saturating_sub(DRAIN_RANGE_MS);
+        let mut statement = self.conn.prepare(
+            "SELECT p.ts, p.avg, a.avg, s.avg FROM minutes p
+             JOIN minutes a ON a.ts = p.ts AND a.metric = ?2
+             LEFT JOIN minutes s ON s.ts = p.ts AND s.metric = ?3
+             WHERE p.metric = ?1 AND p.ts >= ?4 ORDER BY p.ts",
+        )?;
+        let rows = statement.query_map(
+            params![
+                Metric::BatteryPercent.key(),
+                Metric::PowerOnAc.key(),
+                Metric::DisplayOn.key(),
+                i64::try_from(from).unwrap_or(i64::MAX)
+            ],
+            |row| {
+                Ok(BatteryMinute {
+                    ts_ms: row.get::<_, i64>(0)?.max(0) as u64,
+                    percent: row.get(1)?,
+                    on_ac: row.get(2)?,
+                    screen_on: row.get(3)?,
+                })
+            },
+        )?;
+        let minutes: Vec<BatteryMinute> = rows.collect::<std::result::Result<_, _>>()?;
+        Ok(drain(&minutes, &self.sleeps(from)?))
     }
 }
 
@@ -95,5 +176,47 @@ mod tests {
         drop(store);
         let old = Store::open_read_only(&dir.path().join("h.sqlite")).unwrap();
         assert!(old.battery_history().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod drain_tests {
+    use super::*;
+    use macmetry_core::{ChargeState, Snapshot};
+
+    fn snapshot(ts: u64, percent: f64, sleep: Option<Sleep>) -> Snapshot {
+        Snapshot {
+            timestamp_ms: ts,
+            battery: Some(Battery { percent, state: ChargeState::Discharging, ..Default::default() }),
+            display_on: Some(true),
+            sleep,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn what_is_recorded_gives_the_drain() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("h.sqlite")).unwrap();
+        let t0 = DAY_MS * 100;
+        for n in 0..=40u64 {
+            store.record(&snapshot(t0 + n * 60_000, 90.0 - n as f64 / 2.0, None)).unwrap();
+        }
+        let night = Sleep {
+            start_ms: t0 + 2_400_000,
+            end_ms: t0 + 9_600_000,
+            asleep_ms: 7_200_000,
+            percent_before: Some(70.0),
+            percent_after: Some(68.0),
+            ..Default::default()
+        };
+        store.record(&snapshot(t0 + 9_600_000, 68.0, Some(night))).unwrap();
+        store.maintain(t0 + 9_700_000).unwrap();
+        let drain = store.battery_drain(t0 + 9_700_000).unwrap();
+        assert!((drain.screen_on_pct_per_hour.unwrap() - 30.0).abs() < 1e-9);
+        assert_eq!(drain.asleep_pct_per_hour, Some(1.0));
+        assert_eq!(store.sleeps(0).unwrap(), [night]);
+        store.clear().unwrap();
+        assert!(store.sleeps(0).unwrap().is_empty());
     }
 }

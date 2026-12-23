@@ -13,6 +13,7 @@
 //! comes from are kept for [`ENERGY_RETENTION_MS`].
 //! - `drive_days`: one row per drive and day for the health history, kept for [`DRIVE_RETENTION_DAYS`].
 //! - `battery_days`: one row per day of the battery's health, kept for [`BATTERY_RETENTION_DAYS`].
+//! - `sleeps`: one row per stretch of sleep, with the battery before and after it.
 //! - `app_usage`: what the busiest apps used in each five-minute slot, kept as long as the minutes.
 
 mod apps;
@@ -153,6 +154,9 @@ impl Store {
         let mut statement = self.conn.prepare_cached(&sql)?;
         let values: Vec<Option<f64>> =
             Metric::ALL.iter().map(|m| m.value(snapshot).filter(|v| v.is_finite())).collect();
+        if let Some(sleep) = &snapshot.sleep {
+            self.record_sleep(sleep)?;
+        }
         statement.execute(params_from_iter(
             std::iter::once(rusqlite::types::Value::Integer(snapshot.timestamp_ms as i64)).chain(
                 values.into_iter().map(|v| v.map_or(rusqlite::types::Value::Null, rusqlite::types::Value::Real)),
@@ -213,6 +217,10 @@ impl Store {
                 Metric::PowerParts.key(),
                 now_ms.saturating_sub(ENERGY_RETENTION_MS) as i64
             ],
+        )?;
+        self.conn.execute(
+            "DELETE FROM sleeps WHERE end < ?1",
+            [now_ms.saturating_sub(battery::SLEEP_RETENTION_MS) as i64],
         )?;
         self.conn.execute("DELETE FROM app_usage WHERE slot < ?1", [now_ms.saturating_sub(APP_RETENTION_MS) as i64])?;
         Ok(result)
@@ -287,7 +295,9 @@ impl Store {
     pub fn clear(&self) -> Result<()> {
         self.conn
             .execute_batch("DELETE FROM raw; DELETE FROM minutes; DELETE FROM meta WHERE key = 'aggregated_to';")?;
-        self.conn.execute_batch("DELETE FROM drive_days; DELETE FROM app_usage; DELETE FROM battery_days;")?;
+        self.conn.execute_batch(
+            "DELETE FROM drive_days; DELETE FROM app_usage; DELETE FROM battery_days; DELETE FROM sleeps;",
+        )?;
         // Hand the freed pages back to the file system so the history really shrinks.
         self.conn.execute_batch("VACUUM;")?;
         Ok(())

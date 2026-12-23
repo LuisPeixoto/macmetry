@@ -4,7 +4,7 @@
 use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
-use macmetry_core::{HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
+use macmetry_core::{Drain, HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
 use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy};
 use macmetry_sys::awake;
 use macmetry_sys::sampler::Capabilities;
@@ -199,6 +199,15 @@ pub fn battery_history(state: State<AppState>) -> Result<Vec<BatteryDay>, String
     let guard = state.shared.store.lock();
     let store = guard.as_ref().ok_or("The history is not available.")?;
     store.battery_history().map_err(|e| e.to_string())
+}
+
+/// How fast the battery has been going down.
+#[tauri::command]
+pub fn battery_drain(state: State<AppState>) -> Result<Drain, String> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    let guard = state.shared.store.lock();
+    let store = guard.as_ref().ok_or("The history is not available.")?;
+    store.battery_drain(now).map_err(|e| e.to_string())
 }
 
 /// What keeps the Mac or its display awake now.

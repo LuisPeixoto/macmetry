@@ -194,6 +194,8 @@ export interface Snapshot {
   sensors: Sensors | null;
   power: PowerDraw | null;
   battery: Battery | null;
+  /** Whether the screen is on, on Macs with a battery. */
+  display_on?: boolean | null;
   processes: ProcessSample[];
   drive_health?: { failing: number; worst_used_pct: number | null; lowest_spare_pct: number | null; hottest_c: number | null } | null;
 }
