@@ -66,7 +66,7 @@
             <tbody>
               {#each table as d (d.key)}
                 <tr>
-                  <td>{named(d.name)}{#if d.vendor} <span class="muted">· {d.vendor}</span>{/if}</td>
+                  <td>{named(d.name)}{#if d.vendor}<span class="muted">{` · ${d.vendor}`}</span>{/if}</td>
                   <td>{t(`dev.${d.type}`)}</td>
                   <td class="r num">{speed(d.supports_mbps)}</td>
                   <td class="r num" class:slow={d.slow}>{speed(d.speed_mbps)}</td>
