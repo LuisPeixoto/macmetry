@@ -1,6 +1,7 @@
 //! AppleScript: the readings by name, a sentence about how the Mac is doing, and a question, never an order, to quit
 //! an app. The words are declared in `macmetry.sdef`; a script needs the person's permission to send them.
 
+use crate::language::portuguese;
 use crate::state::AppState;
 use macmetry_core::apps::group_by_app;
 use macmetry_core::diagnosis::{Diagnosis, Finding, FindingCode};
@@ -104,14 +105,6 @@ fn status(snapshot: Option<&Snapshot>, diagnosis: &Diagnosis, portuguese: bool) 
     format!("{}. {slowing}", parts.join(", "))
 }
 
-fn speaks_portuguese(language: &str) -> bool {
-    match language {
-        "pt-BR" => true,
-        "en" => false,
-        _ => std::env::var("LANG").is_ok_and(|l| l.starts_with("pt")),
-    }
-}
-
 fn answer(app: &AppHandle, event: u32) -> Option<Answer> {
     let shared = app.state::<AppState>().shared.clone();
     let snapshot = shared.latest.read().clone();
@@ -124,7 +117,7 @@ fn answer(app: &AppHandle, event: u32) -> Option<Answer> {
             let guard = shared.store.lock();
             diagnose_now(guard.as_ref(), now, &apps, utc_offset_ms()).unwrap_or_default()
         });
-        let portuguese = speaks_portuguese(&shared.settings.read().language);
+        let portuguese = portuguese(&shared.settings.read().language);
         return Some(Answer::Text(status(snapshot.as_ref(), &diagnosis, portuguese)));
     }
     reading(event, snapshot.as_ref()).map(Answer::Number)
