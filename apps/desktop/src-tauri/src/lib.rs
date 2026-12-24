@@ -7,6 +7,7 @@ mod engine;
 mod graphics;
 mod health;
 mod icons;
+mod menu_image;
 mod network;
 mod quit;
 mod settings;
