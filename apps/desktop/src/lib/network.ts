@@ -1,7 +1,7 @@
 // What the network screen shows, put together from the live speeds and the recorded use. Pure, so it is tested.
 
 import { num, type Locale } from "./format.ts";
-import type { AppSpeed, NetworkUsage } from "./types.ts";
+import type { AppSpeed, Connection, NetworkUsage } from "./types.ts";
 
 export interface NetRow {
   key: string;
@@ -42,4 +42,22 @@ export function linkSpeed(bitsPerSecond: number | null, locale: Locale): string 
   const [size, unit] = bitsPerSecond >= 1e9 ? [1e9, "Gb/s"] : bitsPerSecond >= 1e6 ? [1e6, "Mb/s"] : [1e3, "kb/s"];
   const value = bitsPerSecond / size;
   return `${num(value, Number.isInteger(value) ? 0 : 1, locale)} ${unit}`;
+}
+
+/** Connections to the same place written once, with how many there are. */
+export function grouped(connections: Connection[]): (Connection & { count: number })[] {
+  const found = new Map<string, Connection & { count: number }>();
+  for (const c of connections) {
+    const key = `${c.protocol} ${c.address} ${c.port}`;
+    const same = found.get(key);
+    if (same) same.count++;
+    else found.set(key, { ...c, count: 1 });
+  }
+  return [...found.values()];
+}
+
+/** Whether the recorded hour says more than what was seen live: right after recording starts, it does not. */
+export function longer(recorded: number[], live: number[]): boolean {
+  const span = (times: number[]) => (times.length > 1 ? times[times.length - 1] - times[0] : 0);
+  return span(recorded) > span(live);
 }

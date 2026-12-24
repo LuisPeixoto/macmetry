@@ -9,7 +9,7 @@
   import { settings } from "../../stores/settings.svelte.ts";
   import { C } from "../../colors.ts";
   import { align } from "../../history.ts";
-  import { linkSpeed, rows, totals } from "../../network.ts";
+  import { grouped, linkSpeed, longer, rows, totals } from "../../network.ts";
   import type { AppSpeed, Connection, Latency, NetworkLink, NetworkUsage } from "../../types.ts";
   import Card from "../ui/Card.svelte";
   import Button from "../ui/Button.svelte";
@@ -87,7 +87,7 @@
   const recording = $derived(settings.value.record_history && settings.value.record_apps);
   const kind = $derived(link?.kind ? t(`net.kind.${link.kind}`) : "");
   const subtitle = $derived(!link ? "" : link.interface ? t("net.connected", { kind: kind || link.interface }) : t("net.offline"));
-  const chart = $derived(hour.times.length > 1 ? hour : { times: live.times, values: METRICS.map((m) => live.series[m] ?? []), resolution: 1000 });
+  const chart = $derived(longer(hour.times, live.times) ? hour : { times: live.times, values: METRICS.map((m) => live.series[m] ?? []), resolution: 1000 });
   const ms = (v: number | null | undefined) => (v === null || v === undefined ? t("net.no_answer") : t("net.ms", { v: fmt.num(v, v < 10 ? 1 : 0) }));
   // A day number is a calendar day, so it is written without moving it to the local time zone.
   const day = (n: number) => fmt.date(n * 86400_000, { day: "numeric", month: "short", timeZone: "UTC" });
@@ -172,7 +172,7 @@
         {#snippet actions()}<Button onclick={() => open(chosen)}>{t("net.close")}</Button>{/snippet}
         {#if connections.length}
           <ul class="select">
-            {#each connections as c, i (i)}<li class="num">{c.protocol} · {c.address.includes(":") ? `[${c.address}]` : c.address}:{c.port}</li>{/each}
+            {#each grouped(connections) as c (`${c.protocol} ${c.address} ${c.port}`)}<li class="num">{c.protocol} · {c.address.includes(":") ? `[${c.address}]` : c.address}:{c.port}{c.count > 1 ? ` ×${c.count}` : ""}</li>{/each}
           </ul>
         {:else}<p class="muted">{t("net.none_open")}</p>{/if}
         <p class="muted note">{t("net.open_note")}</p>
