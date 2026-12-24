@@ -25,6 +25,8 @@ pub struct RawInterface {
     pub tx_packets: u64,
     pub rx_errors: u64,
     pub tx_errors: u64,
+    /// Bits per second the link runs at; 0 when the driver does not say.
+    pub baudrate: u64,
 }
 
 /// Parses the routing socket buffer. Messages that are not interface info, are truncated or claim an impossible
@@ -51,6 +53,7 @@ pub fn parse_iflist2(buf: &[u8]) -> Vec<RawInterface> {
                 tx_packets: msg.ifm_data.ifi_opackets,
                 rx_errors: msg.ifm_data.ifi_ierrors,
                 tx_errors: msg.ifm_data.ifi_oerrors,
+                baudrate: msg.ifm_data.ifi_baudrate,
             });
         }
         offset += len;
@@ -95,7 +98,7 @@ pub fn read_raw() -> Result<Vec<RawInterface>> {
     Ok(parse_iflist2(&buf))
 }
 
-fn interface_name(index: u32) -> Option<String> {
+pub(crate) fn interface_name(index: u32) -> Option<String> {
     let mut buf = [0 as libc::c_char; libc::IF_NAMESIZE];
     // SAFETY: `buf` is `IF_NAMESIZE` bytes, which is what the call requires.
     let ptr = unsafe { libc::if_indextoname(index, buf.as_mut_ptr()) };
@@ -107,7 +110,7 @@ fn interface_name(index: u32) -> Option<String> {
 }
 
 /// SystemConfiguration's type of each interface, by BSD name (`IEEE80211` for Wi-Fi, `Ethernet`, `Bridge`...).
-fn config_types() -> HashMap<String, String> {
+pub(crate) fn config_types() -> HashMap<String, String> {
     let mut map = HashMap::new();
     // SAFETY: the call has no preconditions and returns a new array the caller owns (or null).
     let Some(all) = (unsafe { Owned::from_create(SCNetworkInterfaceCopyAll()) }) else { return map };

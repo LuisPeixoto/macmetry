@@ -38,4 +38,4 @@ pub use processes::{ProcessSort, busiest, sort_processes, top};
 pub use ring::Ring;
 pub use series::{Point, Series};
 pub use timeline::{Happening, HappeningKind, Watcher};
-pub use traffic::{AppSpeed, AppTraffic, Connection};
+pub use traffic::{AppSpeed, AppTraffic, Connection, NetworkLink};
