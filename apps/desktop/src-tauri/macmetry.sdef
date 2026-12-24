@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<!-- What AppleScript may ask of macmetry. A reading this Mac does not report answers `missing value`; declaring
+     those results as `real` makes that answer an error, so they are `any`. -->
+<dictionary title="macmetry Terminology">
+	<suite name="macmetry Suite" code="mmty" description="This Mac's readings.">
+		<command name="cpu usage" code="mmtycpuu" description="How busy the processor is, in percent.">
+			<cocoa class="MacmetryCommand"/>
+			<result type="any" description="A number, or missing value."/>
+		</command>
+		<command name="memory usage" code="mmtymemu" description="How much of the memory is in use, in percent.">
+			<cocoa class="MacmetryCommand"/>
+			<result type="any" description="A number, or missing value."/>
+		</command>
+		<command name="temperature" code="mmtytemp" description="The processor temperature, or the hottest sensor, in degrees Celsius.">
+			<cocoa class="MacmetryCommand"/>
+			<result type="any" description="A number, or missing value."/>
+		</command>
+		<command name="power" code="mmtypowr" description="What the processor draws, in watts.">
+			<cocoa class="MacmetryCommand"/>
+			<result type="any" description="A number, or missing value."/>
+		</command>
+		<command name="battery level" code="mmtybatt" description="The battery charge, in percent.">
+			<cocoa class="MacmetryCommand"/>
+			<result type="any" description="A number, or missing value."/>
+		</command>
+		<command name="free disk space" code="mmtydisk" description="Free space on the startup disk, in bytes.">
+			<cocoa class="MacmetryCommand"/>
+			<result type="any" description="A number, or missing value."/>
+		</command>
+		<command name="status" code="mmtystat" description="How this Mac is doing, in a sentence or two.">
+			<cocoa class="MacmetryCommand"/>
+			<result type="text"/>
+		</command>
+		<command name="ask to quit heaviest app" code="mmtyquit" description="Ask in macmetry whether to quit the app using the processor most. Nothing quits without a click there.">
+			<cocoa class="MacmetryCommand"/>
+			<result type="boolean" description="False when a question is already open."/>
+		</command>
+	</suite>
+</dictionary>
