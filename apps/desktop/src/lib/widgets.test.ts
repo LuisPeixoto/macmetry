@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compactReadings, widgetCards } from "./widgets.ts";
+import { BARS, chartBars, compactReadings, menuBarReadings, widgetCards } from "./widgets.ts";
 import type { Snapshot } from "./types.ts";
 
 const words = {
@@ -38,4 +38,15 @@ test("the compact window shows only what the Mac reports", () => {
   assert.deepEqual(compactReadings(bare, words), [{ id: "cpu", name: "compact.cpu", value: "62%" }]);
   const full = { ...bare, memory: { used: 1, total: 4 }, power: { cpu_w: 28 } } as unknown as Snapshot;
   assert.deepEqual(compactReadings(full, words).map((r) => r.value), ["62%", "25%", "28W"]);
+});
+
+test("the menu bar preview reads like the menu bar", () => {
+  const full = { ...bare, memory: { used: 1, total: 4 }, network: { interfaces: [{ kind: "ethernet", rx_bps: 3_400_000, tx_bps: 812_000 }] } } as unknown as Snapshot;
+  assert.deepEqual(menuBarReadings(full, ["memory", "gpu", "cpu", "network", "battery"]).map((r) => r.text), ["MEM 25%", "CPU 62%", "↓3.4M ↑812K"]);
+});
+
+test("chart bars are padded, keep gaps and hold quiet traffic low", () => {
+  assert.deepEqual(chartBars("cpu", {}), Array(BARS).fill(null));
+  assert.deepEqual(chartBars("cpu", { "cpu.total": [100, null, 250] }).slice(-3), [1, null, 1]);
+  assert.equal(chartBars("network", { "net.rx_bps": [2000], "net.tx_bps": [1000] })[BARS - 1], 0.03);
 });
