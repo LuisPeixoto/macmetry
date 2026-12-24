@@ -126,6 +126,20 @@ read them**. The only command that acts, `ask to quit heaviest app`, opens the c
 window and returns. It takes no name or process id, cannot force or confirm, and one question waits at a time. A program
 could open that question to get you to click it, so read the name in it.
 
+**Rules for what phase 9 adds to the network.** Written before the code, so the code is held to them. Until it
+ships, none of it exists.
+
+- Everything is off by default. While off, no port is opened and nothing is announced or sent.
+- *My Macs* talks only to Macs you paired, after both showed the same code and both of you confirmed. The channel is
+  encrypted and each side keeps the other's key: a different key under a known name is refused.
+- A paired Mac receives a name you choose, the chip, the macOS version, processor, memory, disk, temperature, today's
+  energy, drive health and the number of active alerts. Never apps, processes, paths, addresses or serial numbers.
+- It is read only: there is no message that asks another Mac to do anything. Unpairing from either side is enough.
+- The Prometheus page serves numbers only, on this Mac only unless you open it to the network, and then only with a
+  token. It is not encrypted, and the setting says so.
+- OpenTelemetry sends only to the address you type, over HTTPS unless it is this Mac.
+- The command line never pairs, and the MCP server gets nothing of other Macs.
+
 **What is stored.** Where the widgets and compact window were left (`windows.json`), a history database (numbers, timestamps, on laptops when the Mac slept and, unless turned off, app
 names with their network bytes by day; never network addresses) and a
 `settings.json`, and, after a disk analysis, `scans.sqlite` with the paths and sizes of large folders (it can be turned
