@@ -2,6 +2,7 @@
 //! commands and two events (`snapshot` and `alert`).
 
 mod commands;
+mod compact;
 mod disk;
 mod engine;
 mod graphics;
@@ -92,6 +93,8 @@ pub fn run() {
             graphics::connected_displays,
             widgets::widgets_move,
             widgets::widgets_unlocked,
+            compact::compact_open,
+            compact::compact_close,
             quit::quit_execute,
             disk::disk_scan_start,
             disk::disk_scan_cancel,
@@ -138,6 +141,9 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
+            if let (WindowEvent::CloseRequested { .. }, compact::LABEL) = (event, window.label()) {
+                compact::remember(window.app_handle());
+            }
             // Closing the widgets would only lose them until the next start; it locks them instead.
             if let (WindowEvent::CloseRequested { api, .. }, widgets::LABEL) = (event, window.label()) {
                 api.prevent_close();
@@ -152,6 +158,7 @@ pub fn run() {
         RunEvent::Reopen { .. } => window::show_main(app),
         RunEvent::Exit => {
             widgets::remember(app);
+            compact::remember(app);
             app.state::<AppState>().shared.stop.store(true, std::sync::atomic::Ordering::Relaxed);
             app.state::<disk::DiskState>().shut_down();
         }

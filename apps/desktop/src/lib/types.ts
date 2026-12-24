@@ -310,6 +310,7 @@ export interface Settings {
   menu_bar_split: boolean;
   widgets_enabled: boolean;
   widgets: string[];
+  compact_on_top: boolean;
   hide_dock_icon: boolean;
   keep_running: boolean;
   notifications: boolean;

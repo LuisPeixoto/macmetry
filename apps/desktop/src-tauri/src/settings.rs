@@ -39,6 +39,8 @@ pub struct Settings {
     pub widgets_enabled: bool,
     /// Which cards, in order (see [`CARDS`]).
     pub widgets: Vec<String>,
+    /// Keep the compact window in front of the others.
+    pub compact_on_top: bool,
     /// Hide the Dock icon and live only in the menu bar.
     pub hide_dock_icon: bool,
     /// Closing the window keeps macmetry running (recording and alerting) in the menu bar.
@@ -87,6 +89,7 @@ impl Default for Settings {
             menu_bar_split: false,
             widgets_enabled: false,
             widgets: CARDS.map(String::from).to_vec(),
+            compact_on_top: false,
             hide_dock_icon: false,
             keep_running: true,
             notifications: true,

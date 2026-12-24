@@ -409,6 +409,8 @@ export class MockBackend {
   async widgetsUnlocked() { return this.unlocked; }
   async onWidgetsUnlocked(cb: (unlocked: boolean) => void) { this.unlockListeners.add(cb); return () => { this.unlockListeners.delete(cb); }; }
   async onSettings() { return () => {}; }
+  async compactOpen() {}
+  async compactClose() {}
   async alertStatus() { return [] as string[]; }
   private silenced = false;
   async activeAlerts(): Promise<AlertEvent[]> {

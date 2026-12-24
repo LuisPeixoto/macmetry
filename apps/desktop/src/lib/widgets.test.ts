@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { widgetCards } from "./widgets.ts";
+import { compactReadings, widgetCards } from "./widgets.ts";
 import type { Snapshot } from "./types.ts";
 
 const words = {
@@ -11,6 +11,7 @@ const words = {
     rate: (v: number) => `${v}/s`,
     temp: (v: number) => `${v}°`,
     minutes: (v: number) => `${v}min`,
+    watts: (v: number) => `${v}W`,
   },
 };
 const all = ["cpu", "memory", "battery", "disk", "temp", "network"];
@@ -31,4 +32,10 @@ test("cards come in the order chosen, and time left only when macOS gives it", (
   assert.deepEqual(widgetCards(laptop, ["battery", "cpu"], null, words).map((c) => [c.id, c.note]), [["battery", "130min"], ["cpu", null]]);
   const unknown = { ...bare, battery: { percent: 64, minutes_remaining: null, state: "charging" } } as unknown as Snapshot;
   assert.equal(widgetCards(unknown, ["battery"], null, words)[0].note, "battery.state.charging");
+});
+
+test("the compact window shows only what the Mac reports", () => {
+  assert.deepEqual(compactReadings(bare, words), [{ id: "cpu", name: "compact.cpu", value: "62%" }]);
+  const full = { ...bare, memory: { used: 1, total: 4 }, power: { cpu_w: 28 } } as unknown as Snapshot;
+  assert.deepEqual(compactReadings(full, words).map((r) => r.value), ["62%", "25%", "28W"]);
 });
