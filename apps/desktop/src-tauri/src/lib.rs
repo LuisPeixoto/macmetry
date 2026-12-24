@@ -9,6 +9,7 @@ mod health;
 mod icons;
 mod quit;
 mod settings;
+mod shortcuts;
 mod signals;
 mod signatures;
 mod state;
@@ -65,6 +66,8 @@ pub fn run() {
             commands::alert_status,
             commands::active_alerts,
             commands::silence_alert,
+            commands::list_shortcuts,
+            commands::run_alert_shortcut,
             commands::show_main_window,
             commands::quit_app,
             health::drive_health,

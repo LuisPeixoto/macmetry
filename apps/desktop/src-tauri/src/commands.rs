@@ -3,6 +3,7 @@
 
 use crate::engine::AlertPayload;
 use crate::settings::{self, Settings};
+use crate::shortcuts;
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{Diagnosis, Happening, group_by_app};
@@ -350,6 +351,19 @@ pub fn active_alerts(state: State<AppState>) -> Vec<AlertPayload> {
         state.shared.active.lock().values().filter(|a| firing.contains(&a.rule_id)).cloned().collect();
     active.sort_by_key(|a| a.at_ms);
     active
+}
+
+/// The names of the person's Shortcuts, to choose one for a rule.
+#[tauri::command]
+pub async fn list_shortcuts() -> Result<Vec<String>, String> {
+    shortcuts::list()
+}
+
+/// Runs the Shortcut a saved rule names. Takes the rule, not a name, so only what was saved can run.
+#[tauri::command]
+pub async fn run_alert_shortcut(state: State<'_, AppState>, rule_id: String) -> Result<(), String> {
+    let name = state.shared.settings.read().alerts.iter().find(|r| r.id == rule_id).and_then(|r| r.shortcut.clone());
+    shortcuts::run(&name.ok_or("That rule runs no shortcut.")?)
 }
 
 /// Keeps a rule quiet for an hour.
