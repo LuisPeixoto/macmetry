@@ -34,4 +34,5 @@ macmetry reads the performance of the Mac it runs on. **Every tool only reads; n
 - The history keeps one-second samples for 24 hours and one-minute averages for 30 days, and only exists if the app or
   `macmetry record` was running.
 - Network **addresses are never sent**; speeds and totals are.
+- `network_usage` says which app is using the network; `devices` says what is plugged in and what runs slow.
 - At most 4 watches run at once, and a watch nobody reads for 5 minutes stops by itself.
