@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { getBackend } from "../../api.ts";
+  import { watchAllProcesses } from "../../stores/processes.ts";
+  import Quit from "../processes/Quit.svelte";
   import { live } from "../../stores/live.svelte.ts";
   import { settings } from "../../stores/settings.svelte.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
@@ -6,7 +10,7 @@
   import { METRICS } from "../../metrics.ts";
   import { COOLDOWN_OPTIONS, displayName, durationLabel, FOR_OPTIONS, fieldFor, fromInput, levelToThreshold, newRule, problem, thresholdToLevel, toInput } from "../../alerts.ts";
   import { defaultSettings } from "../../defaults.ts";
-  import type { Rule } from "../../types.ts";
+  import type { AlertEvent, Happening, Rule } from "../../types.ts";
   import Card from "../ui/Card.svelte";
   import Toggle from "../ui/Toggle.svelte";
   import Select from "../ui/Select.svelte";
@@ -39,6 +43,43 @@
   }
   const restore = () => save(defaultSettings().alerts);
 
+  /** How often the alerts that are on are asked for again. */
+  const EVERY_MS = 5_000;
+  const NOTICES_MS = 7 * 86400_000;
+  const NOTICES = 30;
+  let active = $state.raw<AlertEvent[]>([]);
+  let past = $state.raw<Happening[]>([]);
+  const remembers = $derived(settings.value.record_history);
+
+  async function refresh() {
+    try {
+      const backend = await getBackend();
+      const to = Date.now();
+      active = await backend.activeAlerts();
+      past = (await backend.timeline(to - NOTICES_MS, to)).filter((h) => h.kind === "alert_fired" || h.kind === "alert_resolved");
+    } catch (e) { error = String(e); }
+  }
+  onMount(() => {
+    const stop = watchAllProcesses();
+    void refresh();
+    const timer = setInterval(() => void refresh(), EVERY_MS);
+    return () => { clearInterval(timer); stop(); };
+  });
+
+  const titled = (id: string, name: string) => nameOf(rules.find((r) => r.id === id) ?? { ...suggested[0], id, name });
+  const pidsOf = (app: string) => live.processes.filter((p) => (p.app ?? p.name) === app).map((p) => p.pid);
+  async function silence(id: string) {
+    await (await getBackend()).silenceAlert(id);
+    await refresh();
+  }
+  /** Each firing, newest first, and whether it has ended since. */
+  const notices = $derived(
+    past.filter((h) => h.kind === "alert_fired").slice(-NOTICES).reverse().map((h) => ({
+      ...h,
+      over: past.some((o) => o.kind === "alert_resolved" && o.subject === h.subject && o.ts_ms > h.ts_ms) || !active.some((a) => a.rule_id === h.subject),
+    })),
+  );
+
   const LEVELS: Record<string, { value: number; name: string }[]> = {
     "memory.pressure": [{ value: 1, name: "pressure.warning" }, { value: 2, name: "pressure.critical" }],
     "thermal.pressure": [{ value: 1, name: "thermal.moderate" }, { value: 2, name: "thermal.heavy" }, { value: 3, name: "thermal.trapping" }],
@@ -50,6 +91,9 @@
     const f = fieldFor(m);
     const name = t(`metric.${r.metric}`);
     if (r.metric === "disk.failing_drives" && r.comparator === "above" && r.threshold === 0.5) return t("alerts.failing_drive");
+    const sustained = (text: string) => (r.for_secs ? `${text} · ${t("alerts.for", { time: durationLabel(r.for_secs) })}` : text);
+    if (r.metric === "apps.unusual" && r.threshold === 0.5) return sustained(t("alerts.app_unusual"));
+    if (r.metric === "apps.awake_on_battery" && r.threshold === 0.5) return sustained(t("alerts.awake_on_battery"));
     const how = f.kind === "level"
       ? t("alerts.when_level", { metric: name, level: levelName(r.metric, thresholdToLevel(r.threshold)) })
       : t("alerts.when", { metric: name, cmp: t(`alerts.${r.comparator}`), value: `${fmt.num(toInput(r.threshold, f), 1)} ${f.suffix}`.trim() });
@@ -62,6 +106,20 @@
 <div class="scroll">
   <div class="stack">
     {#if error}<p class="msg">{error}</p>{/if}
+
+    {#each active as a (a.rule_id)}
+      <section class="active" role="alert">
+        <Icon name="alerts" size={22} />
+        <div class="what">
+          <b>{t("alerts.active_for", { name: titled(a.rule_id, a.name), time: fmt.clock(a.at_ms, false) })}</b>
+          <span class="sub">{a.message}{a.app ? ` · ${t("alerts.because", { app: a.app })}` : ""}</span>
+          <div class="buttons">
+            {#if a.app && pidsOf(a.app).length}<Quit pids={pidsOf(a.app)} name={a.app} app={live.processes.some((p) => p.app === a.app)} />{/if}
+            <Button onclick={() => silence(a.rule_id)}>{t("alerts.silence")}</Button>
+          </div>
+        </div>
+      </section>
+    {/each}
 
     <Card>
       <SettingRow label={t("alerts.notifications")} description={t("alerts.notifications_text")}>
@@ -129,12 +187,22 @@
     </Card>
 
     <Card title={t("alerts.recent")} icon="alerts">
-      {#if live.alerts.length}
+      {#if remembers && notices.length}
+        <ul class="events">
+          {#each notices as n (`${n.subject} ${n.ts_ms}`)}
+            <li>
+              <span class="pill {n.over ? 'good' : 'bad'}">{n.over ? t("alerts.over") : t("alerts.still_on")}</span>
+              <span class="ev">{titled(n.subject ?? "", n.subject ?? "")}</span><span class="muted">{n.app ? t("alerts.because", { app: n.app }) : ""}</span><span class="muted num t">{fmt.dateTime(n.ts_ms)}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else if !remembers && live.alerts.length}
+        <p class="muted">{t("alerts.history_off")}</p>
         <ul class="events">
           {#each live.alerts as a (a.rule_id + a.at_ms)}
             <li>
               <span class="pill {a.kind === 'fired' ? 'bad' : 'good'}">{a.kind === "fired" ? t("alerts.fired") : t("alerts.resolved")}</span>
-              <span class="ev">{nameOf(rules.find((r) => r.id === a.rule_id) ?? { ...suggested[0], id: a.rule_id, name: a.name })}</span><span class="muted">{a.message}</span><span class="muted num t">{fmt.clock(a.at_ms, true)}</span>
+              <span class="ev">{titled(a.rule_id, a.name)}</span><span class="muted">{a.message}</span><span class="muted num t">{fmt.clock(a.at_ms, true)}</span>
             </li>
           {/each}
         </ul>
@@ -146,6 +214,10 @@
 </div>
 
 <style>
+  .active { display: flex; gap: 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, var(--card)); }
+  .active :global(svg) { color: var(--warn); flex: none; }
+  .active .what { display: flex; flex-direction: column; gap: 4px; }
+  .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
   .msg { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--card); border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); color: var(--bad); font-size: 12.5px; user-select: text; -webkit-user-select: text; }
   .rules, .events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .rules li { padding: 12px 0; border-top: 1px solid var(--line); }
@@ -163,7 +235,7 @@
   input[aria-invalid="true"] { border-color: var(--bad); }
   .del { display: flex; align-items: flex-end; }
   .foot { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
-  .events li { display: grid; grid-template-columns: 90px minmax(120px, 1fr) minmax(120px, 2fr) 70px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .events li { display: grid; grid-template-columns: 90px minmax(120px, 1fr) minmax(120px, 2fr) minmax(70px, auto); gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
   .events li:first-child { border-top: 0; }
   .ev { font-weight: 560; }
   .t { text-align: right; }
