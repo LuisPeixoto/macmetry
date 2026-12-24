@@ -28,6 +28,7 @@ A right click on the item opens a menu with the window, the [compact window](gla
 ## Living in the menu bar
 
 - **Keep running when the window closes** (on by default): macmetry keeps recording history and checking alerts.
+  Turned off, closing the window quits macmetry, widgets and compact window included.
 - **Hide the Dock icon**: macmetry lives only in the menu bar. It needs the menu bar item to be shown, and macmetry
   refuses the combination that would leave no way to open it.
 - Clicking the Dock icon, when it is shown, brings the window back.

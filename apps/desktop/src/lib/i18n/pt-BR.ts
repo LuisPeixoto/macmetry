@@ -434,7 +434,7 @@ const ptBR: Record<string, string> = {
   "settings.item.gpu": "GPU",
   "settings.item.battery": "Bateria",
   "settings.keep_running": "Continuar aberto ao fechar a janela",
-  "settings.keep_running_text": "O macmetry segue gravando e avisando pela barra de menus. Para sair, use o ícone da barra de menus.",
+  "settings.keep_running_text": "O macmetry segue gravando e avisando pela barra de menus. Para sair, use o ícone da barra de menus. Desligado, fechar a janela encerra o macmetry.",
   "settings.hide_dock": "Esconder o ícone do Dock",
   "settings.hide_dock_text": "Fica só na barra de menus. Precisa que o ícone da barra de menus esteja visível.",
   "settings.data": "Dados",
