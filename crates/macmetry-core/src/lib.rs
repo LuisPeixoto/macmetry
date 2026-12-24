@@ -20,6 +20,7 @@ pub mod ring;
 pub mod series;
 pub mod timeline;
 pub mod timespec;
+pub mod traffic;
 pub mod trend;
 pub mod units;
 
@@ -37,3 +38,4 @@ pub use processes::{ProcessSort, busiest, sort_processes, top};
 pub use ring::Ring;
 pub use series::{Point, Series};
 pub use timeline::{Happening, HappeningKind, Watcher};
+pub use traffic::{AppSpeed, AppTraffic, Connection};
