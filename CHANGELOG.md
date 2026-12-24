@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- With *Keep running when the window closes* off, closing the window now quits macmetry.
+
 ## [0.8.0] - 2026-12-24
 
 At a glance.

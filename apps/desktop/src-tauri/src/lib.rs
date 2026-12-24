@@ -140,12 +140,15 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the main window hides it: macmetry keeps recording and alerting from the menu bar.
+            // Closing the main window hides it, and macmetry keeps recording and alerting from the menu bar. With that
+            // turned off it quits: the popover and the widgets would otherwise keep it running.
             if let (WindowEvent::CloseRequested { api, .. }, "main") = (event, window.label()) {
                 let keep = window.app_handle().state::<AppState>().shared.settings.read().keep_running;
+                api.prevent_close();
                 if keep {
-                    api.prevent_close();
                     let _ = window.hide();
+                } else {
+                    window.app_handle().exit(0);
                 }
             }
             if let (WindowEvent::CloseRequested { .. }, compact::LABEL) = (event, window.label()) {

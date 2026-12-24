@@ -434,7 +434,7 @@ const en: Record<string, string> = {
   "settings.item.gpu": "GPU",
   "settings.item.battery": "Battery",
   "settings.keep_running": "Keep running when the window closes",
-  "settings.keep_running_text": "macmetry keeps recording and alerting from the menu bar. Quit it from the menu bar icon.",
+  "settings.keep_running_text": "macmetry keeps recording and alerting from the menu bar. Quit it from the menu bar icon. Off, closing the window quits macmetry.",
   "settings.hide_dock": "Hide the Dock icon",
   "settings.hide_dock_text": "Live only in the menu bar. Needs the menu bar icon to be shown.",
   "settings.data": "Data",
