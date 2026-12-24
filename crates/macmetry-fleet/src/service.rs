@@ -115,6 +115,12 @@ impl Service {
         Ok(Self { shared, port })
     }
 
+    /// Closes the port and gives up any pairing, even while something still holds the service.
+    pub fn stop(&self) {
+        self.shared.stop.store(true, Ordering::SeqCst);
+        self.close_pairing();
+    }
+
     pub fn port(&self) -> u16 {
         self.port
     }
@@ -212,8 +218,7 @@ impl Service {
 
 impl Drop for Service {
     fn drop(&mut self) {
-        self.shared.stop.store(true, Ordering::SeqCst);
-        self.close_pairing();
+        self.stop();
     }
 }
 
