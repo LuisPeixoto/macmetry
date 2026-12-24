@@ -1,6 +1,7 @@
 //! What the interface can ask for. Every command returns a plain `Result<T, String>` whose error is a sentence a
 //! person can read.
 
+use crate::engine::AlertPayload;
 use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
@@ -336,6 +337,27 @@ pub fn set_settings(app: AppHandle, state: State<AppState>, settings: Settings) 
 #[tauri::command]
 pub fn alert_status(state: State<AppState>) -> Vec<String> {
     state.shared.alerts.lock().firing().into_iter().map(str::to_string).collect()
+}
+
+/// How long "silence" keeps a rule quiet.
+const SILENCE_MS: u64 = 3_600_000;
+
+/// The alerts that are on now and were told about, oldest first.
+#[tauri::command]
+pub fn active_alerts(state: State<AppState>) -> Vec<AlertPayload> {
+    let firing: Vec<String> = state.shared.alerts.lock().firing().into_iter().map(str::to_string).collect();
+    let mut active: Vec<AlertPayload> =
+        state.shared.active.lock().values().filter(|a| firing.contains(&a.rule_id)).cloned().collect();
+    active.sort_by_key(|a| a.at_ms);
+    active
+}
+
+/// Keeps a rule quiet for an hour.
+#[tauri::command]
+pub fn silence_alert(state: State<AppState>, rule_id: String) {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    state.shared.alerts.lock().silence(&rule_id, now + SILENCE_MS);
+    state.shared.active.lock().remove(&rule_id);
 }
 
 #[tauri::command]

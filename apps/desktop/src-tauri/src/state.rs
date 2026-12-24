@@ -1,6 +1,7 @@
 //! What the app shares between its threads: the latest reading, a short live buffer, the settings, the history
 //! database and the alert engine.
 
+use crate::engine::AlertPayload;
 use crate::settings::{self, Settings};
 use macmetry_core::alerts::Engine;
 use macmetry_core::{CoreHeat, Metric, ProcessSample, Ring, Snapshot, SystemInfo};
@@ -8,6 +9,7 @@ use macmetry_store::Store;
 use macmetry_sys::sampler::{Capabilities, Sampler};
 use parking_lot::{Mutex, RwLock};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -41,6 +43,8 @@ pub struct Shared {
     pub settings_path: PathBuf,
     pub store: Mutex<Option<Store>>,
     pub alerts: Mutex<Engine>,
+    /// The alerts that fired and have not resolved, by rule.
+    pub active: Mutex<HashMap<String, AlertPayload>>,
     pub stop: AtomicBool,
     /// Set while a screen that lists every process is open.
     pub all_processes: AtomicBool,
@@ -73,6 +77,7 @@ impl AppState {
             live: Mutex::new(Ring::new(LIVE_CAPACITY)),
             heat: Mutex::new(CoreHeat::default()),
             alerts: Mutex::new(Engine::new(loaded.alerts.clone())),
+            active: Mutex::new(HashMap::new()),
             settings: RwLock::new(loaded),
             settings_path,
             store: Mutex::new(store),

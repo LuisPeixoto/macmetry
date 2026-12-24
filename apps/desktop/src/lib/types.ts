@@ -197,6 +197,7 @@ export interface Snapshot {
   /** Whether the screen is on, on Macs with a battery. */
   display_on?: boolean | null;
   processes: ProcessSample[];
+  signals?: { temp_above_usual_c: number | null; unusual_apps: number | null; memory_growth_bytes: number | null; awake_on_battery: number | null } | null;
   drive_health?: { failing: number; worst_used_pct: number | null; lowest_spare_pct: number | null; hottest_c: number | null } | null;
 }
 
@@ -308,6 +309,8 @@ export interface AlertEvent {
   message: string;
   value: number;
   at_ms: number;
+  /** The app behind it, when one can be named. */
+  app?: string | null;
 }
 
 export type Grade = "good" | "attention" | "replace" | "unknown";

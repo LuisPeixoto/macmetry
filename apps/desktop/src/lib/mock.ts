@@ -357,6 +357,12 @@ export class MockBackend {
   async getSettings() { return this.settings; }
   async setSettings(s: Settings) { this.settings = s; return s; }
   async alertStatus() { return [] as string[]; }
+  private silenced = false;
+  async activeAlerts(): Promise<AlertEvent[]> {
+    if (this.profile === "intel" || this.silenced) return [];
+    return [{ rule_id: "memory_critical", name: "Memory pressure is critical", kind: "fired", message: "Memory pressure is critical", value: 2, at_ms: Date.now() - 4 * 60_000, app: "Docker" }];
+  }
+  async silenceAlert() { this.silenced = true; }
   async showMainWindow() {}
   async quitApp() {}
   async onSnapshot(cb: (s: Snapshot) => void) { this.listeners.add(cb); this.start(); return () => { this.listeners.delete(cb); }; }

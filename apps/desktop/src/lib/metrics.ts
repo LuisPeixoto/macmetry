@@ -36,6 +36,10 @@ export const METRICS: MetricInfo[] = [
   { key: "disk.wear_pct", label: "Highest drive wear", unit: "percent" },
   { key: "disk.spare_pct", label: "Lowest drive spare", unit: "percent" },
   { key: "temp.drive", label: "Hottest drive", unit: "celsius" },
+  { key: "temp.above_usual", label: "Hottest sensor above its usual", unit: "celsius" },
+  { key: "apps.unusual", label: "Apps far above their usual", unit: "level" },
+  { key: "apps.memory_growth", label: "Memory an app keeps gaining", unit: "bytes" },
+  { key: "apps.awake_on_battery", label: "Apps keeping the Mac awake on battery", unit: "level" },
 ];
 
 export const THERMAL_LEVEL: Record<ThermalPressure, number> = { nominal: 0, moderate: 1, heavy: 2, trapping: 3, sleeping: 4 };
@@ -84,6 +88,10 @@ export function metricValue(key: string, s: Snapshot): number | null {
     case "disk.wear_pct": return s.drive_health?.worst_used_pct ?? null;
     case "disk.spare_pct": return s.drive_health?.lowest_spare_pct ?? null;
     case "temp.drive": return s.drive_health?.hottest_c ?? null;
+    case "temp.above_usual": return s.signals?.temp_above_usual_c ?? null;
+    case "apps.unusual": return s.signals?.unusual_apps ?? null;
+    case "apps.memory_growth": return s.signals?.memory_growth_bytes ?? null;
+    case "apps.awake_on_battery": return s.signals?.awake_on_battery ?? null;
     default: return null;
   }
 }

@@ -18,6 +18,10 @@ export interface Backend {
   getSettings(): Promise<Settings>;
   setSettings(settings: Settings): Promise<Settings>;
   alertStatus(): Promise<string[]>;
+  /** The alerts that are on now, oldest first. */
+  activeAlerts(): Promise<AlertEvent[]>;
+  /** Keeps a rule quiet for an hour. */
+  silenceAlert(ruleId: string): Promise<void>;
   /** The health of each physical drive, with its recorded days. */
   driveHealth(): Promise<DriveReport[]>;
   /** For each process, its app's icon as a data URL, or `null` when it is not part of an app. */
@@ -74,6 +78,8 @@ async function tauriBackend(): Promise<Backend> {
     getSettings: () => invoke("get_settings"),
     setSettings: (settings) => invoke("set_settings", { settings }),
     alertStatus: () => invoke("alert_status"),
+    activeAlerts: () => invoke("active_alerts"),
+    silenceAlert: (ruleId) => invoke("silence_alert", { ruleId }),
     driveHealth: () => invoke("drive_health"),
     processIcons: (pids) => invoke("process_icons", { pids }),
     processSignatures: (pids) => invoke("process_signatures", { pids }),

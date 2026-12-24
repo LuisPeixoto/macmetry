@@ -4,8 +4,9 @@
 //! behaves the same whether it runs in the app or in a test. It never notifies anyone itself; the app decides what to
 //! do with an [`Event`].
 
+use crate::apps::AppGroup;
 use crate::metric::{Metric, Unit};
-use crate::model::{MemoryPressure, Snapshot, ThermalPressure};
+use crate::model::{MemoryPressure, Signals, Snapshot, ThermalPressure};
 use crate::units::format_bytes;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -77,6 +78,12 @@ impl Rule {
         if self.metric == Metric::DriveFailing {
             return "A drive is predicted to fail. Back up and check its health.".into();
         }
+        if self.metric == Metric::AppsUnusual {
+            return "An app is using far more than it usually does.".into();
+        }
+        if self.metric == Metric::AppsAwakeOnBattery {
+            return "The Mac is being kept awake while on battery.".into();
+        }
         if self.metric.unit() == Unit::Level {
             return format!("{} is {}", self.metric.label(), format_value(self.metric, value));
         }
@@ -121,8 +128,29 @@ pub fn format_value(metric: Metric, value: f64) -> String {
     }
 }
 
+/// The app behind a reading of `metric`, when one can be named. `apps` is what each app used over the last minute.
+pub fn culprit(metric: Metric, apps: &[AppGroup], signals: Option<&Signals>) -> Option<String> {
+    use Metric::*;
+    let most = |by: fn(&AppGroup) -> f64| {
+        apps.iter().filter(|a| by(a) > 0.0).max_by(|a, b| by(a).total_cmp(&by(b))).map(|a| a.name.clone())
+    };
+    match metric {
+        CpuTotal | CpuUser | CpuSystem | Load1 | ThermalPressure | TempCpu | TempMax | TempAboveUsual | FanRpm
+        | PowerCpu | PowerSystem | PowerParts => most(|a| a.cpu_pct),
+        MemoryUsedPct | MemoryUsed | MemoryPressure | SwapUsed | PageOuts => most(|a| a.memory_bytes as f64),
+        DiskReadBps => most(|a| a.disk_read_bps),
+        DiskWriteBps => most(|a| a.disk_write_bps),
+        AppsUnusual => signals?.unusual_app.clone(),
+        AppsMemoryGrowth => signals?.growing_app.clone(),
+        AppsAwakeOnBattery => signals?.awake_app.clone(),
+        _ => None,
+    }
+}
+
 /// Raised when rules are added to [`presets`], so people who already have settings are offered them once.
-pub const PRESETS_VERSION: u32 = 2;
+pub const PRESETS_VERSION: u32 = 3;
+/// The rules that came with version 3.
+pub const PRESETS_ADDED_IN_3: [&str; 4] = ["temp_unusual", "app_unusual", "memory_growth", "awake_on_battery"];
 /// The rules that came with version 2.
 pub const PRESETS_ADDED_IN_2: [&str; 4] = ["drive_failing", "drive_wear", "drive_spare", "drive_hot"];
 
@@ -167,6 +195,37 @@ pub fn presets() -> Vec<Rule> {
         rule("drive_wear", "A drive is wearing out", Metric::DriveWear, Comparator::Above, 80.0, 0, 86_400, false),
         rule("drive_spare", "A drive's spare is low", Metric::DriveSpare, Comparator::Below, 20.0, 0, 86_400, false),
         rule("drive_hot", "A drive is hot", Metric::DriveTemperature, Comparator::Above, 70.0, 300, 3600, false),
+        rule("temp_unusual", "Hotter than usual", Metric::TempAboveUsual, Comparator::Above, 15.0, 300, 3600, false),
+        rule(
+            "app_unusual",
+            "An app is far above its usual",
+            Metric::AppsUnusual,
+            Comparator::Above,
+            0.5,
+            300,
+            3600,
+            false,
+        ),
+        rule(
+            "memory_growth",
+            "An app's memory keeps growing",
+            Metric::AppsMemoryGrowth,
+            Comparator::Above,
+            f64::from(1u32 << 30) * 2.0,
+            0,
+            6 * 3600,
+            false,
+        ),
+        rule(
+            "awake_on_battery",
+            "Something keeps the Mac awake on battery",
+            Metric::AppsAwakeOnBattery,
+            Comparator::Above,
+            0.5,
+            600,
+            3600,
+            false,
+        ),
     ]
 }
 
@@ -200,6 +259,7 @@ enum State {
 struct RuleState {
     state: State,
     last_fired_ms: Option<u64>,
+    silenced_until_ms: u64,
 }
 
 /// Evaluates rules against snapshots.
@@ -225,6 +285,13 @@ impl Engine {
         &self.rules
     }
 
+    /// Keeps a rule from telling anyone anything until `until_ms`. Not kept across a restart.
+    pub fn silence(&mut self, rule_id: &str, until_ms: u64) {
+        if let Some(state) = self.states.get_mut(rule_id) {
+            state.silenced_until_ms = until_ms;
+        }
+    }
+
     /// The ids of the rules that are firing right now.
     pub fn firing(&self) -> Vec<&str> {
         let mut ids: Vec<&str> = self
@@ -242,8 +309,11 @@ impl Engine {
         let now = snapshot.timestamp_ms;
         let mut events = Vec::new();
         for rule in &self.rules {
-            let entry =
-                self.states.entry(rule.id.clone()).or_insert(RuleState { state: State::Ok, last_fired_ms: None });
+            let entry = self.states.entry(rule.id.clone()).or_insert(RuleState {
+                state: State::Ok,
+                last_fired_ms: None,
+                silenced_until_ms: 0,
+            });
             if !rule.enabled {
                 // Turning a rule off while it is firing resolves it quietly: there is nothing left to report.
                 entry.state = State::Ok;
@@ -277,7 +347,8 @@ fn advance(rule: &Rule, entry: &mut RuleState, since: u64, now: u64, value: f64,
     if now.saturating_sub(since) < u64::from(rule.for_secs) * 1000 {
         return State::Pending(since);
     }
-    let quiet = entry.last_fired_ms.is_some_and(|last| now.saturating_sub(last) < u64::from(rule.cooldown_secs) * 1000);
+    let quiet = now < entry.silenced_until_ms
+        || entry.last_fired_ms.is_some_and(|last| now.saturating_sub(last) < u64::from(rule.cooldown_secs) * 1000);
     if quiet {
         return State::Firing { notified: false };
     }
@@ -364,6 +435,34 @@ mod tests {
         assert_eq!(engine.firing(), ["cpu"]);
         assert!(engine.evaluate(&at(3, 10.0)).is_empty(), "and it clears silently too, since nobody was told");
         assert_eq!(kinds(&engine.evaluate(&at(61, 95.0))), [EventKind::Fired], "after the cooldown it may speak again");
+    }
+
+    #[test]
+    fn a_silenced_rule_stays_quiet_until_the_time_is_up() {
+        let mut engine = Engine::new(vec![rule(0, 0)]);
+        engine.evaluate(&at(0, 95.0));
+        engine.silence("cpu", 1_000_000 + 3_600_000);
+        engine.evaluate(&at(10, 10.0));
+        assert!(engine.evaluate(&at(20, 95.0)).is_empty());
+        engine.evaluate(&at(30, 10.0));
+        assert_eq!(kinds(&engine.evaluate(&at(3_600, 95.0))), [EventKind::Fired]);
+    }
+
+    #[test]
+    fn names_who_is_behind_a_reading_only_when_it_can() {
+        let app = |name: &str, cpu_pct, memory_bytes| AppGroup {
+            name: name.into(),
+            cpu_pct,
+            memory_bytes,
+            ..Default::default()
+        };
+        let apps = [app("A", 90.0, 1), app("B", 1.0, 9)];
+        assert_eq!(culprit(Metric::TempMax, &apps, None).as_deref(), Some("A"));
+        assert_eq!(culprit(Metric::SwapUsed, &apps, None).as_deref(), Some("B"));
+        assert_eq!(culprit(Metric::DiskFreePct, &apps, None), None);
+        assert_eq!(culprit(Metric::DiskWriteBps, &apps, None), None, "nothing was written");
+        let signals = Signals { growing_app: Some("C".into()), ..Default::default() };
+        assert_eq!(culprit(Metric::AppsMemoryGrowth, &apps, Some(&signals)).as_deref(), Some("C"));
     }
 
     #[test]

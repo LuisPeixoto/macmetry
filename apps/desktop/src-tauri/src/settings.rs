@@ -1,7 +1,7 @@
 //! What the person has chosen: language, theme, refresh rate, the menu bar, history and alerts. Saved as one JSON
 //! file in the data folder, written atomically so a crash cannot leave half a file.
 
-use macmetry_core::alerts::{PRESETS_ADDED_IN_2, PRESETS_VERSION, Rule, presets};
+use macmetry_core::alerts::{PRESETS_ADDED_IN_2, PRESETS_ADDED_IN_3, PRESETS_VERSION, Rule, presets};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -85,8 +85,11 @@ impl Settings {
     /// Adds the suggested rules that did not exist when this file was written. A rule the person deleted later stays
     /// deleted, because the file then records the newer version.
     fn offer_new_presets(mut self) -> Self {
-        if self.presets_version < 2 {
-            for rule in presets().into_iter().filter(|r| PRESETS_ADDED_IN_2.contains(&r.id.as_str())) {
+        for (version, added) in [(2, PRESETS_ADDED_IN_2), (3, PRESETS_ADDED_IN_3)] {
+            if self.presets_version >= version {
+                continue;
+            }
+            for rule in presets().into_iter().filter(|r| added.contains(&r.id.as_str())) {
                 if self.alerts.len() < MAX_RULES && !self.alerts.iter().any(|r| r.id == rule.id) {
                     self.alerts.push(rule);
                 }
@@ -257,7 +260,7 @@ mod tests {
         let old = serde_json::json!({ "alerts": [mine] });
         std::fs::write(&path, old.to_string()).unwrap();
         let mut loaded = load(&path);
-        assert_eq!(loaded.alerts.len(), 1 + PRESETS_ADDED_IN_2.len());
+        assert_eq!(loaded.alerts.len(), 1 + PRESETS_ADDED_IN_2.len() + PRESETS_ADDED_IN_3.len());
         loaded.alerts.retain(|r| r.id != "drive_hot");
         save(&path, &loaded).unwrap();
         assert!(!load(&path).alerts.iter().any(|r| r.id == "drive_hot"), "a deleted rule stays deleted");
