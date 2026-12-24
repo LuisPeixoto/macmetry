@@ -16,6 +16,8 @@ macmetry should feel native, calm and quick to read. This page records the decis
 - **Never colour alone.** Status colours (calm, busy, hot) always come with a word or a dot, and a chart with two or more
   lines has a legend and a table view.
 - **One axis.** Measurements in different units never share a chart.
+- **The menu bar is monochrome.** Its charts are a template image, so macOS keeps them legible on any bar; the colour
+  of what is measured returns in the popover and the window.
 
 ## Essentials first
 
