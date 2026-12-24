@@ -125,7 +125,17 @@ fn records_then_charts_and_exports_even_after_the_recorder_is_killed() {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    std::thread::sleep(Duration::from_secs(4));
+    // A busy machine can take a while to start the collectors, so wait for the first reading rather than a fixed time,
+    // then let it write a few more.
+    let recorded = || {
+        let out = macmetry(&home, &["history", "--metric", "cpu.total", "--since", "5m", "--points", "4", "--json"]);
+        out.status.success() && !json(&out)["metrics"][0]["points"].as_array().unwrap().is_empty()
+    };
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    while !recorded() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    std::thread::sleep(Duration::from_secs(2));
     // A hard kill, as when the Mac loses power: the history must still read back.
     recorder.kill().unwrap();
     recorder.wait().unwrap();
