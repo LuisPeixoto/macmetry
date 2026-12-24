@@ -6,6 +6,7 @@ use crate::settings::{self, Settings};
 use macmetry_core::alerts::Engine;
 use macmetry_core::{CoreHeat, Metric, ProcessSample, Ring, Snapshot, SystemInfo};
 use macmetry_store::Store;
+use macmetry_sys::net_apps::NetMonitor;
 use macmetry_sys::sampler::{Capabilities, Sampler};
 use parking_lot::{Mutex, RwLock};
 use serde::Serialize;
@@ -31,6 +32,34 @@ impl LivePoint {
     }
 }
 
+/// One watch over the network for the recorder and the network screen alike.
+#[derive(Default)]
+pub struct NetWatch {
+    monitor: Option<Arc<NetMonitor>>,
+    /// This macOS cannot do it; asking again would only fail again.
+    unavailable: bool,
+}
+
+impl NetWatch {
+    /// The monitor, started when it is not running yet.
+    pub fn start(&mut self) -> Option<Arc<NetMonitor>> {
+        if self.monitor.is_none() && !self.unavailable {
+            match NetMonitor::new() {
+                Ok(monitor) => self.monitor = Some(Arc::new(monitor)),
+                Err(e) => {
+                    tracing::warn!("network per app: {e}");
+                    self.unavailable = true;
+                }
+            }
+        }
+        self.monitor.clone()
+    }
+
+    pub fn stop(&mut self) {
+        self.monitor = None;
+    }
+}
+
 pub struct Shared {
     pub system: SystemInfo,
     pub capabilities: Capabilities,
@@ -45,6 +74,8 @@ pub struct Shared {
     pub alerts: Mutex<Engine>,
     /// The alerts that fired and have not resolved, by rule.
     pub active: Mutex<HashMap<String, AlertPayload>>,
+    /// Watches what each app moves over the network, while something needs it.
+    pub net: Mutex<NetWatch>,
     pub stop: AtomicBool,
     /// Set while a screen that lists every process is open.
     pub all_processes: AtomicBool,
@@ -81,6 +112,7 @@ impl AppState {
             settings: RwLock::new(loaded),
             settings_path,
             store: Mutex::new(store),
+            net: Mutex::new(NetWatch::default()),
             stop: AtomicBool::new(false),
             all_processes: AtomicBool::new(false),
         });

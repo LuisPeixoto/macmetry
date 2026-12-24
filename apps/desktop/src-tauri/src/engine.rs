@@ -9,8 +9,10 @@ use macmetry_core::AppGroup;
 use macmetry_core::alerts::{EventKind, Rule, culprit};
 use macmetry_core::apps::AppReading;
 use macmetry_core::{Happening, HappeningKind, Watcher};
+use macmetry_sys::net_apps::TrafficRecorder;
 use macmetry_sys::process::AppRecorder;
 use macmetry_sys::sampler::{SampleOptions, Sampler};
+use macmetry_sys::system::utc_offset_ms;
 use serde::Serialize;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -69,6 +71,7 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
         let (mut tick, mut last_maintenance, mut last_title) = (0u64, 0u64, String::new());
         // Present only while apps are being recorded, so turning it off stops reading them for this.
         let mut apps: Option<AppRecorder> = None;
+        let mut traffic: Option<TrafficRecorder> = None;
         let mut watcher = Watcher::default();
         let mut booted = false;
         // What each app used in the last minute it was read, and what was worked out from the history.
@@ -162,7 +165,19 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                         tracing::warn!("Could not record the apps: {e}");
                     }
                 }
+                if traffic.is_none() {
+                    traffic = shared.net.lock().start().map(TrafficRecorder::new);
+                }
+                if let Some(moved) = traffic.as_mut().and_then(TrafficRecorder::due)
+                    && let Some(store) = shared.store.lock().as_ref()
+                    && let Err(e) = store.record_network(snapshot.timestamp_ms, utc_offset_ms(), &moved)
+                {
+                    tracing::warn!("Could not record the network use: {e}");
+                }
             } else {
+                if traffic.take().is_some() {
+                    shared.net.lock().stop();
+                }
                 apps = None;
                 last_apps.clear();
             }
