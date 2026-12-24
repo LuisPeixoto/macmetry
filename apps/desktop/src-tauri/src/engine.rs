@@ -4,6 +4,7 @@
 use crate::state::{LivePoint, Shared};
 use crate::title::menu_bar_title;
 use macmetry_core::alerts::{EventKind, Rule};
+use macmetry_core::{Happening, HappeningKind, Watcher};
 use macmetry_sys::process::AppRecorder;
 use macmetry_sys::sampler::{SampleOptions, Sampler};
 use serde::Serialize;
@@ -36,6 +37,8 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
         let (mut tick, mut last_maintenance, mut last_title) = (0u64, 0u64, String::new());
         // Present only while apps are being recorded, so turning it off stops reading them for this.
         let mut apps: Option<AppRecorder> = None;
+        let mut watcher = Watcher::default();
+        let mut booted = false;
         let mut next = Instant::now() + Duration::from_millis(u64::from(shared.settings.read().interval_ms));
         while !shared.stop.load(Ordering::Relaxed) {
             // Wait in short steps so quitting is never held up by a long interval.
@@ -71,7 +74,20 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
             }
             *shared.latest.write() = Some(snapshot.clone());
 
+            let happened = watcher.observe(&snapshot);
             if record && let Some(store) = shared.store.lock().as_ref() {
+                // Before the first reading is stored, which would otherwise be newer than the restart.
+                if !booted {
+                    booted = true;
+                    if let Err(e) = store.note_boot(sampler.system().boot_time_ms) {
+                        tracing::warn!("Could not note the restart: {e}");
+                    }
+                }
+                for event in &happened {
+                    if let Err(e) = store.record_event(event) {
+                        tracing::warn!("Could not record an event: {e}");
+                    }
+                }
                 if let Err(e) = store.record(&snapshot) {
                     tracing::warn!("Could not record: {e}");
                 }
@@ -116,6 +132,21 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                     at_ms: event.at_ms,
                 };
                 let _ = app.emit("alert", &payload);
+                if record && let Some(store) = shared.store.lock().as_ref() {
+                    let kind = if event.kind == EventKind::Fired {
+                        HappeningKind::AlertFired
+                    } else {
+                        HappeningKind::AlertResolved
+                    };
+                    let happening = Happening {
+                        subject: Some(event.rule_id.clone()),
+                        value: Some(event.value),
+                        ..Happening::new(event.at_ms, kind)
+                    };
+                    if let Err(e) = store.record_event(&happening) {
+                        tracing::warn!("Could not record an event: {e}");
+                    }
+                }
                 if notifications && event.kind == EventKind::Fired {
                     let shown = app.notification().builder().title(&rule.name).body(&payload.message).show();
                     if let Err(e) = shown {
