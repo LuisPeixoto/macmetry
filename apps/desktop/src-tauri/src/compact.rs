@@ -3,8 +3,8 @@
 use crate::place::{self, place};
 use crate::settings::Settings;
 use crate::state::AppState;
-use crate::window::apply_glass;
-use tauri::{AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder};
+use crate::window::{apply_glass, theme_of};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use window_vibrancy::NSVisualEffectMaterial;
 
 pub const LABEL: &str = "compact";
@@ -37,11 +37,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .transparent(true)
         .accept_first_mouse(true)
         .always_on_top(settings.compact_on_top)
-        .theme(match settings.theme.as_str() {
-            "dark" => Some(Theme::Dark),
-            "light" => Some(Theme::Light),
-            _ => None,
-        })
+        .theme(theme_of(&settings))
         .build()?;
     apply_glass(&window, NSVisualEffectMaterial::HudWindow, Some(14.0));
     Ok(())
