@@ -8,6 +8,7 @@ mod engine;
 mod graphics;
 mod health;
 mod icons;
+mod language;
 mod menu_image;
 mod network;
 mod place;

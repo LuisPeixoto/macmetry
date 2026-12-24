@@ -1,5 +1,6 @@
 //! The menu bar item and the popover that opens under it.
 
+use crate::language::portuguese;
 use crate::menu_image::{self, Segment};
 use crate::settings::MENU_ITEMS;
 use crate::state::AppState;
@@ -158,7 +159,7 @@ fn now_ms() -> u64 {
 
 /// The labels of the menu, in the chosen language.
 fn labels(language: &str) -> (&'static str, &'static str, &'static str) {
-    if language == "pt-BR" {
+    if portuguese(language) {
         ("Abrir macmetry", "Janela compacta", "Sair do macmetry")
     } else {
         ("Open macmetry", "Compact window", "Quit macmetry")
@@ -285,6 +286,5 @@ mod tests {
     fn the_menu_speaks_the_chosen_language() {
         assert_eq!(labels("pt-BR"), ("Abrir macmetry", "Janela compacta", "Sair do macmetry"));
         assert_eq!(labels("en"), ("Open macmetry", "Compact window", "Quit macmetry"));
-        assert_eq!(labels("system"), ("Open macmetry", "Compact window", "Quit macmetry"));
     }
 }
