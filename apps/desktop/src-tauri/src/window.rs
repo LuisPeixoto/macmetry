@@ -13,6 +13,8 @@ pub fn apply_glass(window: &WebviewWindow, material: NSVisualEffectMaterial, rad
 
 /// Applies the settings that change how the app is presented. Safe to call again whenever they change.
 pub fn apply_settings(app: &AppHandle, settings: &Settings) {
+    // First, so a window opened here gets the theme below.
+    crate::widgets::apply(app, settings);
     let theme = match settings.theme.as_str() {
         "dark" => Some(Theme::Dark),
         "light" => Some(Theme::Light),

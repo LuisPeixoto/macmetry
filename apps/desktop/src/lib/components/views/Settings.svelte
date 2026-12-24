@@ -15,6 +15,7 @@
   import Icon from "../ui/Icon.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import MenuBarItems from "../glance/MenuBarItems.svelte";
+  import WidgetOptions from "../glance/WidgetOptions.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
 
@@ -119,6 +120,10 @@
       <SettingRow label={t("settings.hide_dock")} description={t("settings.hide_dock_text")}>
         <Toggle label={t("settings.hide_dock")} checked={s.hide_dock_icon} disabled={!s.menu_bar_enabled} onchange={(v) => set({ hide_dock_icon: v })} />
       </SettingRow>
+    </Card>
+
+    <Card title={t("widgets.title")} icon="overview">
+      <WidgetOptions onchange={set} />
     </Card>
 
     <Card title={t("settings.data")} icon="disk">

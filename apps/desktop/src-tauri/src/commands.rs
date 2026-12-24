@@ -25,7 +25,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::sync::atomic::Ordering;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// The most points a "usual" line is asked for at once.
@@ -376,6 +376,8 @@ pub fn set_settings(app: AppHandle, state: State<AppState>, settings: Settings) 
     state.shared.alerts.lock().set_rules(settings.alerts.clone());
     *state.shared.settings.write() = settings.clone();
     crate::window::apply_settings(&app, &settings);
+    // The other windows show the same choices and have no other way to hear of them.
+    let _ = app.emit("settings", &settings);
     Ok(settings)
 }
 
