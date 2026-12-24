@@ -2617,7 +2617,7 @@ dependencies = [
 
 [[package]]
 name = "macmetry-cli"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2635,7 +2635,7 @@ dependencies = [
 
 [[package]]
 name = "macmetry-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2643,7 +2643,7 @@ dependencies = [
 
 [[package]]
 name = "macmetry-desktop"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64 0.22.1",
  "macmetry-core",
@@ -2669,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "macmetry-disk"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "libc",
  "objc2",
@@ -2683,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "macmetry-fleet"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2696,7 +2696,7 @@ dependencies = [
 
 [[package]]
 name = "macmetry-mcp"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "macmetry-core",
  "macmetry-disk",
@@ -2713,7 +2713,7 @@ dependencies = [
 
 [[package]]
 name = "macmetry-store"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "dirs 6.0.0",
  "macmetry-core",
@@ -2726,7 +2726,7 @@ dependencies = [
 
 [[package]]
 name = "macmetry-sys"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "block2",
  "libc",

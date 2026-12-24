@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
 Beyond one Mac.
 
 ### Added
@@ -238,7 +240,8 @@ The first release.
 - Only the current user's processes are visible without administrator rights.
 - The release builds are not yet signed or notarized.
 
-[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.9.0
 [0.8.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.8.0
 [0.7.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.7.0
 [0.6.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.6.0
