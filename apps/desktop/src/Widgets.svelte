@@ -42,10 +42,12 @@
   </div>
   <div class="grid">
     {#each cards as card (card.id)}
+      {@const [amount, unit] = card.value.split(/\s(?=[^\d\s]+$)/)}
       <section>
         <div class="name">{card.name}</div>
-        <div class="value num">{card.value}</div>
-        {#if card.note}<div class="note">{card.note}</div>{/if}
+        <div class="value num">{amount}{#if unit}<small>{unit}</small>{/if}</div>
+        <!-- Kept when empty, so the values of all cards line up. -->
+        <div class="note">{card.note ?? "\u00a0"}</div>
       </section>
     {/each}
   </div>
@@ -63,6 +65,7 @@
   .unlocked section { border-color: var(--accent); }
   .name { font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
   .value { font-size: 30px; font-weight: 660; letter-spacing: -0.02em; white-space: nowrap; }
+  .value small { margin-left: 4px; font-size: 16px; font-weight: 600; color: var(--text-2); }
   .note { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .drag { position: absolute; inset: 0; z-index: 1; cursor: grab; }
 </style>
