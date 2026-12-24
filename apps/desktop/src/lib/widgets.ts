@@ -64,3 +64,50 @@ export function compactReadings(s: Snapshot, { t, fmt }: Words & { fmt: { watts:
     { id: "power", value: watts == null ? null : fmt.watts(watts) },
   ].flatMap(({ id, value }) => (value == null ? [] : [{ id, name: t(`compact.${id}`), value }]));
 }
+
+/** Readings that can carry a small chart in the menu bar, and how many readings a chart holds. */
+export const CHART_ITEMS = ["cpu", "memory", "gpu", "network"];
+export const BARS = 8;
+
+const rate = (bps: number): string => {
+  const b = Math.max(0, bps);
+  if (b >= 1e9) return `${(b / 1e9).toFixed(1)}G`;
+  if (b >= 1e6) return `${(b / 1e6).toFixed(1)}M`;
+  return b >= 1e3 ? `${(b / 1e3).toFixed(0)}K` : `${b.toFixed(0)}B`;
+};
+
+/** The menu bar as the app writes it (see `title.rs`), for the preview. */
+export function menuBarReadings(s: Snapshot, items: string[]): { id: string; text: string }[] {
+  const of = (key: string) => metricValue(key, s);
+  const show = (v: number | null, make: (v: number) => string) => (v == null ? null : make(v));
+  const text = (id: string): string | null => {
+    switch (id) {
+      case "cpu": return show(of("cpu.total"), (v) => `CPU ${v.toFixed(0)}%`);
+      case "memory": return show(of("memory.used_pct"), (v) => `MEM ${v.toFixed(0)}%`);
+      case "temp": return show(of("temp.cpu") ?? of("temp.max"), (v) => `${v.toFixed(0)}°`);
+      case "power": return show(of("power.cpu"), (v) => `${v.toFixed(0)}W`);
+      case "network": return s.network ? `↓${rate(of("net.rx_bps") ?? 0)} ↑${rate(of("net.tx_bps") ?? 0)}` : null;
+      case "gpu": return show(of("gpu.utilization"), (v) => `GPU ${v.toFixed(0)}%`);
+      case "battery": return show(of("battery.percent"), (v) => `BAT ${v.toFixed(0)}%`);
+      default: return null;
+    }
+  };
+  return items.flatMap((id) => {
+    const found = text(id);
+    return found == null ? [] : [{ id, text: found }];
+  });
+}
+
+/** The heights of a chart's bars from 0 to 1, oldest first, as `menu_image.rs` draws them. */
+export function chartBars(item: string, series: Record<string, (number | null)[]>): (number | null)[] {
+  const last = (key: string) => (series[key] ?? []).slice(-BARS);
+  let values: (number | null)[];
+  if (item === "network") {
+    const up = last("net.tx_bps");
+    values = last("net.rx_bps").map((down, i) => (down == null && up[i] == null ? null : (down ?? 0) + (up[i] ?? 0)));
+  } else {
+    values = last(item === "cpu" ? "cpu.total" : item === "memory" ? "memory.used_pct" : "gpu.utilization");
+  }
+  const top = item === "network" ? Math.max(100_000, ...values.map((v) => v ?? 0)) : 100;
+  return [...Array<null>(BARS - values.length).fill(null), ...values.map((v) => (v == null ? null : Math.min(1, Math.max(0, v / top))))];
+}

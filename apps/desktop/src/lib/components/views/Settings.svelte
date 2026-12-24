@@ -4,6 +4,7 @@
   import { settings } from "../../stores/settings.svelte.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
+  import { nav } from "../../stores/nav.svelte.ts";
   import { getBackend } from "../../api.ts";
   import { getDisk } from "../../disk/api.ts";
   import type { HistoryStats, Settings } from "../../types.ts";
@@ -14,9 +15,6 @@
   import Button from "../ui/Button.svelte";
   import Icon from "../ui/Icon.svelte";
   import Segmented from "../ui/Segmented.svelte";
-  import MenuBarItems from "../glance/MenuBarItems.svelte";
-  import WidgetOptions from "../glance/WidgetOptions.svelte";
-  import CompactOptions from "../glance/CompactOptions.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
 
@@ -114,21 +112,15 @@
       <SettingRow label={t("settings.menu_bar_show")} description={t("settings.menu_bar_text")}>
         <Toggle label={t("settings.menu_bar_show")} checked={s.menu_bar_enabled} onchange={(v) => set(v ? { menu_bar_enabled: true } : { menu_bar_enabled: false, hide_dock_icon: false })} />
       </SettingRow>
-      <MenuBarItems onchange={set} />
+      <SettingRow label={t("settings.glance")} description={t("settings.glance_text")}>
+        <Button onclick={() => nav.go("glance")}>{t("nav.glance")}</Button>
+      </SettingRow>
       <SettingRow label={t("settings.keep_running")} description={t("settings.keep_running_text")}>
         <Toggle label={t("settings.keep_running")} checked={s.keep_running} onchange={(v) => set({ keep_running: v })} />
       </SettingRow>
       <SettingRow label={t("settings.hide_dock")} description={t("settings.hide_dock_text")}>
         <Toggle label={t("settings.hide_dock")} checked={s.hide_dock_icon} disabled={!s.menu_bar_enabled} onchange={(v) => set({ hide_dock_icon: v })} />
       </SettingRow>
-    </Card>
-
-    <Card title={t("widgets.title")} icon="overview">
-      <WidgetOptions onchange={set} />
-    </Card>
-
-    <Card title={t("compact.title")} icon="overview">
-      <CompactOptions onchange={set} />
     </Card>
 
     <Card title={t("settings.data")} icon="disk">

@@ -8,8 +8,16 @@
   import Icon from "../ui/Icon.svelte";
 
   const items = $derived(availableViews(live.info?.capabilities ?? null));
-  const groups = ["monitor", "understand"] as const;
+  const groups = ["monitor", "understand", "more"] as const;
   const system = $derived(live.info?.system);
+
+  // In a short window the list scrolls; the view on show is brought into it.
+  let list = $state<HTMLElement>();
+  $effect(() => {
+    void nav.view;
+    void items;
+    list?.querySelector(".item.on")?.scrollIntoView({ block: "nearest" });
+  });
 </script>
 
 <aside class="sidebar">
@@ -19,7 +27,7 @@
     <div class="chip">{system ? chipLabel(system.chip, system.physical_cores) : ""}</div>
   </div>
 
-  <nav>
+  <nav bind:this={list}>
     {#each groups as group (group)}
       <div class="group">{t(`nav.${group}`)}</div>
       {#each items.filter((i) => i.group === group) as item (item.id)}

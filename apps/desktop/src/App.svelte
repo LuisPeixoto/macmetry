@@ -22,6 +22,7 @@
   import History from "./lib/components/views/History.svelte";
   import Alerts from "./lib/components/views/Alerts.svelte";
   import Settings from "./lib/components/views/Settings.svelte";
+  import Glance from "./lib/components/views/Glance.svelte";
   import QuitRequest from "./lib/components/processes/QuitRequest.svelte";
   import EmptyState from "./lib/components/ui/EmptyState.svelte";
 
@@ -76,6 +77,8 @@
       <History />
     {:else if nav.view === "alerts"}
       <Alerts />
+    {:else if nav.view === "glance"}
+      <Glance />
     {:else if nav.view === "settings"}
       <Settings />
     {:else}
