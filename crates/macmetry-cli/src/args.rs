@@ -99,6 +99,11 @@ pub enum Command {
         #[command(subcommand)]
         command: AppsCommand,
     },
+    /// What opens with the Mac: login items, agents and daemons. Reads only.
+    Startup {
+        #[arg(long)]
+        json: bool,
+    },
     /// Temperatures and fans.
     Sensors {
         #[arg(long)]
