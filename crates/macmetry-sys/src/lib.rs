@@ -17,6 +17,8 @@ pub mod battery;
 #[cfg(target_os = "macos")]
 pub mod cf;
 #[cfg(target_os = "macos")]
+mod com;
+#[cfg(target_os = "macos")]
 pub mod connection;
 #[cfg(target_os = "macos")]
 pub mod cpu;
@@ -74,6 +76,8 @@ pub mod sysctl;
 pub mod system;
 #[cfg(target_os = "macos")]
 pub mod thermal;
+#[cfg(target_os = "macos")]
+pub mod usb;
 #[cfg(target_os = "macos")]
 pub mod wifi;
 
