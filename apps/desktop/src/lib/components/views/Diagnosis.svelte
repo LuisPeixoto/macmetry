@@ -6,12 +6,12 @@
   import { adviceKey, findingId, quitHelps } from "../../diagnosis.ts";
   import { diagnosis, sentence, watchDiagnosis } from "../../stores/diagnosis.svelte.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
-  import { t } from "../../stores/i18n.svelte.ts";
+  import { i18n, t } from "../../stores/i18n.svelte.ts";
   import { live } from "../../stores/live.svelte.ts";
   import { nav } from "../../stores/nav.svelte.ts";
   import { watchAllProcesses } from "../../stores/processes.ts";
   import { settings } from "../../stores/settings.svelte.ts";
-  import type { DriveReport, Evidence, Finding, Forecast } from "../../types.ts";
+  import type { DriveReport, Evidence, Finding, Forecast, Report, ReportSection } from "../../types.ts";
   import LineChart from "../charts/LineChart.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
   import Quit from "../processes/Quit.svelte";
@@ -70,6 +70,46 @@
     ...forecasts.map((f) => ({ key: f.kind, text: t(`forecast.${f.kind}`, { time: span(f.days) }), note: t("forecast.from", { n: f.from_days }) })),
     ...drives.flatMap((d) => (d.lifetime?.days_left != null ? [{ key: d.id, text: t("forecast.drive", { name: d.model, time: span(d.lifetime.days_left) }), note: t("forecast.drive_note") }] : [])),
   ]);
+  let saved = $state("");
+
+  /** The report in the app's words. Only what would be fine to hand to someone: no serials, paths or addresses. */
+  async function buildReport(): Promise<Report> {
+    const backend = await getBackend();
+    const system = live.info?.system;
+    const [week] = (await backend.compare(7)).slice(1);
+    const battery = (await backend.batteryHistory()).at(-1);
+    const section = (title: string, rows: [string, string | null][] = [], notes: string[] = []): ReportSection =>
+      ({ title, rows: rows.filter((r): r is [string, string] => r[1] !== null), notes });
+    const number = (v: number | null | undefined, show: (v: number) => string) => (v == null ? null : show(v));
+    const found = d?.findings ?? [];
+    const sections = [
+      system && section(t("report.mac"), [
+        [t("report.model"), system.model], [t("report.chip"), system.chip], [t("report.macos"), system.os_version],
+        [t("report.memory"), fmt.bytes(system.memory_bytes)],
+      ]),
+      section(t("report.now"), (d?.evidence ?? []).map((e) => [t(`metric.${e.metric}`), evidence(e, e.now)]), found.length ? found.map(sentence) : [t("diag.clear_title")]),
+      week?.minutes ? section(t("report.week"), [
+        [t("compare.row.cpu"), number(week.cpu_pct, (v) => fmt.percent(v))],
+        [t("compare.row.memory"), number(week.memory_pct, (v) => fmt.percent(v))],
+        [t("compare.row.power"), number(week.power_w, (v) => fmt.watts(v))],
+        [t("compare.row.crashes"), fmt.num(week.crashes, 0)],
+        [t("compare.row.panics"), fmt.num(week.panics, 0)],
+      ]) : null,
+      drives.length ? section(t("report.drives"), drives.map((x) => [x.model, [t(`report.grade.${x.grade}`), number(x.percentage_used, (v) => t("report.used", { value: fmt.percent(v) }))].filter(Boolean).join(" · ")])) : null,
+      battery ? section(t("report.battery"), [
+        [t("report.health"), number(battery.health_pct, (v) => fmt.percent(v))],
+        [t("report.cycles"), number(battery.cycles, (v) => fmt.num(v, 0))],
+      ]) : null,
+      predictions.length ? section(t("forecast.title"), [], predictions.map((p) => p.text)) : null,
+    ].filter((s): s is ReportSection => !!s);
+    return { lang: i18n.lang, title: t("report.title"), subtitle: t("report.made", { time: fmt.dateTime(Date.now()) }), sections };
+  }
+  async function saveReport() {
+    try {
+      const path = await (await getBackend()).exportReport(await buildReport());
+      saved = path ? t("history.exported", { path }) : "";
+    } catch (e) { saved = String(e); }
+  }
   const ignore = (f: Finding) => (ignored = [...ignored, findingId(f)]);
 </script>
 
@@ -137,6 +177,11 @@
           </Card>
         {/if}
       </div>
+
+      <Card title={t("report.title")}>
+        {#snippet actions()}<Button onclick={saveReport}>{t("report.save")}</Button>{/snippet}
+        <p class="muted">{saved || t("report.note")}</p>
+      </Card>
 
       {#if predictions.length}
         <Card title={t("forecast.title")}>

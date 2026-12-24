@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -46,6 +46,8 @@ export interface Backend {
   keepingAwake(): Promise<KeepingAwake[]>;
   /** The last `days` days beside the `days` before them, the earlier first. */
   compare(days: number): Promise<PeriodStats[]>;
+  /** Asks where to save the report as HTML. The path, or `null` when the person cancelled. */
+  exportReport(report: Report): Promise<string | null>;
   /** When the disk would fill or the battery wear out, where that is clear. */
   forecasts(): Promise<Forecast[]>;
   /** What happened between two times, oldest first. */
@@ -105,6 +107,7 @@ async function tauriBackend(): Promise<Backend> {
     timeline: (fromMs, toMs) => invoke("timeline", { fromMs, toMs }),
     compare: (days) => invoke("compare", { days }),
     forecasts: () => invoke("forecasts"),
+    exportReport: (report) => invoke("export_report", { report }),
     appsAt: (tsMs, measure) => invoke("apps_at", { tsMs, measure }),
     usual: (metric, times) => invoke("usual", { metric, times }),
     batteryHistory: () => invoke("battery_history"),
