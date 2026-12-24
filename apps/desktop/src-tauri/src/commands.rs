@@ -8,7 +8,7 @@ use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{Diagnosis, Happening, group_by_app};
 use macmetry_core::{Drain, HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
-use macmetry_store::{AppAt, AppMeasure};
+use macmetry_store::{AppAt, AppMeasure, PeriodStats};
 use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy, diagnose_now};
 use macmetry_sys::awake;
 use macmetry_sys::reports;
@@ -265,6 +265,23 @@ pub async fn timeline(state: State<'_, AppState>, from_ms: u64, to_ms: u64) -> R
     found.extend(reports::since(from_ms).into_iter().filter(|h| h.ts_ms <= to_ms));
     found.sort_by_key(|h| h.ts_ms);
     Ok(found)
+}
+
+/// The last `days` days beside the `days` before them.
+#[tauri::command]
+pub async fn compare(state: State<'_, AppState>, days: u32) -> Result<[PeriodStats; 2], String> {
+    // The history keeps 30 days, so each side can hold at most half.
+    let span = u64::from(days.clamp(1, 15)) * 86_400_000;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    let reports = reports::since(now.saturating_sub(2 * span));
+    let guard = state.shared.store.lock();
+    let store = guard.as_ref().ok_or("The history is not available.")?;
+    let side = |from: u64| {
+        let mut stats = store.period_stats(from, from + span).map_err(|e| e.to_string())?;
+        stats.count_reports(&reports);
+        Ok::<_, String>(stats)
+    };
+    Ok([side(now.saturating_sub(2 * span))?, side(now.saturating_sub(span))?])
 }
 
 /// Who was heaviest around one moment, by `cpu` or `memory`.

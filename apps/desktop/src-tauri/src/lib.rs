@@ -50,6 +50,7 @@ pub fn run() {
             commands::usual,
             commands::timeline,
             commands::apps_at,
+            commands::compare,
             commands::battery_history,
             commands::battery_drain,
             commands::query_history,
