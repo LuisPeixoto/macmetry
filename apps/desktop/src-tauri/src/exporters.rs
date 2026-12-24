@@ -86,7 +86,7 @@ fn start_sender(shared: &Arc<Shared>, address: String) -> Sender {
             let Some(snapshot) = shared.latest.read().clone() else { continue };
             let secrets = Secrets::open(&secrets_path(&shared));
             let body = otlp(&machine(&shared), &snapshot).to_string();
-            let result = otlp_send(&to, secrets.header(), body.as_bytes());
+            let result = otlp_send(&to, secrets.header(&to), body.as_bytes());
             let mut told = told.lock();
             match result {
                 Ok(()) => {
@@ -157,14 +157,15 @@ pub fn exporters_status(app: State<AppState>, state: State<ExportersState>) -> S
         port: inner.page.as_ref().map(|(server, _)| server.port()),
         page_error: inner.page_error.clone(),
         token: if network { secrets.token().ok() } else { None },
-        header_set: secrets.header().is_some(),
+        header_set: secrets.header(&app.shared.settings.read().otlp_endpoint).is_some(),
         sent_ms: sent.at_ms,
         send_error: sent.error,
     }
 }
 
-/// Keeps or, with none, forgets the header sent to the collector. It is never read back.
+/// Keeps or, with none, forgets the header for the collector at `address`. It is never read back, and another
+/// collector never gets it.
 #[tauri::command]
-pub fn exporters_set_header(app: State<AppState>, header: Option<String>) -> Result<(), String> {
-    Secrets::open(&secrets_path(&app.shared)).set_header(header.as_deref()).map_err(|e| e.to_string())
+pub fn exporters_set_header(app: State<AppState>, header: Option<String>, address: String) -> Result<(), String> {
+    Secrets::open(&secrets_path(&app.shared)).set_header(header.as_deref(), &address).map_err(|e| e.to_string())
 }
