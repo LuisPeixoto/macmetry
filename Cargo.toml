@@ -23,7 +23,7 @@ macmetry-disk = { path = "crates/macmetry-disk" }
 anyhow = "1"
 block2 = "0.6"
 clap = { version = "4", features = ["derive", "env"] }
-dirs = "6"
+dirs = "7"
 libc = "0.2"
 objc2 = "0.6"
 parking_lot = "0.12"
