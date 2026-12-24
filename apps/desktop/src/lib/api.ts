@@ -3,7 +3,7 @@
 
 import { MockBackend, type Profile } from "./mock.ts";
 import type { Outcome } from "./disk/types.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals, QuitAsk, AppPlan, InstalledApp, Leftover, StartupItem } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals, QuitAsk, AppPlan, InstalledApp, Leftover, StartupItem, FleetStatus } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -92,6 +92,14 @@ export interface Backend {
   quitAsked(): Promise<QuitAsk | null>;
   quitAnswered(): Promise<void>;
   onQuitAsked(callback: () => void): Promise<() => void>;
+  fleetStatus(): Promise<FleetStatus>;
+  /** Takes one incoming pairing for a while. */
+  fleetPairOpen(): Promise<void>;
+  fleetPairWith(address: string): Promise<void>;
+  /** Whether the two codes are the same. */
+  fleetPairDecide(accept: boolean): Promise<void>;
+  fleetPairClose(): Promise<void>;
+  fleetUnpair(key: string): Promise<void>;
   appsInstalled(): Promise<InstalledApp[]>;
   appsSize(path: string): Promise<number | null>;
   appsLeftovers(path: string): Promise<Leftover[]>;
@@ -170,6 +178,12 @@ async function tauriBackend(): Promise<Backend> {
     quitAsked: () => invoke("quit_asked"),
     quitAnswered: () => invoke("quit_answered"),
     onQuitAsked: (cb) => listen("quit-asked", () => cb()),
+    fleetStatus: () => invoke("fleet_status"),
+    fleetPairOpen: () => invoke("fleet_pair_open"),
+    fleetPairWith: (address) => invoke("fleet_pair_with", { address }),
+    fleetPairDecide: (accept) => invoke("fleet_pair_decide", { accept }),
+    fleetPairClose: () => invoke("fleet_pair_close"),
+    fleetUnpair: (key) => invoke("fleet_unpair", { key }),
     appsInstalled: () => invoke("apps_installed"),
     appsSize: (path) => invoke("apps_size", { path }),
     appsLeftovers: (path) => invoke("apps_leftovers", { path }),

@@ -2,10 +2,11 @@
 // believable readings for two kinds of Mac, so every card can be seen with and without the hardware it needs.
 
 import { METRICS, metricValue } from "./metrics.ts";
+import { demoFleetStatus } from "./mock-fleet.ts";
 import { DEMO_SIZES, demoApps, demoLeftovers, demoStartup } from "./mock-apps.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, AppPlan, InstalledApp, StartupItem } from "./types.ts";
+  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, AppPlan, InstalledApp, StartupItem, FleetStatus } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -440,6 +441,19 @@ export class MockBackend {
   async startupList() { return this.items; }
   async startupSet(label: string, enabled: boolean) { this.items = this.items.map((i) => (i.label === label ? { ...i, enabled } : i)); }
   async startupOpenSettings() {}
+  async fleetStatus(): Promise<FleetStatus> { return this.fleet(this.settings.fleet_enabled || this.demoFleet); }
+  private demoFleet = typeof location !== "undefined" && new URLSearchParams(location.search).has("fleet");
+  private pairing: FleetStatus["pairing"] = { state: "closed" };
+  private unpaired = new Set<string>();
+  private fleet(enabled: boolean): FleetStatus {
+    const status = demoFleetStatus(enabled, this.pairing);
+    return { ...status, peers: status.peers.filter((p) => !this.unpaired.has(p.key)) };
+  }
+  async fleetPairOpen() { this.pairing = { state: "waiting" }; }
+  async fleetPairWith() { this.pairing = { state: "code", code: "482913", name: "Mac mini" }; }
+  async fleetPairDecide(accept: boolean) { this.pairing = accept ? { state: "done", name: "Mac mini" } : { state: "closed" }; }
+  async fleetPairClose() { this.pairing = { state: "closed" }; }
+  async fleetUnpair(key: string) { this.unpaired.add(key); }
   async compactOpen() {}
   async compactClose() {}
   async alertStatus() { return [] as string[]; }

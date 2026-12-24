@@ -426,3 +426,31 @@ export interface StartupItem {
 
 /** `running` or `keep` say why there is no list. */
 export interface AppPlan { running: boolean; keep: "apple" | "itself" | null; plan: import("./disk/types.ts").Plan | null }
+
+/** What a paired Mac says about itself. A number it does not have is `null`. */
+export interface FleetReport {
+  name: string;
+  chip: string;
+  macos: string;
+  cpu_pct: number | null;
+  memory_pct: number | null;
+  disk_used_pct: number | null;
+  temperature_c: number | null;
+  energy_today_kwh: number | null;
+  drive: "good" | "attention" | "replace" | null;
+  alerts: number;
+}
+export type Pairing =
+  | { state: "closed" | "waiting" | "connecting" }
+  | { state: "code" | "confirming"; code: string; name: string }
+  | { state: "done"; name: string }
+  | { state: "failed"; reason: "refused" | "connection" };
+export interface FleetStatus {
+  enabled: boolean;
+  error: string | null;
+  address: string | null;
+  this: FleetReport | null;
+  peers: { key: string; name: string; report: FleetReport | null; seen_ms: number | null }[];
+  found: { name: string; address: string }[];
+  pairing: Pairing;
+}
