@@ -2,7 +2,7 @@
   // Line icons, drawn on a 24px grid. Decorative unless a `label` is given.
   type Name =
     | "overview" | "cpu" | "memory" | "disk" | "network" | "gpu" | "sensors" | "battery" | "processes" | "app" | "history"
-    | "diagnosis" | "alerts" | "settings" | "search" | "download" | "upload" | "check" | "chevron" | "fan" | "bolt" | "table" | "chart" | "trash" | "info";
+    | "diagnosis" | "timeline" | "alerts" | "settings" | "search" | "download" | "upload" | "check" | "chevron" | "fan" | "bolt" | "table" | "chart" | "trash" | "info";
   let { name, size = 18, label }: { name: Name; size?: number; label?: string } = $props();
 
   const paths: Record<Name, string> = {
@@ -18,6 +18,7 @@
     app: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 9h16",
     history: "M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5M12 8v4.5l3 1.8",
     diagnosis: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5",
+    timeline: "M3 12h18M7 12V7M12 12v5M17 12V9M7 5.5v.5M12 18.5v.5M17 7.5v.5",
     alerts: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 21h4",
     settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.6a7 7 0 0 1-1.6 1l-.4 2h-4l-.4-2a7 7 0 0 1-1.6-1l-1.9.6-2-3.4 1.6-1.2a7 7 0 0 1 0-2l-1.6-1.2 2-3.4 1.9.6a7 7 0 0 1 1.6-1l.4-2h4l.4 2a7 7 0 0 1 1.6 1l1.9-.6 2 3.4-1.6 1.2a7 7 0 0 1 0 2z",
     search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.5-4.5",

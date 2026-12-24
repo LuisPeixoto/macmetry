@@ -77,6 +77,34 @@ impl Happening {
     }
 }
 
+/// The processor use a minute must average to be part of a spike, whatever is usual.
+const SPIKE_FLOOR: f64 = 70.0;
+/// Busy minutes closer together than this are one spike.
+const SPIKE_GAP_MS: u64 = 5 * 60_000;
+
+/// The spikes in `(timestamp_ms, average, peak)` minutes given oldest first, as the time and value of each one's peak.
+/// `usual_high` says what nine minutes in ten stay under at that time, when that is known: a Mac that is always that
+/// busy then is not spiking.
+pub fn spikes(minutes: &[(u64, f64, f64)], mut usual_high: impl FnMut(u64) -> Option<f64>) -> Vec<(u64, f64)> {
+    let mut found: Vec<(u64, f64)> = Vec::new();
+    let mut last_busy = None;
+    for &(ts, average, peak) in minutes {
+        if average < SPIKE_FLOOR || usual_high(ts).is_some_and(|high| average <= high) {
+            continue;
+        }
+        match (found.last_mut(), last_busy) {
+            (Some(spike), Some(before)) if ts.saturating_sub(before) <= SPIKE_GAP_MS => {
+                if peak > spike.1 {
+                    *spike = (ts, peak);
+                }
+            }
+            _ => found.push((ts, peak)),
+        }
+        last_busy = Some(ts);
+    }
+    found
+}
+
 /// Heat must stay away this long before the slowing is called over, so it does not flap.
 const COOL_MS: u64 = 60_000;
 
@@ -146,6 +174,17 @@ mod tests {
         assert!(kinds(20_000, false, Heavy).is_empty(), "back before it was over");
         assert!(kinds(30_000, false, Nominal).is_empty());
         assert_eq!(kinds(90_000, false, Nominal), [(30_000, HappeningKind::ThermalEnd)]);
+    }
+
+    #[test]
+    fn busy_minutes_close_together_are_one_spike_at_its_peak() {
+        let minute = 60_000;
+        let minutes: Vec<(u64, f64, f64)> =
+            [(1, 75.0, 80.0), (2, 90.0, 99.0), (3, 20.0, 30.0), (4, 80.0, 85.0), (30, 72.0, 73.0), (31, 69.0, 100.0)]
+                .map(|(m, a, p)| (m * minute, a, p))
+                .to_vec();
+        assert_eq!(spikes(&minutes, |_| None), [(2 * minute, 99.0), (30 * minute, 73.0)]);
+        assert_eq!(spikes(&minutes, |_| Some(85.0)), [(2 * minute, 99.0)], "usual business is not a spike");
     }
 
     #[test]

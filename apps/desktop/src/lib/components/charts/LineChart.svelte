@@ -9,13 +9,17 @@
 
   export interface ChartSeries { key: string; label: string; color: string; values: Value[]; /** Drawn dashed: something to compare with, not a reading. */ dashed?: boolean; /** The lowest and highest value of each point, drawn as a faint band behind the line. */ band?: { min: Value[]; max: Value[] } }
   let {
-    times, series, unit, height = 220, yMax, fill = true, legend = true, table = true, resolutionMs = 1000, label = "", stamp: ownStamp, format,
+    times, series, unit, height = 220, yMax, fill = true, legend = true, table = true, resolutionMs = 1000, label = "", stamp: ownStamp, format, markers = [], onpick,
   }: {
     times: number[]; series: ChartSeries[]; unit: Unit; height?: number; yMax?: number; fill?: boolean; legend?: boolean; table?: boolean;
     /** How much time one point covers; decides whether the axis shows seconds and whether a tooltip shows the date. */
     resolutionMs?: number; label?: string;
     /** Say times and values differently from the unit's default. */
     stamp?: (ms: number) => string; format?: (v: number) => string;
+    /** Moments to mark with a vertical line, such as things that happened. */
+    markers?: { ts: number; color: string; label: string }[];
+    /** Called with the time clicked on. */
+    onpick?: (ms: number) => void;
   } = $props();
 
   const M = { l: 56, r: 12, t: 10, b: 24 };
@@ -48,6 +52,20 @@
   });
   const stamp = (ms: number) => (ownStamp ? ownStamp(ms) : longRange ? fmt.dateTime(ms) : fmt.clock(ms, showSeconds));
   const fmtValue = (v: Value) => (format && v !== null ? format(v) : fmt.value(unit, v));
+
+  // The points are evenly spaced on screen but not always in time, so a marker goes between the two around it.
+  const placed = $derived(
+    markers.flatMap((m) => {
+      if (n < 2 || m.ts < times[0] || m.ts > times[n - 1]) return [];
+      const after = times.findIndex((t) => t >= m.ts);
+      const before = Math.max(0, after - 1);
+      const share = after === before ? 0 : (m.ts - times[before]) / (times[after] - times[before]);
+      return [{ ...m, at: x(before + share * (after - before)) }];
+    }),
+  );
+  function pick() {
+    if (hover !== null) onpick?.(times[hover]);
+  }
 
   function move(e: PointerEvent) {
     const box = (e.currentTarget as SVGElement).getBoundingClientRect();
@@ -86,9 +104,9 @@
       </table>
     </div>
   {:else}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
     <svg {width} {height} role="img" aria-label={label || series.map((s) => `${s.label} ${fmtValue(lastValue(s.values))}`).join(", ")}
-      onpointermove={move} onpointerleave={() => (hover = null)}>
+      onpointermove={move} onpointerleave={() => (hover = null)} onclick={pick} class:pickable={!!onpick}>
       <defs>
         {#each series as s (s.key)}
           <linearGradient id="{gid}-{s.key}" x1="0" y1="0" x2="0" y2="1">
@@ -108,6 +126,9 @@
         {#if k === 0 && fill && !p.band}<path d={p.area} fill="url(#{gid}-{p.s.key})" />{/if}
         <path d={p.line} fill="none" stroke={p.s.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray={p.s.dashed ? "5 4" : undefined} />
         {#each p.lone as i (i)}<circle cx={x(i)} cy={y(p.s.values[i] as number)} r="3" fill={p.s.color} />{/each}
+      {/each}
+      {#each placed as m, k (k)}
+        <line x1={m.at} x2={m.at} y1={M.t} y2={M.t + innerH} stroke={m.color} stroke-width="1.5" stroke-dasharray="3 3"><title>{m.label}</title></line>
       {/each}
       {#if tip}
         <line x1={x(tip.i)} x2={x(tip.i)} y1={M.t} y2={M.t + innerH} stroke="var(--line-2)" stroke-dasharray="3 3" />
@@ -136,6 +157,7 @@
   i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
   b { font-weight: 600; }
   svg { display: block; overflow: visible; }
+  .pickable { cursor: pointer; }
   .axis { font-size: 10.5px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
   .toggle { border: 1px solid var(--line); background: var(--card-2); color: var(--text-2); width: 26px; height: 24px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
   .toggle:hover, .toggle[aria-pressed="true"] { color: var(--text); border-color: var(--line-2); }

@@ -25,6 +25,7 @@ mod error;
 mod events;
 mod normal;
 mod paths;
+mod timeline;
 
 pub use apps::{APP_RETENTION_MS, AppAt, AppEnergy, AppGrowth, AppMeasure, AppPoint, AppTotal, DayBytes, SLOT_MS};
 pub use battery::{BATTERY_RETENTION_DAYS, BatteryDay};
