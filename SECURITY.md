@@ -1,8 +1,8 @@
 # Security policy
 
 macmetry reads system metrics, process information, sensor values and, when you ask for a disk analysis, the names and
-sizes of your files. It does not send them anywhere. The only thing it can send over a network is a latency probe that
-is off until you turn it on.
+sizes of your files. It sends nothing anywhere unless you turn it on: a latency probe, readings for Macs you paired, and
+exports to your own monitoring. All of them start off.
 
 ## Supported versions
 
@@ -23,7 +23,8 @@ versions. You will get an acknowledgement as soon as the maintainer can review i
 - Removing anything the person did not confirm, or anything listed as protected
 - Quitting anything without a click in macmetry's confirmation
 - Running anything as administrator other than the trace described below
-- Network access the app was not documented to have (only the latency probe below, when turned on)
+- Network access the app was not documented to have (only what is described below, when turned on)
+- Pairing without both confirmations, or a paired Mac learning more than the totals listed below
 - Data written outside the app's own data folder, or without an explicit user action
 - Crashes or unbounded memory use caused by hostile input in parsers and in the MCP server
 
@@ -86,13 +87,19 @@ not followed. The rest of a report, which can hold paths and fragments of memory
 load and run nothing. It leaves out serial numbers, paths, addresses and account names, and does name apps and drive
 models.
 
-**Network.** macmetry makes **no network connections**, with one exception you have to turn on: *Settings > Network >
-Time the router and the DNS server*, off by default. While the network view is then open, the desktop app sends every
-10 seconds one ICMP echo to the router and one DNS question for the root's name servers to the DNS server the Mac
-already uses (the next one, if that does not answer; three at most). It contacts no server of its own choosing, and
-the command line and the MCP server never probe. With a public DNS server the question leaves your network. The
-content security policy of the interface still allows only the local IPC channel. There is no update check, no
-analytics and no crash reporting.
+**Network.** As installed, macmetry opens no port and makes no network connection. Four things use the network, each
+off until you turn it on:
+
+- *Time the router and the DNS server*: while the network view is open, one ICMP echo to the router and one DNS
+  question for the root's name servers to the DNS server the Mac already uses, every 10 seconds (the next server if
+  one does not answer; three at most). With a public DNS server the question leaves your network.
+- *My Macs*, described below.
+- *Prometheus page*, described below.
+- *Send to OpenTelemetry*, described below.
+
+The command line connects nowhere and listens only with `macmetry serve`. The MCP server does neither. The content
+security policy of the interface still allows only the local IPC channel. There is no update check, no analytics and no
+crash reporting.
 
 **Network use by app.** What each app received and sent is read from NetworkStatistics, which tells any program this
 without administrator rights. Only names and byte counts are kept, by day, for 62 days, while *Remember what each app
@@ -126,21 +133,37 @@ read them**. The only command that acts, `ask to quit heaviest app`, opens the c
 window and returns. It takes no name or process id, cannot force or confirm, and one question waits at a time. A program
 could open that question to get you to click it, so read the name in it.
 
-**Rules for what phase 9 adds to the network.** Written before the code, so the code is held to them. Until it
-ships, none of it exists.
+**My Macs.** While on, the desktop app listens on port 47651 (another if taken) on every interface and announces
+itself with Bonjour as the name you gave it, with the first 16 characters of its public key. Anyone on the network can
+see that announcement. The channel is Noise `XX` (25519, ChaCha20-Poly1305, BLAKE2s). Pairing is accepted only for two
+minutes after you press Pair, one at a time, and only kept when both sides confirm the same six digits; the digits come
+from the channel and a committed random number from each side, so an attacker in the middle gets one chance in a million
+per attempt. A connection from a key that was not paired is closed without an answer. A paired Mac receives: the name,
+chip, macOS version, processor, memory and disk percentages, temperature, today's energy, drive health and the number
+of active alerts. There is no message that asks a Mac to act. What another Mac sends is bounded, cleaned of control and
+direction characters and shown as text. At most 8 connections are served at once; a program on your network can still
+keep them busy and delay your own Macs.
 
-- Everything is off by default. While off, no port is opened and nothing is announced or sent.
-- *My Macs* talks only to Macs you paired, after both showed the same code and both of you confirmed. The channel is
-  encrypted and each side keeps the other's key: a different key under a known name is refused.
-- A paired Mac receives a name you choose, the chip, the macOS version, processor, memory, disk, temperature, today's
-  energy, drive health and the number of active alerts. Never apps, processes, paths, addresses or serial numbers.
-- It is read only: there is no message that asks another Mac to do anything. Unpairing from either side is enough.
-- The Prometheus page serves numbers only, on this Mac only unless you open it to the network, and then only with a
-  token. It is not encrypted, and the setting says so.
-- OpenTelemetry sends only to the address you type, over HTTPS unless it is this Mac.
-- The command line never pairs, and the MCP server gets nothing of other Macs.
+**Prometheus page.** By default bound to `127.0.0.1`, and it answers only requests that ask for `localhost` or a
+loopback address, so a web page cannot reach it through a name of its own. Open to the network it requires a token of
+32 random bytes (the command line: at least 16 characters you choose, from the environment). It is not encrypted.
+It serves numbers and, in `macmetry_info`, the Mac's model, macOS version and the name set for My Macs.
 
-**What is stored.** Where the widgets and compact window were left (`windows.json`), a history database (numbers, timestamps, on laptops when the Mac slept and, unless turned off, app
+**OpenTelemetry.** One POST a minute to the address you typed, over HTTPS unless it is this Mac; no redirects, no
+proxy. The body holds the numbers, the model, the macOS version and the name set for My Macs.
+
+**Removing an app.** The desktop app can move an app and what it left in your Library to the Trash, after you confirm the
+list. It uses the same confirmation as removing files, with one addition: that single plan may take the exact leftovers
+of the chosen app out of your Library, and can only move them to the Trash. Leftovers are matched by the exact bundle
+identifier or name, read again by the app (the interface only says which), and never taken from the system's `/Library`.
+Apple's apps, macmetry and apps that are running are refused.
+
+**Startup items.** Only your own launch agents can be turned off or on, with `/bin/launchctl` and fixed arguments; the
+label is checked against the agents actually there. To list login items macmetry reads macOS's record of background
+items, which any program of yours can read.
+
+**What is stored.** Where the widgets and compact window were left (`windows.json`), the keys and names of paired Macs (`fleet.json`) and
+the exporters' token and header (`exporters.json`), both readable only by you, a history database (numbers, timestamps, on laptops when the Mac slept and, unless turned off, app
 names with their network bytes by day; never network addresses) and a
 `settings.json`, and, after a disk analysis, `scans.sqlite` with the paths and sizes of large folders (it can be turned
 off and erased in Settings), all in `~/Library/Application Support/macmetry`, or in `$MACMETRY_HOME`. The settings file is written

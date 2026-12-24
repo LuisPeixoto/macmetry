@@ -5,9 +5,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Beyond one Mac.
+
+### Added
+
+- **Apps and startup**: installed apps and what they left, removing one to the Trash after a confirmation, and startup
+  items, with your own agents turned off and on. Command line `apps installed` and `startup`.
+- **My Macs**: paired Macs side by side over the local network, off by default, with a code both people confirm.
+- **Export** to Prometheus, OpenTelemetry, CSV and JSON, and `macmetry serve`.
+
 ### Changed
 
 - With *Keep running when the window closes* off, closing the window now quits macmetry.
+- The settings are grouped as General, History, Network and privacy, Energy, Menu bar and AI assistants.
+
+### Fixed
+
+- A hard disk waking up to report its health no longer stops the readings for half a minute.
 
 ## [0.8.0] - 2026-12-24
 

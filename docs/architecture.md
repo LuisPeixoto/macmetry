@@ -8,7 +8,8 @@ crates/
   macmetry-core    the data model, units, rates from counters, alert rules, exports. No platform code.
   macmetry-sys     the collectors for macOS, plus pure parsers tested with fixtures
   macmetry-store   the SQLite history
-  macmetry-disk    the disk analysis, the earlier analyses and safe removal
+  macmetry-disk    the disk analysis, the earlier analyses, installed apps and safe removal
+  macmetry-fleet   the network: paired Macs, the Prometheus page and the OpenTelemetry sender
   macmetry-mcp     the MCP server
   macmetry-cli     the `macmetry` command
 apps/desktop       Tauri 2 shell (src-tauri, Rust) and the Svelte 5 + TypeScript + Tailwind 4 interface (src)
