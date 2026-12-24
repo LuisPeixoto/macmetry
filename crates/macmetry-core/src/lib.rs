@@ -5,6 +5,7 @@
 pub mod activity;
 pub mod alerts;
 pub mod apps;
+pub mod baseline;
 pub mod drain;
 pub mod health;
 pub mod heat;
@@ -20,6 +21,7 @@ pub mod units;
 
 pub use activity::{DiskProcess, FileEvent, FileOp, IoSource, Service};
 pub use apps::{AppGroup, app_of, bundle_of, group_by_app, sort_groups};
+pub use baseline::{Normal, normal_at};
 pub use drain::{BatteryMinute, Drain, Sleep, drain};
 pub use health::{DriveDay, DriveHealth, DriveSummary, Grade, HealthStatus};
 pub use heat::{CoreHeat, HeatColumn};

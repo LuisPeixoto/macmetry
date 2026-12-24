@@ -21,6 +21,7 @@ mod battery;
 mod drives;
 mod energy;
 mod error;
+mod normal;
 mod paths;
 
 pub use apps::{APP_RETENTION_MS, AppAt, AppEnergy, AppGrowth, AppMeasure, AppPoint, AppTotal, DayBytes, SLOT_MS};
