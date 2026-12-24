@@ -23,6 +23,7 @@
   import Alerts from "./lib/components/views/Alerts.svelte";
   import Settings from "./lib/components/views/Settings.svelte";
   import Glance from "./lib/components/views/Glance.svelte";
+  import Apps from "./lib/components/views/Apps.svelte";
   import QuitRequest from "./lib/components/processes/QuitRequest.svelte";
   import EmptyState from "./lib/components/ui/EmptyState.svelte";
 
@@ -79,6 +80,8 @@
       <Alerts />
     {:else if nav.view === "glance"}
       <Glance />
+    {:else if nav.view === "apps"}
+      <Apps />
     {:else if nav.view === "settings"}
       <Settings />
     {:else}

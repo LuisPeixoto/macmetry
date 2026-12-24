@@ -2,9 +2,10 @@
 // believable readings for two kinds of Mac, so every card can be seen with and without the hardware it needs.
 
 import { METRICS, metricValue } from "./metrics.ts";
+import { DEMO_SIZES, demoApps, demoLeftovers, demoStartup } from "./mock-apps.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast } from "./types.ts";
+  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, AppPlan, InstalledApp, StartupItem } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -420,6 +421,25 @@ export class MockBackend {
   async quitAsked() { return this.asked === null ? null : { app: this.asked }; }
   async quitAnswered() { this.asked = null; }
   async onQuitAsked(cb: () => void) { this.askListeners.add(cb); return () => { this.askListeners.delete(cb); }; }
+  private apps: InstalledApp[] = demoApps();
+  private items: StartupItem[] = demoStartup();
+  async appsInstalled() { return this.apps; }
+  async appsSize(path: string) { return DEMO_SIZES[path] ?? null; }
+  async appsLeftovers(path: string) { return demoLeftovers(path); }
+  async appsPlan(path: string, chosen: string[]): Promise<AppPlan> {
+    const app = this.apps.find((a) => a.path === path);
+    if (!app || app.keep) return { running: false, keep: app?.keep ?? null, plan: null };
+    if (app.name === "Docker") return { running: true, keep: null, plan: null };
+    const items = [{ path, folder: true, size: DEMO_SIZES[path] ?? 0, items: 1200 }, ...demoLeftovers(path).filter((l) => chosen.includes(l.path)).map((l) => ({ path: l.path, folder: true, size: l.size ?? 0, items: 40 }))];
+    return { running: false, keep: null, plan: { token: path, items, size: items.reduce((a, i) => a + i.size, 0), count: items.reduce((a, i) => a + i.items, 0), refused: [] } };
+  }
+  async appsExecute(token: string) {
+    this.apps = this.apps.filter((a) => a.path !== token);
+    return [{ path: token, error: null, refusal: null, size: 0 }];
+  }
+  async startupList() { return this.items; }
+  async startupSet(label: string, enabled: boolean) { this.items = this.items.map((i) => (i.label === label ? { ...i, enabled } : i)); }
+  async startupOpenSettings() {}
   async compactOpen() {}
   async compactClose() {}
   async alertStatus() { return [] as string[]; }

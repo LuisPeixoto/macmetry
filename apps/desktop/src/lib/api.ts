@@ -2,7 +2,8 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals, QuitAsk } from "./types.ts";
+import type { Outcome } from "./disk/types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals, QuitAsk, AppPlan, InstalledApp, Leftover, StartupItem } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -91,6 +92,16 @@ export interface Backend {
   quitAsked(): Promise<QuitAsk | null>;
   quitAnswered(): Promise<void>;
   onQuitAsked(callback: () => void): Promise<() => void>;
+  appsInstalled(): Promise<InstalledApp[]>;
+  appsSize(path: string): Promise<number | null>;
+  appsLeftovers(path: string): Promise<Leftover[]>;
+  /** A list to confirm for the app and the chosen leftovers, or why there is none. */
+  appsPlan(path: string, chosen: string[]): Promise<AppPlan>;
+  /** Moves what the confirmed list holds to the Trash. */
+  appsExecute(token: string): Promise<Outcome[]>;
+  startupList(): Promise<StartupItem[]>;
+  startupSet(label: string, enabled: boolean): Promise<void>;
+  startupOpenSettings(): Promise<void>;
   compactOpen(): Promise<void>;
   compactClose(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -159,6 +170,14 @@ async function tauriBackend(): Promise<Backend> {
     quitAsked: () => invoke("quit_asked"),
     quitAnswered: () => invoke("quit_answered"),
     onQuitAsked: (cb) => listen("quit-asked", () => cb()),
+    appsInstalled: () => invoke("apps_installed"),
+    appsSize: (path) => invoke("apps_size", { path }),
+    appsLeftovers: (path) => invoke("apps_leftovers", { path }),
+    appsPlan: (path, chosen) => invoke("apps_plan", { path, chosen }),
+    appsExecute: (token) => invoke("apps_execute", { token }),
+    startupList: () => invoke("startup_list"),
+    startupSet: (label, enabled) => invoke("startup_set", { label, enabled }),
+    startupOpenSettings: () => invoke("startup_open_settings"),
     compactOpen: () => invoke("compact_open"),
     compactClose: () => invoke("compact_close"),
     onSettings: (cb) => listen<Settings>("settings", (e) => cb(e.payload)),

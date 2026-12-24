@@ -386,3 +386,41 @@ export interface Peripherals { usb: UsbDevice[]; thunderbolt: ThunderboltDevice[
 
 /** A question asked from outside the main window: quit this app, or with no name the one weighing most. */
 export interface QuitAsk { app: string | null }
+
+export type AppArch = "universal" | "apple_silicon" | "intel";
+export interface InstalledApp {
+  name: string;
+  path: string;
+  bundle_id: string | null;
+  version: string | null;
+  arch: AppArch | null;
+  last_used_ms: number | null;
+  /** Why it is not offered for removal. */
+  keep: "apple" | "itself" | null;
+}
+export type LeftoverKind = "caches" | "preferences" | "support" | "container" | "group_container" | "logs" | "saved_state" | "web_data" | "launch_agent" | "launch_daemon";
+export interface Leftover {
+  path: string;
+  kind: LeftoverKind;
+  /** `null` when macOS does not let it be measured. */
+  size: number | null;
+  removable: boolean;
+  shared: boolean;
+}
+export type StartupKind = "login_item" | "agent" | "daemon";
+export interface StartupItem {
+  label: string;
+  name: string;
+  kind: StartupKind;
+  file: string | null;
+  program: string | null;
+  developer: string | null;
+  enabled: boolean;
+  /** Turned off in System Settings. */
+  blocked: boolean;
+  can_toggle: boolean;
+  memory_bytes: number | null;
+}
+
+/** `running` or `keep` say why there is no list. */
+export interface AppPlan { running: boolean; keep: "apple" | "itself" | null; plan: import("./disk/types.ts").Plan | null }
