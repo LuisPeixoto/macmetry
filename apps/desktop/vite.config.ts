@@ -19,6 +19,6 @@ export default defineConfig({
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 1500,
-    rollupOptions: { input: { main: resolve(__dirname, "index.html"), popover: resolve(__dirname, "popover.html"), widgets: resolve(__dirname, "widgets.html") } },
+    rollupOptions: { input: { main: resolve(__dirname, "index.html"), popover: resolve(__dirname, "popover.html"), widgets: resolve(__dirname, "widgets.html"), compact: resolve(__dirname, "compact.html") } },
   },
 });

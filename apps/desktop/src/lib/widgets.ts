@@ -51,3 +51,16 @@ export function widgetCards(s: Snapshot, chosen: string[], usual: number | null,
     return found ? [{ id, name: t(`widgets.card.${id}`), ...found }] : [];
   });
 }
+
+/** The compact window's numbers: processor, memory, temperature and power, each only where there is one. */
+export function compactReadings(s: Snapshot, { t, fmt }: Words & { fmt: { watts: (v: number) => string } }): { id: string; name: string; value: string }[] {
+  const memory = metricValue("memory.used_pct", s);
+  const degrees = metricValue("temp.cpu", s) ?? metricValue("temp.max", s);
+  const watts = metricValue("power.cpu", s);
+  return [
+    { id: "cpu", value: s.cpu ? fmt.percent(s.cpu.total_pct) : null },
+    { id: "memory", value: memory == null ? null : fmt.percent(memory) },
+    { id: "temp", value: degrees == null ? null : fmt.temp(degrees) },
+    { id: "power", value: watts == null ? null : fmt.watts(watts) },
+  ].flatMap(({ id, value }) => (value == null ? [] : [{ id, name: t(`compact.${id}`), value }]));
+}
