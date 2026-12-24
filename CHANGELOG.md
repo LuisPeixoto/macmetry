@@ -5,6 +5,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+Why is my Mac slow?
+
+### Added
+
+- **Why is it slow?**: a diagnosis in plain words that names the app, with the evidence beside what is usual on this Mac
+  at that hour, actions, and a banner on the overview.
+- **Timeline** of restarts, sleep, heat, the charger, alerts, app crashes, kernel panics and processor spikes, marked on
+  a chart; click it to see who was heaviest.
+- **Compare periods**: the last 1, 7 or 15 days beside the ones before.
+- **Forecasts** for the startup disk, the battery and drive wear, shown only when the trend is clear.
+- **Health report** as HTML, to print to PDF, without serial numbers, paths or addresses.
+- **Alerts say who** is behind them, can be silenced for an hour, and can run one of your Shortcuts (off unless you
+  choose one). Four new rules, all off: hotter than usual, an app far above its usual, memory that keeps growing, and
+  something keeping the Mac awake on battery.
+- **Command line** `why`, `events`, `compare` and `report`; **MCP** tools `diagnose` and `timeline`.
+- The `temp.above_usual`, `apps.unusual`, `apps.memory_growth` and `apps.awake_on_battery` metrics.
+
+### Changed
+
+- The history now keeps a list of events for 30 days, cleared with the rest.
+
+### Fixed
+
+- Every view stays in reach in a short window.
+
 ## [0.5.0] - 2026-12-23
 
 Deeper energy.
@@ -152,7 +179,8 @@ The first release.
 - Only the current user's processes are visible without administrator rights.
 - The release builds are not yet signed or notarized.
 
-[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.6.0
 [0.5.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.5.0
 [0.4.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.4.0
 [0.3.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.3.0
