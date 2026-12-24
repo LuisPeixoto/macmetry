@@ -140,6 +140,7 @@ pub fn read() -> Result<NetworkLink> {
         link.kind = Some(kind_of(name, raw.flags, config_types().get(name).map(String::as_str)));
         link.link_bps = Some(raw.baudrate).filter(|&b| b > 0);
     }
+    link.wifi = crate::wifi::read();
     Ok(link)
 }
 

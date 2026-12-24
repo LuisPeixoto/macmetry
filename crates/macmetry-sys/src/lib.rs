@@ -72,6 +72,8 @@ pub mod sysctl;
 pub mod system;
 #[cfg(target_os = "macos")]
 pub mod thermal;
+#[cfg(target_os = "macos")]
+pub mod wifi;
 
 pub use error::{Result, SysError};
 pub use value::Value;

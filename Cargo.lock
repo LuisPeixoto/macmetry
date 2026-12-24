@@ -2369,6 +2369,7 @@ dependencies = [
  "block2",
  "libc",
  "macmetry-core",
+ "objc2",
  "parking_lot",
  "plist",
  "serde",
