@@ -32,8 +32,10 @@
     const [before, after] = sides.map(r.pick);
     if (before === null || after === null) return "–";
     const difference = after - before;
-    if (Math.abs(difference) < 0.05) return t("compare.same");
-    return `${difference > 0 ? "+" : "−"}${r.show(Math.abs(difference))}`;
+    const size = r.show(Math.abs(difference));
+    // A change too small to show is no change: not "+0%".
+    if (size === r.show(0)) return t("compare.same");
+    return `${difference > 0 ? "+" : "−"}${size}`;
   }
   const value = (r: Row, s: PeriodStats) => { const v = r.pick(s); return v === null ? "–" : r.show(v); };
 </script>
