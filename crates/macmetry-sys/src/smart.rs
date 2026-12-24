@@ -462,18 +462,11 @@ mod plugin {
     //! The `IOCFPlugIn` side: create the plug-in for a service, ask it for the SMART interface, read.
 
     use super::{ATA_PAGE, NVME_LOG, Pages};
-    use crate::cf::{CFTypeRef, Owned};
+    use crate::com::{Interface, Unknown, Uuid};
     use crate::error::{Result, SysError};
     use crate::iokit::Service;
     use std::ffi::c_void;
 
-    /// `CFUUIDBytes`, passed by value to `QueryInterface`.
-    #[repr(C)]
-    #[derive(Clone, Copy)]
-    struct Uuid([u8; 16]);
-
-    const PLUGIN_INTERFACE: Uuid =
-        Uuid([0xC2, 0x44, 0xE8, 0x58, 0x10, 0x9C, 0x11, 0xD4, 0x91, 0xD4, 0x00, 0x50, 0xE4, 0xC6, 0x42, 0x6F]);
     const NVME_CLIENT: Uuid =
         Uuid([0xAA, 0x0F, 0xA6, 0xF9, 0xC2, 0xD6, 0x45, 0x7F, 0xB1, 0x0B, 0x59, 0xA1, 0x32, 0x53, 0x29, 0x2F]);
     const NVME_INTERFACE: Uuid =
@@ -482,15 +475,6 @@ mod plugin {
         Uuid([0x24, 0x51, 0x4B, 0x7A, 0x28, 0x04, 0x11, 0xD6, 0x8A, 0x02, 0x00, 0x30, 0x65, 0x70, 0x48, 0x66]);
     const ATA_INTERFACE: Uuid =
         Uuid([0x08, 0xAB, 0xE2, 0x1C, 0x20, 0xD4, 0x11, 0xD6, 0x8D, 0xF6, 0x00, 0x03, 0x93, 0x5A, 0x76, 0xB2]);
-
-    /// The start of every COM-style interface.
-    #[repr(C)]
-    struct Unknown {
-        reserved: *const c_void,
-        query_interface: unsafe extern "C" fn(*mut c_void, Uuid, *mut *mut c_void) -> i32,
-        add_ref: unsafe extern "C" fn(*mut c_void) -> u32,
-        release: unsafe extern "C" fn(*mut c_void) -> u32,
-    }
 
     /// `IONVMeSMARTInterface`, up to the one method used.
     #[repr(C)]
@@ -514,85 +498,6 @@ mod plugin {
         read_data: unsafe extern "C" fn(*mut c_void, *mut u8) -> i32,
         validate_data: *const c_void,
         read_thresholds: unsafe extern "C" fn(*mut c_void, *mut u8) -> i32,
-    }
-
-    #[link(name = "IOKit", kind = "framework")]
-    unsafe extern "C" {
-        fn IOCreatePlugInInterfaceForService(
-            service: u32,
-            plugin_type: CFTypeRef,
-            interface_type: CFTypeRef,
-            interface: *mut *mut *mut Unknown,
-            score: *mut i32,
-        ) -> i32;
-        fn IODestroyPlugInInterface(interface: *mut *mut Unknown) -> i32;
-    }
-
-    #[link(name = "CoreFoundation", kind = "framework")]
-    unsafe extern "C" {
-        fn CFUUIDCreateFromUUIDBytes(alloc: CFTypeRef, bytes: Uuid) -> CFTypeRef;
-    }
-
-    fn uuid(bytes: Uuid) -> Result<Owned> {
-        // SAFETY: a null allocator means the default one; the result follows the Create rule.
-        unsafe { Owned::from_create(CFUUIDCreateFromUUIDBytes(std::ptr::null(), bytes)) }
-            .ok_or_else(|| SysError::parse("a plug-in identifier", "it could not be created"))
-    }
-
-    /// A SMART interface and the plug-in that made it, both released on drop.
-    struct Interface<M> {
-        plugin: *mut *mut Unknown,
-        methods: *mut *mut M,
-    }
-
-    impl<M> Interface<M> {
-        fn open(service: &Service, client: Uuid, interface: Uuid) -> Result<Self> {
-            let (client, base, wanted) = (uuid(client)?, uuid(PLUGIN_INTERFACE)?, interface);
-            let mut plugin: *mut *mut Unknown = std::ptr::null_mut();
-            let mut score = 0i32;
-            // SAFETY: the service is alive, both identifiers are CFUUIDs and the out pointers are valid.
-            let rc = unsafe {
-                IOCreatePlugInInterfaceForService(
-                    service.raw(),
-                    client.as_ptr(),
-                    base.as_ptr(),
-                    &mut plugin,
-                    &mut score,
-                )
-            };
-            if rc != 0 || plugin.is_null() {
-                return Err(SysError::kern("IOCreatePlugInInterfaceForService", rc));
-            }
-            let mut found: *mut c_void = std::ptr::null_mut();
-            // SAFETY: `plugin` is a live interface whose table starts with `Unknown`.
-            let result = unsafe { ((**plugin).query_interface)(plugin.cast(), wanted, &mut found) };
-            if result != 0 || found.is_null() {
-                // SAFETY: the plug-in was created above and is destroyed once.
-                unsafe { IODestroyPlugInInterface(plugin) };
-                return Err(SysError::kern("QueryInterface", result));
-            }
-            Ok(Self { plugin, methods: found.cast() })
-        }
-
-        fn table(&self) -> &M {
-            // SAFETY: `methods` points at the interface's table, alive until drop.
-            unsafe { &**self.methods }
-        }
-
-        fn this(&self) -> *mut c_void {
-            self.methods.cast()
-        }
-    }
-
-    impl<M> Drop for Interface<M> {
-        fn drop(&mut self) {
-            // SAFETY: every interface table starts with `Unknown`; each pointer is released exactly once.
-            unsafe {
-                let unknown = self.methods.cast::<*mut Unknown>();
-                ((**unknown).release)(self.this());
-                IODestroyPlugInInterface(self.plugin);
-            }
-        }
     }
 
     pub(super) fn nvme(service: &Service) -> Result<Pages> {
