@@ -13,6 +13,7 @@ pub mod health;
 pub mod heat;
 pub mod metric;
 pub mod model;
+pub mod peripherals;
 pub mod processes;
 pub mod rates;
 pub mod report;
