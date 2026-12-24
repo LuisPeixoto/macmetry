@@ -22,6 +22,7 @@
   import History from "./lib/components/views/History.svelte";
   import Alerts from "./lib/components/views/Alerts.svelte";
   import Settings from "./lib/components/views/Settings.svelte";
+  import QuitRequest from "./lib/components/processes/QuitRequest.svelte";
   import EmptyState from "./lib/components/ui/EmptyState.svelte";
 
   onMount(() => {
@@ -81,6 +82,7 @@
       <EmptyState icon="info" title={t(`nav.${nav.view}`)} />
     {/if}
   </main>
+  {#if live.ready}<QuitRequest />{/if}
 </div>
 
 <style>
