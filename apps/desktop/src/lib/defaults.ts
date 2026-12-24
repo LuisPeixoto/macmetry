@@ -13,6 +13,8 @@ export function defaultSettings(): Settings {
     menu_bar_items: ["cpu", "temp"],
     menu_bar_charts: [],
     menu_bar_split: false,
+    widgets_enabled: false,
+    widgets: ["cpu", "memory", "battery", "disk", "temp", "network"],
     hide_dock_icon: false,
     keep_running: true,
     notifications: true,
