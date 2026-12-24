@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt } from "./types.ts";
+  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -262,6 +262,16 @@ export class MockBackend {
       { app: "Docker", is_app: true, pid: 411, kinds: ["system"], since_ms: ago(220), reason: "Containers are running" },
       { app: "zoom.us", is_app: true, pid: 523, kinds: ["system", "display"], since_ms: ago(22), reason: "Meeting in progress" },
     ];
+  }
+  async compare(days: number): Promise<PeriodStats[]> {
+    const span = days * 86400_000;
+    const now = Date.now();
+    const laptop = this.profile === "m3";
+    const side = (from: number, cpu: number, memory: number, watts: number, drain: number, crashes: number): PeriodStats => ({
+      from_ms: from, to_ms: from + span, minutes: days * 600, cpu_pct: cpu, memory_pct: memory, power_w: watts,
+      drain_pct_per_hour: laptop ? drain : null, crashes, panics: 0,
+    });
+    return [side(now - 2 * span, 17, 58, laptop ? 11 : 96, 9.5, 0), side(now - span, 24, 66, laptop ? 14 : 104, 11.2, 2)];
   }
   async timeline(fromMs: number, toMs: number): Promise<Happening[]> {
     const ago = (hours: number) => Date.now() - hours * 3600_000;

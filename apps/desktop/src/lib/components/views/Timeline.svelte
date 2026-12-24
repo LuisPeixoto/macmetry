@@ -13,6 +13,7 @@
   import LineChart from "../charts/LineChart.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
   import Card from "../ui/Card.svelte";
+  import Compare from "../ui/Compare.svelte";
   import Segmented from "../ui/Segmented.svelte";
 
   const HOUR = 3600_000;
@@ -101,6 +102,8 @@
         {/if}
       </Card>
     {/if}
+
+    <Compare />
 
     <Card title={t("timeline.events")}>
       {#if rows.length}

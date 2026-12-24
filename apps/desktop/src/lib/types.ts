@@ -253,6 +253,12 @@ export type HappeningKind =
 export interface Happening { ts_ms: number; kind: HappeningKind; subject: string | null; app: string | null; value: number | null }
 export interface AppAt { name: string; cpu_pct: number; memory_bytes: number; read_bytes: number; written_bytes: number }
 
+export interface PeriodStats {
+  from_ms: number; to_ms: number; minutes: number;
+  cpu_pct: number | null; memory_pct: number | null; power_w: number | null; drain_pct_per_hour: number | null;
+  crashes: number; panics: number;
+}
+
 export interface KeepingAwake {
   app: string;
   is_app: boolean;
