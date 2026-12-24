@@ -4,10 +4,12 @@
 use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
-use macmetry_core::{Diagnosis, group_by_app};
+use macmetry_core::{Diagnosis, Happening, group_by_app};
 use macmetry_core::{Drain, HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
+use macmetry_store::{AppAt, AppMeasure};
 use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy, diagnose_now};
 use macmetry_sys::awake;
+use macmetry_sys::reports;
 use macmetry_sys::sampler::Capabilities;
 use macmetry_sys::space::{self, Snapshots};
 use macmetry_sys::system::utc_offset_ms;
@@ -249,6 +251,28 @@ pub async fn usual(state: State<'_, AppState>, metric: String, times: Vec<u64>) 
             Ok(value)
         })
         .collect()
+}
+
+/// What happened between two times, oldest first: what the history holds, and macOS's crash and panic reports.
+#[tauri::command]
+pub async fn timeline(state: State<'_, AppState>, from_ms: u64, to_ms: u64) -> Result<Vec<Happening>, String> {
+    let mut found = match state.shared.store.lock().as_ref() {
+        Some(store) => store.timeline(from_ms, to_ms, utc_offset_ms()).map_err(|e| e.to_string())?,
+        None => Vec::new(),
+    };
+    found.extend(reports::since(from_ms).into_iter().filter(|h| h.ts_ms <= to_ms));
+    found.sort_by_key(|h| h.ts_ms);
+    Ok(found)
+}
+
+/// Who was heaviest around one moment, by `cpu` or `memory`.
+#[tauri::command]
+pub fn apps_at(state: State<AppState>, ts_ms: u64, measure: String) -> Result<Vec<AppAt>, String> {
+    let measure = if measure == "memory" { AppMeasure::Memory } else { AppMeasure::Cpu };
+    match state.shared.store.lock().as_ref() {
+        Some(store) => store.apps_at(ts_ms, measure, 3).map_err(|e| e.to_string()),
+        None => Ok(Vec::new()),
+    }
 }
 
 /// What keeps the Mac or its display awake now.

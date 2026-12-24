@@ -46,6 +46,8 @@ pub fn run() {
             commands::keeping_awake,
             commands::diagnose,
             commands::usual,
+            commands::timeline,
+            commands::apps_at,
             commands::battery_history,
             commands::battery_drain,
             commands::query_history,
