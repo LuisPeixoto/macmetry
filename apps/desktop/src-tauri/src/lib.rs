@@ -6,6 +6,7 @@ mod commands;
 mod compact;
 mod disk;
 mod engine;
+mod exporters;
 mod fleet;
 mod graphics;
 mod health;
@@ -46,6 +47,7 @@ pub fn run() {
         .manage(disk::DiskState::new())
         .manage(apps::AppsState::new())
         .manage(fleet::FleetState::default())
+        .manage(exporters::ExportersState::default())
         .manage(icons::IconCache::default())
         .manage(signatures::SignatureCache::default())
         .manage(quit::QuitState::default())
@@ -109,6 +111,9 @@ pub fn run() {
             fleet::fleet_pair_decide,
             fleet::fleet_pair_close,
             fleet::fleet_unpair,
+            fleet::fleet_export,
+            exporters::exporters_status,
+            exporters::exporters_set_header,
             startup::startup_list,
             startup::startup_set,
             startup::startup_open_settings,

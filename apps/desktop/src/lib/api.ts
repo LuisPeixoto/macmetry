@@ -3,7 +3,7 @@
 
 import { MockBackend, type Profile } from "./mock.ts";
 import type { Outcome } from "./disk/types.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals, QuitAsk, AppPlan, InstalledApp, Leftover, StartupItem, FleetStatus } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals, QuitAsk, AppPlan, InstalledApp, Leftover, StartupItem, FleetStatus, ExportersStatus } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -100,6 +100,11 @@ export interface Backend {
   fleetPairDecide(accept: boolean): Promise<void>;
   fleetPairClose(): Promise<void>;
   fleetUnpair(key: string): Promise<void>;
+  /** Saves the reports where the person chooses; `null` for all the Macs. `null` back when cancelled. */
+  fleetExport(format: "csv" | "json", key: string | null): Promise<string | null>;
+  exportersStatus(): Promise<ExportersStatus>;
+  /** Keeps the header for the collector, or forgets it with `null`. It is never read back. */
+  exportersSetHeader(header: string | null): Promise<void>;
   appsInstalled(): Promise<InstalledApp[]>;
   appsSize(path: string): Promise<number | null>;
   appsLeftovers(path: string): Promise<Leftover[]>;
@@ -184,6 +189,9 @@ async function tauriBackend(): Promise<Backend> {
     fleetPairDecide: (accept) => invoke("fleet_pair_decide", { accept }),
     fleetPairClose: () => invoke("fleet_pair_close"),
     fleetUnpair: (key) => invoke("fleet_unpair", { key }),
+    fleetExport: (format, key) => invoke("fleet_export", { format, key }),
+    exportersStatus: () => invoke("exporters_status"),
+    exportersSetHeader: (header) => invoke("exporters_set_header", { header }),
     appsInstalled: () => invoke("apps_installed"),
     appsSize: (path) => invoke("apps_size", { path }),
     appsLeftovers: (path) => invoke("apps_leftovers", { path }),

@@ -9,6 +9,7 @@
   import { settings } from "../../stores/settings.svelte.ts";
   import type { FleetReport, FleetStatus } from "../../types.ts";
   import Dialog from "../disk/Dialog.svelte";
+  import Exporters from "../fleet/Exporters.svelte";
   import Pairing from "../fleet/Pairing.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
   import Button from "../ui/Button.svelte";
@@ -126,6 +127,8 @@
         <Button kind="primary" onclick={() => (pairing = true)}>{t("fleet.pair")}</Button>
       </Card>
     {/if}
+
+    <Exporters peers={status?.enabled ? status.peers : null} />
   </div>
 </div>
 

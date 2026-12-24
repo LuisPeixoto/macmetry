@@ -45,6 +45,13 @@ pub struct Settings {
     pub fleet_enabled: bool,
     /// What this Mac is called on the others; empty for its model.
     pub fleet_name: String,
+    /// Serve `/metrics` for Prometheus. Off unless turned on.
+    pub prometheus_enabled: bool,
+    /// Let other machines read it, with a token.
+    pub prometheus_network: bool,
+    /// Send the readings to an OpenTelemetry collector. Off unless turned on.
+    pub otlp_enabled: bool,
+    pub otlp_endpoint: String,
     /// Hide the Dock icon and live only in the menu bar.
     pub hide_dock_icon: bool,
     /// Closing the window keeps macmetry running (recording and alerting) in the menu bar.
@@ -96,6 +103,10 @@ impl Default for Settings {
             compact_on_top: false,
             fleet_enabled: false,
             fleet_name: String::new(),
+            prometheus_enabled: false,
+            prometheus_network: false,
+            otlp_enabled: false,
+            otlp_endpoint: String::new(),
             hide_dock_icon: false,
             keep_running: true,
             notifications: true,
@@ -170,6 +181,10 @@ impl Settings {
         if !self.fleet_name.is_empty() {
             self.fleet_name = macmetry_fleet::clean_name(&self.fleet_name);
         }
+        self.otlp_endpoint = self.otlp_endpoint.trim().to_string();
+        if self.otlp_enabled {
+            macmetry_fleet::otlp_url(&self.otlp_endpoint).map_err(|e| e.to_string())?;
+        }
         if self.alerts.len() > MAX_RULES {
             return Err(format!("There can be at most {MAX_RULES} alert rules."));
         }
@@ -216,6 +231,7 @@ mod tests {
         assert_eq!(s.theme, "light", "a new install starts light");
         assert!(s.keep_running && s.record_history && s.record_apps);
         assert!(!s.network_probe && !s.fleet_enabled, "nothing is sent or listened for unless asked");
+        assert!(!s.prometheus_enabled && !s.prometheus_network && !s.otlp_enabled);
         assert_eq!(s.alerts.iter().filter(|r| r.enabled).count(), 3, "only the protective alerts start on");
     }
 
