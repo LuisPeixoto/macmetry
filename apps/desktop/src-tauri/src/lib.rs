@@ -52,6 +52,7 @@ pub fn run() {
             commands::apps_at,
             commands::compare,
             commands::forecasts,
+            commands::export_report,
             commands::battery_history,
             commands::battery_drain,
             commands::query_history,

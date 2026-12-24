@@ -5,6 +5,7 @@ use crate::engine::AlertPayload;
 use crate::settings::{self, Settings};
 use crate::shortcuts;
 use crate::state::{AppState, LivePoint};
+use macmetry_core::report::Report;
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{Diagnosis, Forecast, Happening, group_by_app};
 use macmetry_core::{Drain, HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
@@ -291,6 +292,19 @@ pub async fn forecasts(state: State<'_, AppState>) -> Result<Vec<Forecast>, Stri
         Some(store) => store.forecasts().map_err(|e| e.to_string()),
         None => Ok(Vec::new()),
     }
+}
+
+/// Turns the report the interface put together into HTML, asks where to save it and writes it there. The path, or
+/// nothing when the person cancelled.
+#[tauri::command]
+pub async fn export_report(app: AppHandle, report: Report) -> Result<Option<String>, String> {
+    let html = report.to_html()?;
+    let chosen =
+        app.dialog().file().add_filter("HTML", &["html"]).set_file_name("macmetry-report.html").blocking_save_file();
+    let Some(path) = chosen else { return Ok(None) };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, html).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+    Ok(Some(path.display().to_string()))
 }
 
 /// Who was heaviest around one moment, by `cpu` or `memory`.
