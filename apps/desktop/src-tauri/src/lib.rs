@@ -12,6 +12,7 @@ mod menu_image;
 mod network;
 mod place;
 mod quit;
+mod scripting;
 mod settings;
 mod shortcuts;
 mod signals;
@@ -133,6 +134,7 @@ pub fn run() {
             }
             tray::setup(app.handle(), &settings.language)?;
             window::apply_settings(app.handle(), &settings);
+            scripting::setup(app.handle());
             engine::spawn(app.handle().clone(), shared.clone(), sampler);
             Ok(())
         })
