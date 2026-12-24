@@ -8,6 +8,7 @@ pub mod apps;
 pub mod baseline;
 pub mod diagnosis;
 pub mod drain;
+pub mod exposition;
 pub mod forecast;
 pub mod health;
 pub mod heat;
