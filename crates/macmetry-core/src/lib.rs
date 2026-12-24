@@ -15,6 +15,7 @@ pub mod metric;
 pub mod model;
 pub mod processes;
 pub mod rates;
+pub mod report;
 pub mod ring;
 pub mod series;
 pub mod timeline;
