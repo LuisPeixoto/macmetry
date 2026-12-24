@@ -15,6 +15,7 @@ export function defaultSettings(): Settings {
     menu_bar_split: false,
     widgets_enabled: false,
     widgets: ["cpu", "memory", "battery", "disk", "temp", "network"],
+    compact_on_top: false,
     hide_dock_icon: false,
     keep_running: true,
     notifications: true,

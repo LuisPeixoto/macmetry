@@ -16,6 +16,7 @@
   import Segmented from "../ui/Segmented.svelte";
   import MenuBarItems from "../glance/MenuBarItems.svelte";
   import WidgetOptions from "../glance/WidgetOptions.svelte";
+  import CompactOptions from "../glance/CompactOptions.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
 
@@ -124,6 +125,10 @@
 
     <Card title={t("widgets.title")} icon="overview">
       <WidgetOptions onchange={set} />
+    </Card>
+
+    <Card title={t("compact.title")} icon="overview">
+      <CompactOptions onchange={set} />
     </Card>
 
     <Card title={t("settings.data")} icon="disk">
