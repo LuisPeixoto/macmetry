@@ -17,6 +17,8 @@ pub mod battery;
 #[cfg(target_os = "macos")]
 pub mod cf;
 #[cfg(target_os = "macos")]
+pub mod connection;
+#[cfg(target_os = "macos")]
 pub mod cpu;
 #[cfg(target_os = "macos")]
 pub mod disk;

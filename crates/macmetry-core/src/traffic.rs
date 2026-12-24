@@ -1,5 +1,6 @@
 //! Who uses the network: what each app moved, and the connections it has open.
 
+use crate::model::InterfaceKind;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -32,6 +33,20 @@ pub struct Connection {
     pub protocol: String,
     pub address: String,
     pub port: u16,
+}
+
+/// How this Mac reaches the network now. It names the router and the DNS servers, so it stays on this Mac.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct NetworkLink {
+    /// The interface the Mac uses to reach the rest of the world; `None` when it is not connected.
+    pub interface: Option<String>,
+    pub kind: Option<InterfaceKind>,
+    /// The speed of that link in bits per second, where the driver says.
+    pub link_bps: Option<u64>,
+    pub router: Option<String>,
+    pub dns: Vec<String>,
+    /// The tunnels a VPN is using. The ones macOS keeps for itself are not VPNs.
+    pub vpn: Vec<String>,
 }
 
 /// What each app moved between two readings of its totals. An app whose totals went back (the monitor was restarted)
