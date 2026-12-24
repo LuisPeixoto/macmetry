@@ -1,7 +1,7 @@
 {
   "name": "macmetry-desktop",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "macmetry desktop app: a fast, beautiful performance monitor for macOS",
   "author": "Luis Peixoto",
   "license": "MIT",
