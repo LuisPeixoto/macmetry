@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
 Network and peripherals.
 
 ### Added
@@ -195,7 +197,8 @@ The first release.
 - Only the current user's processes are visible without administrator rights.
 - The release builds are not yet signed or notarized.
 
-[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.7.0
 [0.6.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.6.0
 [0.5.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.5.0
 [0.4.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.4.0
