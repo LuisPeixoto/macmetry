@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis } from "./types.ts";
+  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -262,6 +262,29 @@ export class MockBackend {
       { app: "Docker", is_app: true, pid: 411, kinds: ["system"], since_ms: ago(220), reason: "Containers are running" },
       { app: "zoom.us", is_app: true, pid: 523, kinds: ["system", "display"], since_ms: ago(22), reason: "Meeting in progress" },
     ];
+  }
+  async timeline(fromMs: number, toMs: number): Promise<Happening[]> {
+    const ago = (hours: number) => Date.now() - hours * 3600_000;
+    const at = (hours: number, kind: Happening["kind"], more: Partial<Happening> = {}): Happening =>
+      ({ ts_ms: ago(hours), kind, subject: null, app: null, value: null, ...more });
+    const laptop = this.profile === "m3";
+    return [
+      at(52, "restart"),
+      at(30, "crash", { app: "Figma" }),
+      at(21, "sleep", { value: 7 * 3600 }),
+      ...(laptop ? [at(9, "charger_out"), at(5.5, "charger_in", { value: 70 })] : []),
+      at(4, "thermal_start"),
+      at(3.8, "thermal_end"),
+      at(3.9, "spike", { app: "Docker", value: 95 }),
+      at(2, "alert_fired", { subject: "memory_critical", app: "Docker", value: 1 }),
+      at(1.5, "alert_resolved", { subject: "memory_critical", value: 0 }),
+      at(0.7, "spike", { app: "Xcode", value: 88 }),
+    ].filter((h) => h.ts_ms >= fromMs && h.ts_ms <= toMs).sort((a, b) => a.ts_ms - b.ts_ms);
+  }
+  async appsAt(_tsMs: number, measure: "cpu" | "memory"): Promise<AppAt[]> {
+    const rows: [string, number, number][] = [["Docker", 71, 9.1 * GB], ["Xcode", 14, 3.2 * GB], ["Google Chrome", 6, 2.4 * GB]];
+    if (measure === "memory") rows.sort((a, b) => b[2] - a[2]);
+    return rows.map(([name, cpu_pct, memory_bytes]) => ({ name, cpu_pct, memory_bytes, read_bytes: 0, written_bytes: 0 }));
   }
   async diagnose(): Promise<Diagnosis> {
     // The Intel Mac is the quiet one, so both answers can be seen.

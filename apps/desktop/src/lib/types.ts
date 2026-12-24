@@ -246,6 +246,12 @@ export interface Finding { code: FindingCode; severity: "warning" | "serious"; a
 export interface Evidence { metric: string; now: number; normal: number | null }
 export interface Diagnosis { findings: Finding[]; evidence: Evidence[]; learning: boolean }
 
+export type HappeningKind =
+  | "restart" | "sleep" | "thermal_start" | "thermal_end" | "charger_in" | "charger_out"
+  | "alert_fired" | "alert_resolved" | "crash" | "panic" | "spike";
+export interface Happening { ts_ms: number; kind: HappeningKind; subject: string | null; app: string | null; value: number | null }
+export interface AppAt { name: string; cpu_pct: number; memory_bytes: number; read_bytes: number; written_bytes: number }
+
 export interface KeepingAwake {
   app: string;
   is_app: boolean;

@@ -17,6 +17,7 @@
   import Processes from "./lib/components/views/Processes.svelte";
   import AppPage from "./lib/components/views/AppPage.svelte";
   import Diagnosis from "./lib/components/views/Diagnosis.svelte";
+  import Timeline from "./lib/components/views/Timeline.svelte";
   import History from "./lib/components/views/History.svelte";
   import Alerts from "./lib/components/views/Alerts.svelte";
   import Settings from "./lib/components/views/Settings.svelte";
@@ -65,6 +66,8 @@
       <AppPage />
     {:else if nav.view === "diagnosis"}
       <Diagnosis />
+    {:else if nav.view === "timeline"}
+      <Timeline />
     {:else if nav.view === "history"}
       <History />
     {:else if nav.view === "alerts"}
