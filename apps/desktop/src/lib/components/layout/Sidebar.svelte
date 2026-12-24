@@ -59,4 +59,13 @@
   .status { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--text-2); padding: 0 10px; flex-wrap: wrap; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent); }
   .dot.off { background: var(--text-3); box-shadow: none; }
+  /* So every view is in reach without scrolling, down to the smallest window. */
+  @media (max-height: 760px) {
+    .drag { height: 36px; }
+    .mac { padding-bottom: 4px; }
+    nav { gap: 0; }
+    .group { padding: 6px 10px 2px; }
+    .item { padding-block: 3px; }
+    .foot { gap: 4px; padding-top: 4px; }
+  }
 </style>
