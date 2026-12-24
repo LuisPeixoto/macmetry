@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
+
 At a glance.
 
 ### Added
@@ -20,6 +22,11 @@ At a glance.
 - The popover shows what is slowing the Mac, bars instead of line charts, and the heaviest apps. Disk, network,
   temperature and power left it; the menu bar, widgets and compact window show them.
 - While the popover is open macmetry reads every process, to add up what each app uses.
+
+### Fixed
+
+- With *Keep running when the window closes* off, the window can be opened again after closing it.
+- With the language set to follow the system, the menu bar menu is in Portuguese on a Mac set to it.
 
 ## [0.7.0] - 2026-12-24
 
@@ -213,7 +220,8 @@ The first release.
 - Only the current user's processes are visible without administrator rights.
 - The release builds are not yet signed or notarized.
 
-[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/LuisPeixoto/macmetry/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.8.0
 [0.7.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.7.0
 [0.6.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.6.0
 [0.5.0]: https://github.com/LuisPeixoto/macmetry/releases/tag/v0.5.0
