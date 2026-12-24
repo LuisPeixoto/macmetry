@@ -81,6 +81,21 @@ async fn drive_health_says_nothing_that_identifies_the_hardware() {
 }
 
 #[tokio::test]
+async fn network_use_names_no_address_and_devices_no_serial() {
+    let (_dir, path) = no_history();
+    let client = connect(path).await;
+    let network = json_of(&call(&client, "network_usage", json!({})).await);
+    assert!(network["connection"]["connected"].is_boolean(), "{network}");
+    for hidden in ["router", "dns", "address"] {
+        assert!(!network.to_string().contains(&format!("\"{hidden}")), "{hidden} in {network}");
+    }
+    let devices = json_of(&call(&client, "devices", json!({})).await);
+    assert!(devices["usb"].is_array() && devices["slow"].is_array(), "{devices}");
+    assert!(!devices.to_string().to_lowercase().contains("serial"), "{devices}");
+    client.cancel().await.ok();
+}
+
+#[tokio::test]
 async fn offers_exactly_the_documented_tools_and_all_are_read_only() {
     let (_dir, path) = no_history();
     let client = connect(path).await;
@@ -92,12 +107,14 @@ async fn offers_exactly_the_documented_tools_and_all_are_read_only() {
         [
             "app_usage",
             "battery",
+            "devices",
             "diagnose",
             "drive_health",
             "energy_usage",
             "history_query",
             "keeping_awake",
             "list_metrics",
+            "network_usage",
             "processes",
             "sensors",
             "snapshot",

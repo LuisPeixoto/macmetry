@@ -20,6 +20,12 @@ The battery: charge, whether it is charging, health (maximum capacity against de
 
 No arguments.
 
+## `devices`: Connected devices
+
+What is plugged in: USB and Thunderbolt devices with the speed each runs at and, where the device says so, the fastest it supports; `slow` lists the ones held back by a port, cable or hub; battery levels of wireless accessories. Device names are what the devices call themselves and can contain a person's name. Serial numbers and addresses are never read out.
+
+No arguments.
+
 ## `diagnose`: Why is it slow
 
 Why this Mac may be slow right now: the findings, worst first, each naming the app behind it when one stands out, with the readings beside what is usual at this hour. Ask this first when someone says their Mac is slow. The findings are rules of thumb, so check them against the evidence.
@@ -59,6 +65,12 @@ No arguments.
 ## `list_metrics`: List metrics
 
 Every metric the history and the watches understand: its key, name and unit.
+
+No arguments.
+
+## `network_usage`: Network use by app
+
+Which apps use the network: what each one moves now (measured over about a second) and, from the recorded history, today and this month, with how good the connection is (kind, link speed, VPN on or off, Wi-Fi signal). Bytes and app names only: no addresses, router, DNS servers or destinations. `apps_now` and `recorded` are null when they cannot be read.
 
 No arguments.
 

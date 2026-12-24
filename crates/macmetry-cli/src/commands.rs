@@ -11,7 +11,7 @@ use macmetry_sys::net_apps::{NetMonitor, TrafficRecorder};
 use macmetry_sys::process::{AppRecorder, ProcessCollector};
 use macmetry_sys::sampler::{HEALTH_EVERY, SampleOptions, Sampler, run};
 use macmetry_sys::system::utc_offset_ms;
-use macmetry_sys::{awake, battery, smart, system};
+use macmetry_sys::{accessories, awake, battery, connection, net_apps, smart, system, usb};
 use std::io::{IsTerminal, Write};
 use std::path::Path;
 use std::sync::Arc;
@@ -147,6 +147,38 @@ pub fn run_command(command: Command) -> Result<()> {
                 print_json(&report)
             } else {
                 print!("{}", render_energy(&report));
+                Ok(())
+            }
+        }
+        Command::Network { apps, json } => {
+            let link = connection::read()?;
+            let (_, snapshot) = measure(Duration::from_secs(1), 0);
+            let interfaces = snapshot.network.map(|n| n.interfaces).unwrap_or_default();
+            let now = if apps { net_apps::sample(Duration::from_secs(1)) } else { None };
+            // No history yet only means there is nothing recorded to show.
+            let recorded = if apps {
+                open_history().ok().and_then(|s| s.network_usage(now_ms(), system::utc_offset_ms()).ok())
+            } else {
+                None
+            };
+            if json {
+                print_json(
+                    &serde_json::json!({ "connection": link, "interfaces": interfaces, "apps": now, "recorded": recorded }),
+                )
+            } else {
+                print!("{}", render_network(&link, &interfaces));
+                if apps {
+                    print!("{}", render_network_apps(now.as_deref(), recorded.as_ref()));
+                }
+                Ok(())
+            }
+        }
+        Command::Devices { json } => {
+            let found = accessories::peripherals(&mut usb::Reader::default());
+            if json {
+                print_json(&found)
+            } else {
+                print!("{}", render_devices(&found));
                 Ok(())
             }
         }

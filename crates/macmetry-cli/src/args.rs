@@ -117,6 +117,19 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// How this Mac is connected and what moves over it.
+    Network {
+        /// Also list what each app moves now, and today and this month from the recorded history.
+        #[arg(long)]
+        apps: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// USB and Thunderbolt devices, the ones on a slow connection, and accessory batteries.
+    Devices {
+        #[arg(long)]
+        json: bool,
+    },
     /// What keeps this Mac or its display awake now.
     Awake {
         #[arg(long)]

@@ -10,7 +10,9 @@ use crate::ioreport::symbol;
 use crate::process::{APPS_EVERY, executable_path};
 use crate::value::Value;
 use block2::{Block, RcBlock};
+use macmetry_core::AppSpeed;
 use macmetry_core::app_of;
+use macmetry_core::traffic::speeds;
 use macmetry_core::traffic::{AppTraffic, Connection, moved};
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashMap};
@@ -348,6 +350,18 @@ impl TrafficMeter {
         self.at = Instant::now();
         Ok((since, elapsed))
     }
+}
+
+/// What each app moves over `wait`, for a command that reads once; `None` where macOS cannot say.
+pub fn sample(wait: Duration) -> Option<Vec<AppSpeed>> {
+    let monitor = NetMonitor::new().ok()?;
+    let mut meter = TrafficMeter::default();
+    // Connections already open say their counts a moment after the watch starts.
+    std::thread::sleep(Duration::from_millis(500));
+    meter.read(&monitor).ok()?;
+    std::thread::sleep(wait);
+    let (moved, elapsed) = meter.read(&monitor).ok()?;
+    Some(speeds(&moved, u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)))
 }
 
 /// Reads what each app moved once a minute, for the history.
