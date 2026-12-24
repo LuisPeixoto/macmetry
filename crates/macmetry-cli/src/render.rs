@@ -1,9 +1,13 @@
 //! Turns readings into text for the terminal. Pure functions: the tests feed them snapshots and read the output.
 
+use macmetry_core::peripherals::Peripherals;
 use macmetry_core::units::{format_bytes, format_duration, format_rate};
 use macmetry_core::{
-    Battery, ChargeState, Gpu, InterfaceKind, ProcessSample, Series, Snapshot, SystemInfo, ThermalPressure,
+    AppSpeed, Battery, ChargeState, Gpu, InterfaceKind, NetInterface, NetworkLink, ProcessSample, Series, Snapshot,
+    SystemInfo, ThermalPressure,
 };
+use macmetry_store::NetworkUsage;
+use std::collections::BTreeMap;
 use std::fmt::Write;
 
 /// `████░░░░░░` for 40%, `width` cells wide.
@@ -299,6 +303,131 @@ pub fn render_energy(report: &macmetry_store::EnergyReport) -> String {
     out
 }
 
+fn kind_name(kind: InterfaceKind) -> &'static str {
+    match kind {
+        InterfaceKind::Wifi => "Wi-Fi",
+        InterfaceKind::Ethernet => "Ethernet",
+        InterfaceKind::Loopback => "loopback",
+        InterfaceKind::Virtual => "virtual",
+        InterfaceKind::Other => "other",
+    }
+}
+
+fn link_speed(mbps: f64) -> String {
+    if mbps >= 1000.0 { format!("{} Gb/s", mbps / 1000.0) } else { format!("{mbps} Mb/s") }
+}
+
+/// Names come from the network and the devices: nothing in them may move the cursor or recolour the terminal.
+fn printable(text: &str, width: usize) -> String {
+    text.chars().filter(|c| !c.is_control()).take(width).collect()
+}
+
+pub fn render_network(link: &NetworkLink, interfaces: &[NetInterface]) -> String {
+    let Some(name) = &link.interface else { return "This Mac is not connected to a network.\n".to_string() };
+    let mut out = String::new();
+    let mut line = |label: &str, value: String| {
+        let _ = writeln!(out, "{label:<12} {value}");
+    };
+    let kind = link.kind.map(|k| format!(" ({})", kind_name(k))).unwrap_or_default();
+    line("Interface", format!("{name}{kind}"));
+    if let Some(bps) = link.link_bps {
+        line("Link speed", link_speed(bps as f64 / 1e6));
+    }
+    if let Some(router) = &link.router {
+        line("Router", router.clone());
+    }
+    if !link.dns.is_empty() {
+        line("DNS", link.dns.join(", "));
+    }
+    line("VPN", if link.vpn.is_empty() { "off".into() } else { link.vpn.join(", ") });
+    if let Some(wifi) = &link.wifi {
+        let channel = wifi.channel.map(|c| format!(", channel {c}")).unwrap_or_default();
+        line("Wi-Fi", format!("{} dBm{channel}", wifi.rssi_dbm));
+    }
+    if let Some(i) = interfaces.iter().find(|i| &i.name == name) {
+        line("Now", format!("{} down, {} up", format_rate(i.rx_bps), format_rate(i.tx_bps)));
+    }
+    out
+}
+
+/// One line per app, moving something now, recorded, or both; the busiest now first.
+pub fn render_network_apps(now: Option<&[AppSpeed]>, recorded: Option<&NetworkUsage>) -> String {
+    type Row = (Option<(f64, f64, u32)>, Option<(u64, u64)>);
+    let mut rows: BTreeMap<(&str, bool), Row> = BTreeMap::new();
+    for a in now.unwrap_or_default() {
+        rows.entry((&a.name, a.is_app)).or_default().0 = Some((a.rx_bps, a.tx_bps, a.connections));
+    }
+    for a in recorded.map(|u| u.apps.as_slice()).unwrap_or_default() {
+        rows.entry((&a.name, a.is_app)).or_default().1 = Some((a.today_rx + a.today_tx, a.month_rx + a.month_tx));
+    }
+    if rows.is_empty() {
+        return "\nNo app is using the network and none is recorded.\n".to_string();
+    }
+    let mut rows: Vec<_> = rows.into_iter().collect();
+    let speed = |r: &Row| r.0.map_or(0.0, |(rx, tx, _)| rx + tx);
+    rows.sort_by(|a, b| speed(&b.1).total_cmp(&speed(&a.1)).then(b.1.1.map(|u| u.1).cmp(&a.1.1.map(|u| u.1))));
+    let mut out =
+        format!("\n{:<28} {:>12} {:>12} {:>10} {:>10} {:>5}\n", "APP", "DOWN", "UP", "TODAY", "MONTH", "CONN");
+    for ((name, _), (now, used)) in rows {
+        let cell = |v: Option<String>| v.unwrap_or_else(|| "-".into());
+        let _ = writeln!(
+            out,
+            "{:<28} {:>12} {:>12} {:>10} {:>10} {:>5}",
+            printable(name, 28),
+            cell(now.map(|n| format_rate(n.0))),
+            cell(now.map(|n| format_rate(n.1))),
+            cell(used.map(|u| format_bytes(u.0))),
+            cell(used.map(|u| format_bytes(u.1))),
+            cell(now.map(|n| n.2.to_string())),
+        );
+    }
+    out
+}
+
+pub fn render_devices(found: &Peripherals) -> String {
+    let mut out = String::new();
+    for s in &found.slow {
+        let why = s.hub.as_ref().map(|h| format!(" behind the hub {}", printable(h, 40))).unwrap_or_default();
+        let _ = writeln!(
+            out,
+            "Slow: {} can do {} but runs at {}{why}.",
+            printable(&s.name, 40),
+            link_speed(s.supports_mbps),
+            link_speed(s.speed_mbps)
+        );
+    }
+    if !found.usb.is_empty() || !found.thunderbolt.is_empty() {
+        let _ = writeln!(out, "{:<34} {:<12} {:>10} {:>10}  PLUGGED INTO", "DEVICE", "TYPE", "SUPPORTS", "SPEED");
+    }
+    for d in &found.thunderbolt {
+        let _ = writeln!(out, "{:<34} {:<12} {:>10} {:>10}  -", printable(&d.name, 34), "Thunderbolt", "-", "-");
+    }
+    for d in &found.usb {
+        let speed = |v: Option<f64>| v.map_or_else(|| "-".to_string(), link_speed);
+        let hub = d.parent.and_then(|p| found.usb.iter().find(|h| h.id == p));
+        let _ = writeln!(
+            out,
+            "{:<34} {:<12} {:>10} {:>10}  {}",
+            printable(&d.name, 34),
+            if d.hub { "USB hub" } else { "USB" },
+            speed(d.supports_mbps),
+            speed(d.speed_mbps),
+            hub.map_or_else(|| "this Mac".to_string(), |h| printable(&h.name, 34))
+        );
+    }
+    for a in &found.accessories {
+        let levels: Vec<String> = [("", a.percent), ("left ", a.left), ("right ", a.right), ("case ", a.case)]
+            .iter()
+            .filter_map(|(part, v)| v.map(|v| format!("{part}{v}%")))
+            .collect();
+        let _ = writeln!(out, "Battery: {}: {}", printable(&a.name, 40), levels.join(", "));
+    }
+    if out.is_empty() {
+        out.push_str("Nothing is connected that macOS reports.\n");
+    }
+    out
+}
+
 pub fn render_awake(found: &[macmetry_core::KeepingAwake], now_ms: u64) -> String {
     if found.is_empty() {
         return "Nothing is keeping this Mac awake.\n".to_string();
@@ -491,6 +620,7 @@ pub fn render_snapshot(s: &Snapshot, top_processes: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use macmetry_core::peripherals::UsbDevice;
     use macmetry_core::*;
 
     #[test]
@@ -658,5 +788,36 @@ mod tests {
     #[test]
     fn sensors_without_hardware_say_so() {
         assert!(render_sensors(&Sensors::default()).contains("no temperature or fan sensors"));
+    }
+
+    #[test]
+    fn network_apps_put_the_busiest_first_and_strip_control_characters() {
+        let speed =
+            |name: &str, rx: f64| AppSpeed { name: name.into(), is_app: true, rx_bps: rx, tx_bps: 0.0, connections: 1 };
+        let out = render_network_apps(Some(&[speed("Quiet", 0.0), speed("Busy\u{1b}[2J", 9000.0)]), None);
+        assert!(out.find("Busy").unwrap() < out.find("Quiet").unwrap(), "{out}");
+        assert!(!out.contains('\u{1b}'), "{out:?}");
+        assert!(render_network_apps(None, None).contains("No app is using"));
+    }
+
+    #[test]
+    fn devices_say_what_is_slow_and_what_holds_it_back() {
+        let usb = |id, name: &str, speed: f64, supports, hub, parent| UsbDevice {
+            id,
+            name: name.into(),
+            speed_mbps: Some(speed),
+            supports_mbps: supports,
+            hub,
+            parent,
+            ..Default::default()
+        };
+        let found = Peripherals::new(
+            vec![usb(1, "Old hub", 480.0, None, true, None), usb(2, "Stick", 480.0, Some(5000.0), false, Some(1))],
+            Vec::new(),
+            Vec::new(),
+        );
+        let out = render_devices(&found);
+        assert!(out.contains("Slow: Stick can do 5 Gb/s but runs at 480 Mb/s behind the hub Old hub."), "{out}");
+        assert!(render_devices(&Peripherals::default()).contains("Nothing is connected"));
     }
 }
