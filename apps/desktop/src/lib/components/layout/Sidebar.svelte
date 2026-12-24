@@ -63,6 +63,12 @@
   .item:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
   .item.on { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
   .item.on :global(svg) { color: var(--accent); }
+  /* All the views fit in the window as it first opens. */
+  @media (max-height: 860px) {
+    .item { padding-block: 4px; }
+    .group { padding: 6px 10px 2px; }
+    .mac { padding-bottom: 8px; }
+  }
   .foot { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
   .status { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--text-2); padding: 0 10px; flex-wrap: wrap; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent); }
