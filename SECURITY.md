@@ -35,7 +35,8 @@ ones are loaded with `dlopen` at run time, so a macOS update that changes them o
 them. macmetry never installs a helper. Only one feature needs administrator rights, the full disk trace below.
 
 **Programs macmetry runs.** To list displays it runs `/usr/sbin/system_profiler`, and to list local snapshots
-`/usr/bin/tmutil`, both with fixed arguments and only while their screen is open. To name who signed a program it asks
+`/usr/bin/tmutil`, both with fixed arguments and only while their screen is open. It runs `/usr/bin/shortcuts` only
+as described under *Shortcuts* below. To name who signed a program it asks
 macOS (the Security framework) to check the signature of the processes on screen.
 
 **Drive health.** The drives are asked for their SMART or NVMe health pages through the plug-ins macOS ships, without
@@ -65,6 +66,21 @@ change a fan speed or anything else.
 `hid`, and a few more) and every `unsafe` block carries a `SAFETY` comment, enforced by Clippy. CoreFoundation trees are
 converted with depth and size limits, and registry and routing-socket parsers skip anything truncated or impossible
 instead of trusting it.
+
+**Shortcuts.** An alert rule can name one of your Shortcuts; none does by default. The desktop app then runs
+`/usr/bin/shortcuts run <name>` when the alert fires, without asking again, and when you press its button. There is no
+shell; the name has to be one `shortcuts list` gives back and cannot start with a dash; nothing is fed to it; it is
+stopped after 60 seconds. A Shortcut can do whatever you made it do. A program running as you that edits macmetry's
+`settings.json` could name one of your Shortcuts there, though it could also run it itself. The command line and the
+MCP server cannot.
+
+**Crash reports.** To list crashes and kernel panics macmetry reads, in `DiagnosticReports` of your account and of the
+system, each report's date and its first line (at most 4 KB), which holds the kind and the program's name. Links are
+not followed. The rest of a report, which can hold paths and fragments of memory, is never read.
+
+**The health report.** Written only where you choose, as HTML with everything escaped and a policy that lets the page
+load and run nothing. It leaves out serial numbers, paths, addresses and account names, and does name apps and drive
+models.
 
 **Network.** macmetry makes **no network connections**. The desktop app's content security policy allows only the local
 IPC channel. There is no update check, no analytics and no crash reporting.
