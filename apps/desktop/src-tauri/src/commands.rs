@@ -8,11 +8,13 @@ use crate::shortcuts;
 use crate::state::{AppState, LivePoint};
 use macmetry_core::report::Report;
 use macmetry_core::series::{to_csv, to_json};
-use macmetry_core::{Diagnosis, Forecast, Happening, group_by_app};
+use macmetry_core::traffic::speeds;
+use macmetry_core::{AppSpeed, Connection, Diagnosis, Forecast, Happening, NetworkLink, group_by_app};
 use macmetry_core::{Drain, HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
-use macmetry_store::{AppAt, AppMeasure, PeriodStats};
+use macmetry_store::{AppAt, AppMeasure, NetworkUsage, PeriodStats};
 use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy, diagnose_now};
 use macmetry_sys::awake;
+use macmetry_sys::connection;
 use macmetry_sys::reports;
 use macmetry_sys::sampler::Capabilities;
 use macmetry_sys::space::{self, Snapshots};
@@ -420,6 +422,51 @@ pub fn silence_alert(state: State<AppState>, rule_id: String) {
 pub async fn network_latency(state: State<'_, AppState>) -> Result<Option<Latency>, String> {
     let enabled = state.shared.settings.read().network_probe;
     Ok(state.shared.prober.lock().run(enabled, network::latency))
+}
+
+/// What each app is moving over the network now, since the last call; `None` where macOS cannot say. The first call
+/// of a watch has no speeds yet.
+#[tauri::command]
+pub async fn network_apps(state: State<'_, AppState>) -> Result<Option<Vec<AppSpeed>>, String> {
+    let Some(monitor) = state.shared.net.lock().start() else { return Ok(None) };
+    let mut meter = state.shared.net_meter.lock();
+    let first = meter.is_none();
+    let (moved, elapsed) = meter.get_or_insert_default().read(&monitor).map_err(|e| e.to_string())?;
+    let elapsed = if first { 0 } else { u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX) };
+    Ok(Some(speeds(&moved, elapsed)))
+}
+
+/// The network screen closed: stop watching, unless the history needs it.
+#[tauri::command]
+pub fn stop_network(state: State<AppState>) {
+    *state.shared.net_meter.lock() = None;
+    let settings = state.shared.settings.read();
+    if !(settings.record_history && settings.record_apps) {
+        state.shared.net.lock().stop();
+    }
+}
+
+/// The connections one app has open. They name who it talks to, so they are only read when asked and never kept.
+#[tauri::command]
+pub async fn network_connections(state: State<'_, AppState>, name: String) -> Result<Vec<Connection>, String> {
+    let Some(monitor) = state.shared.net.lock().start() else { return Ok(Vec::new()) };
+    monitor.connections(&name).map_err(|e| e.to_string())
+}
+
+/// What each app moved today and this month.
+#[tauri::command]
+pub async fn network_usage(state: State<'_, AppState>) -> Result<NetworkUsage, String> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    match state.shared.store.lock().as_ref() {
+        Some(store) => store.network_usage(now, utc_offset_ms()).map_err(|e| e.to_string()),
+        None => Ok(NetworkUsage::default()),
+    }
+}
+
+/// How this Mac is connected.
+#[tauri::command]
+pub async fn network_link() -> Result<NetworkLink, String> {
+    connection::read().map_err(|e| e.to_string())
 }
 
 #[tauri::command]

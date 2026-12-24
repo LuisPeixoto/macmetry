@@ -368,6 +368,28 @@ export class MockBackend {
   }
   async clearHistory() {}
   async clearApps() {}
+  async networkApps() {
+    const wave = 1 + Math.sin(Date.now() / 4000) / 3;
+    const app = (name: string, rx: number, tx: number, connections: number) => ({ name, is_app: true, rx_bps: rx * MB * wave, tx_bps: tx * MB * wave, connections });
+    return [app("Zoom", 2.4, 0.31, 6), app("Docker", 1.2, 0.06, 3), app("Google Chrome", 0.18, 0.03, 42), app("Spotify", 0, 0, 2)];
+  }
+  async stopNetwork() {}
+  async networkConnections(name: string) {
+    return [{ protocol: "TCP", address: "203.0.113.10", port: 443 }, { protocol: "UDP", address: "2001:db8::5", port: 3478 }].slice(0, name ? 2 : 0);
+  }
+  async networkUsage() {
+    const today = Math.floor(Date.now() / 86400_000);
+    const app = (name: string, day: number, month: number) => ({ name, is_app: true, today_rx: day * 1e9, today_tx: day * 1e8, month_rx: month * 1e9, month_tx: month * 1e8 });
+    return { since_day: today - 6, month_day: today - 23, apps: [app("Google Chrome", 1.1, 46), app("Docker", 1.6, 31), app("Zoom", 1, 8), app("Dropbox", 0.3, 11), app("Spotify", 0.17, 5)] };
+  }
+  async networkLink() {
+    const wifi = this.profile === "m3";
+    return {
+      interface: "en0", kind: wifi ? "wifi" as const : "ethernet" as const, link_bps: wifi ? 866e6 : 1e9, router: "192.168.0.1", dns: ["1.1.1.1", "8.8.8.8"], vpn: wifi ? ["utun4"] : [],
+      wifi: wifi ? { rssi_dbm: -58, noise_dbm: -92, channel: 149, band_ghz: 5, width_mhz: 80, rate_mbps: 780 } : null,
+    };
+  }
+  async networkLatency() { return this.settings.network_probe ? { router_ms: 3.1, dns_ms: 9.4 } : null; }
   async exportHistory(): Promise<string | null> { return "~/Downloads/macmetry-history.csv"; }
   async getSettings() { return this.settings; }
   async setSettings(s: Settings) { this.settings = s; return s; }
