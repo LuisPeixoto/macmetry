@@ -252,6 +252,33 @@ pub fn render_leftovers(app: &macmetry_disk::InstalledApp, found: &[macmetry_dis
     out
 }
 
+pub fn render_startup(items: &[macmetry_sys::startup::StartupItem]) -> String {
+    use macmetry_sys::startup::StartupKind;
+    if items.is_empty() {
+        return "Nothing opens with this Mac that macmetry can see.\n".to_string();
+    }
+    let mut out = format!("{:<40} {:<11} {:<8} {:>10}  {}\n", "ITEM", "KIND", "STATE", "MEMORY", "DEVELOPER");
+    for i in items {
+        let name: String = i.name.chars().take(40).collect();
+        let kind = match i.kind {
+            StartupKind::LoginItem => "login item",
+            StartupKind::Agent => "agent",
+            StartupKind::Daemon => "daemon",
+        };
+        let state = if i.enabled {
+            "on"
+        } else if i.blocked {
+            "off (you)"
+        } else {
+            "off"
+        };
+        let memory = i.memory_bytes.map_or("-".to_string(), format_bytes);
+        let developer = i.developer.as_deref().unwrap_or("-");
+        let _ = writeln!(out, "{name:<40} {kind:<11} {state:<8} {memory:>10}  {developer}");
+    }
+    out
+}
+
 const NO_APPS: &str = "No apps recorded in this range. The app or `macmetry record` must have been running.\n";
 
 pub fn render_app_totals(totals: &[macmetry_store::AppTotal]) -> String {

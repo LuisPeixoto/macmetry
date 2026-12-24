@@ -19,6 +19,7 @@ mod settings;
 mod shortcuts;
 mod signals;
 mod signatures;
+mod startup;
 mod state;
 mod title;
 mod tray;
@@ -100,6 +101,9 @@ pub fn run() {
             graphics::gpu_processes,
             graphics::connected_displays,
             apps::apps_installed,
+            startup::startup_list,
+            startup::startup_set,
+            startup::startup_open_settings,
             apps::apps_size,
             apps::apps_leftovers,
             apps::apps_plan,

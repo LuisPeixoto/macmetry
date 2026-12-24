@@ -118,6 +118,16 @@ pub fn run_command(command: Command) -> Result<()> {
                 Ok(())
             }
         }
+        Command::Startup { json } => {
+            let home = std::env::var_os("HOME").map(std::path::PathBuf::from).context("HOME is not set")?;
+            let items = macmetry_sys::startup::startup_items(&home);
+            if json {
+                print_json(&items)
+            } else {
+                print!("{}", render_startup(&items));
+                Ok(())
+            }
+        }
         Command::Apps { command: AppsCommand::Installed { sizes, leftovers: of, json } } => {
             installed_apps(sizes, of.as_deref(), json)
         }
