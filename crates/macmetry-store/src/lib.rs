@@ -21,6 +21,7 @@ mod battery;
 mod drives;
 mod energy;
 mod error;
+mod events;
 mod normal;
 mod paths;
 
@@ -132,6 +133,7 @@ impl Store {
              ) WITHOUT ROWID;",
         )?;
         self.conn.execute_batch(drives::SCHEMA)?;
+        self.conn.execute_batch(events::SCHEMA)?;
         self.conn.execute_batch(battery::SCHEMA)?;
         self.migrate_apps()?;
         let existing: HashSet<String> = self
@@ -223,6 +225,7 @@ impl Store {
             "DELETE FROM sleeps WHERE end < ?1",
             [now_ms.saturating_sub(battery::SLEEP_RETENTION_MS) as i64],
         )?;
+        self.prune_events(now_ms)?;
         self.conn.execute("DELETE FROM app_usage WHERE slot < ?1", [now_ms.saturating_sub(APP_RETENTION_MS) as i64])?;
         Ok(result)
     }
@@ -297,7 +300,7 @@ impl Store {
         self.conn
             .execute_batch("DELETE FROM raw; DELETE FROM minutes; DELETE FROM meta WHERE key = 'aggregated_to';")?;
         self.conn.execute_batch(
-            "DELETE FROM drive_days; DELETE FROM app_usage; DELETE FROM battery_days; DELETE FROM sleeps;",
+            "DELETE FROM drive_days; DELETE FROM app_usage; DELETE FROM battery_days; DELETE FROM sleeps; DELETE FROM events;",
         )?;
         // Hand the freed pages back to the file system so the history really shrinks.
         self.conn.execute_batch("VACUUM;")?;
