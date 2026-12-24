@@ -337,6 +337,9 @@ impl Store {
         if self.has_apps()? {
             self.conn.execute_batch("DELETE FROM app_usage;")?;
         }
+        if self.has_table("app_network")? {
+            self.conn.execute_batch("DELETE FROM app_network;")?;
+        }
         Ok(())
     }
 }

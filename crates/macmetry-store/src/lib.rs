@@ -25,6 +25,7 @@ mod energy;
 mod error;
 mod events;
 mod forecast;
+mod net_usage;
 mod normal;
 mod paths;
 mod timeline;
@@ -36,6 +37,7 @@ pub use diagnose::diagnose_now;
 pub use drives::DRIVE_RETENTION_DAYS;
 pub use energy::{DayEnergy, ENERGY_RETENTION_MS, EnergyBasis, EnergyReport, MAX_REPORT_DAYS, ReportDay};
 pub use error::{Result, StoreError};
+pub use net_usage::{AppNetwork, NETWORK_RETENTION_DAYS, NetworkUsage};
 pub use paths::{HOME_ENV, app_recording_allowed, data_dir, energy_price, history_path, scans_path, settings_path};
 
 use macmetry_core::{Metric, Point, Series, Snapshot};
@@ -141,6 +143,7 @@ impl Store {
         self.conn.execute_batch(drives::SCHEMA)?;
         self.conn.execute_batch(events::SCHEMA)?;
         self.conn.execute_batch(battery::SCHEMA)?;
+        self.conn.execute_batch(net_usage::SCHEMA)?;
         self.migrate_apps()?;
         let existing: HashSet<String> = self
             .conn
@@ -232,6 +235,7 @@ impl Store {
             [now_ms.saturating_sub(battery::SLEEP_RETENTION_MS) as i64],
         )?;
         self.prune_events(now_ms)?;
+        self.prune_network(now_ms)?;
         self.conn.execute("DELETE FROM app_usage WHERE slot < ?1", [now_ms.saturating_sub(APP_RETENTION_MS) as i64])?;
         Ok(result)
     }
@@ -306,7 +310,8 @@ impl Store {
         self.conn
             .execute_batch("DELETE FROM raw; DELETE FROM minutes; DELETE FROM meta WHERE key = 'aggregated_to';")?;
         self.conn.execute_batch(
-            "DELETE FROM drive_days; DELETE FROM app_usage; DELETE FROM battery_days; DELETE FROM sleeps; DELETE FROM events;",
+            "DELETE FROM drive_days; DELETE FROM app_usage; DELETE FROM battery_days; DELETE FROM sleeps; DELETE FROM events;
+             DELETE FROM app_network;",
         )?;
         // Hand the freed pages back to the file system so the history really shrinks.
         self.conn.execute_batch("VACUUM;")?;
