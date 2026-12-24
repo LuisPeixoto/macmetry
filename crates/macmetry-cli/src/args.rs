@@ -211,6 +211,14 @@ pub enum Command {
         #[arg(long, default_value_t = 1.0, value_parser = parse_interval)]
         interval: f64,
     },
+    /// Serve the readings to Prometheus at /metrics. Press Ctrl-C to stop.
+    Serve {
+        #[arg(long, default_value_t = 9464, value_parser = clap::value_parser!(u16).range(1024..))]
+        port: u16,
+        /// Let other machines read it. Needs a token in the MACMETRY_TOKEN environment variable.
+        #[arg(long)]
+        network: bool,
+    },
     /// List the metric keys that history and export understand.
     Metrics,
     /// What fills a disk, and who is using it. Everything here only reads.

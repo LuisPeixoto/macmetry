@@ -61,6 +61,39 @@ fn installed_apps(sizes: bool, leftovers_of: Option<&str>, json: bool) -> Result
     Ok(())
 }
 
+/// Answers Prometheus with the latest reading until interrupted.
+fn serve(port: u16, network: bool) -> Result<()> {
+    use macmetry_core::exposition::{Machine, prometheus};
+    // From the environment, so that it does not show in the list of processes.
+    let token = std::env::var("MACMETRY_TOKEN").ok().filter(|t| !t.is_empty());
+    if network && token.as_ref().is_none_or(|t| t.len() < 16) {
+        bail!("To open it to the network, put a token of at least 16 characters in MACMETRY_TOKEN.");
+    }
+    let mut sampler = Sampler::new();
+    let system = sampler.system().clone();
+    let machine = Machine {
+        name: system.model.clone(),
+        model: system.model,
+        os_version: system.os_version,
+        version: env!("CARGO_PKG_VERSION").to_string(),
+    };
+    let latest = Arc::new(std::sync::Mutex::new(None::<Snapshot>));
+    let shown = latest.clone();
+    let listen = macmetry_fleet::Listen { port, network, token };
+    let server = macmetry_fleet::MetricsServer::start(listen, move || {
+        prometheus(&machine, shown.lock().ok().and_then(|s| s.clone()).as_ref())
+    })?;
+    let where_ = if network { "on every address" } else { "for this Mac only" };
+    println!("Serving http://localhost:{}/metrics {where_}. Press Ctrl-C to stop.", server.port());
+    loop {
+        let snapshot = sampler.sample(SampleOptions { processes: false, ..Default::default() });
+        if let Ok(mut held) = latest.lock() {
+            *held = Some(snapshot);
+        }
+        std::thread::sleep(Duration::from_secs(5));
+    }
+}
+
 /// Starts the collectors, waits, and measures. Rates are meaningless without the wait.
 fn measure(wait: Duration, processes: usize) -> (Sampler, Snapshot) {
     let mut sampler = Sampler::new();
@@ -263,6 +296,7 @@ pub fn run_command(command: Command) -> Result<()> {
             write_output(output.as_deref(), &text, force)
         }
         Command::Record { interval } => record(interval),
+        Command::Serve { port, network } => serve(port, network),
         Command::Disk { command } => crate::disk::run_disk(command),
         Command::Mcp { allow_disk_paths } => {
             // Standard output belongs to the protocol from here on, so nothing else may print to it.

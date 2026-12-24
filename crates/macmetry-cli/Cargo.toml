@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 macmetry-core.workspace = true
 macmetry-disk.workspace = true
+macmetry-fleet = { path = "../macmetry-fleet" }
 macmetry-mcp.workspace = true
 macmetry-store.workspace = true
 macmetry-sys.workspace = true
