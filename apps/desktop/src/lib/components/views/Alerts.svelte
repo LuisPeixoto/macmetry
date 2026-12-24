@@ -108,11 +108,12 @@
     {#if error}<p class="msg">{error}</p>{/if}
 
     {#each active as a (a.rule_id)}
+      {@const rule = rules.find((r) => r.id === a.rule_id)}
       <section class="active" role="alert">
         <Icon name="alerts" size={22} />
         <div class="what">
           <b>{t("alerts.active_for", { name: titled(a.rule_id, a.name), time: fmt.clock(a.at_ms, false) })}</b>
-          <span class="sub">{a.message}{a.app ? ` · ${t("alerts.because", { app: a.app })}` : ""}</span>
+          <span class="sub">{rule ? describe(rule) : a.message}{a.app ? ` · ${t("alerts.because", { app: a.app })}` : ""}</span>
           <div class="buttons">
             {#if a.app && pidsOf(a.app).length}<Quit pids={pidsOf(a.app)} name={a.app} app={live.processes.some((p) => p.app === a.app)} />{/if}
             <Button onclick={() => silence(a.rule_id)}>{t("alerts.silence")}</Button>
