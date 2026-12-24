@@ -2,6 +2,7 @@
 //! database and the alert engine.
 
 use crate::engine::AlertPayload;
+use crate::network::Prober;
 use crate::settings::{self, Settings};
 use macmetry_core::alerts::Engine;
 use macmetry_core::{CoreHeat, Metric, ProcessSample, Ring, Snapshot, SystemInfo};
@@ -76,6 +77,7 @@ pub struct Shared {
     pub active: Mutex<HashMap<String, AlertPayload>>,
     /// Watches what each app moves over the network, while something needs it.
     pub net: Mutex<NetWatch>,
+    pub prober: Mutex<Prober>,
     pub stop: AtomicBool,
     /// Set while a screen that lists every process is open.
     pub all_processes: AtomicBool,
@@ -113,6 +115,7 @@ impl AppState {
             settings_path,
             store: Mutex::new(store),
             net: Mutex::new(NetWatch::default()),
+            prober: Mutex::new(Prober::default()),
             stop: AtomicBool::new(false),
             all_processes: AtomicBool::new(false),
         });
