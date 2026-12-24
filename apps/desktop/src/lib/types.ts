@@ -259,6 +259,8 @@ export interface PeriodStats {
   crashes: number; panics: number;
 }
 
+export interface Forecast { kind: "disk_full" | "battery_worn"; days: number; from_days: number }
+
 export interface KeepingAwake {
   app: string;
   is_app: boolean;

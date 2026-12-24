@@ -11,7 +11,7 @@
   import { nav } from "../../stores/nav.svelte.ts";
   import { watchAllProcesses } from "../../stores/processes.ts";
   import { settings } from "../../stores/settings.svelte.ts";
-  import type { Evidence, Finding } from "../../types.ts";
+  import type { DriveReport, Evidence, Finding, Forecast } from "../../types.ts";
   import LineChart from "../charts/LineChart.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
   import Quit from "../processes/Quit.svelte";
@@ -35,7 +35,14 @@
     } catch { chart = null; }
   }
 
+  let forecasts = $state.raw<Forecast[]>([]);
+  let drives = $state.raw<DriveReport[]>([]);
+
   onMount(() => {
+    void getBackend().then(async (b) => {
+      forecasts = await b.forecasts();
+      drives = await b.driveHealth();
+    }).catch(() => {});
     const stops = [watchDiagnosis(), watchAllProcesses()];
     void loadChart();
     const timer = setInterval(() => void loadChart(), 60_000);
@@ -56,6 +63,13 @@
     const unit = live.info?.metrics.find((m) => m.key === e.metric)?.unit ?? "percent";
     return fmt.value(unit, value);
   }
+  /** A span a person can picture: days, then months, then years. */
+  const span = (days: number) =>
+    days < 60 ? t("forecast.days", { n: Math.max(1, Math.round(days)) }) : days < 730 ? t("forecast.months", { n: Math.round(days / 30) }) : t("forecast.years", { n: Math.round(days / 365) });
+  const predictions = $derived([
+    ...forecasts.map((f) => ({ key: f.kind, text: t(`forecast.${f.kind}`, { time: span(f.days) }), note: t("forecast.from", { n: f.from_days }) })),
+    ...drives.flatMap((d) => (d.lifetime?.days_left != null ? [{ key: d.id, text: t("forecast.drive", { name: d.model, time: span(d.lifetime.days_left) }), note: t("forecast.drive_note") }] : [])),
+  ]);
   const ignore = (f: Finding) => (ignored = [...ignored, findingId(f)]);
 </script>
 
@@ -123,6 +137,17 @@
           </Card>
         {/if}
       </div>
+
+      {#if predictions.length}
+        <Card title={t("forecast.title")}>
+          <dl>
+            {#each predictions as p (p.key)}
+              <div><dt>{p.text}</dt><dd class="muted">{p.note}</dd></div>
+            {/each}
+          </dl>
+          <p class="muted">{t("forecast.caveat")}</p>
+        </Card>
+      {/if}
     {/if}
   </div>
 </div>
