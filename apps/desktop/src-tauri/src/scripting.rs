@@ -130,9 +130,10 @@ fn answer(app: &AppHandle, event: u32) -> Option<Answer> {
     reading(event, snapshot.as_ref()).map(Answer::Number)
 }
 
+/// Numbers are declared `any` in the dictionary, to allow `missing value`, and there only a descriptor gets through.
 fn object(answer: Answer) -> Retained<AnyObject> {
     match answer {
-        Answer::Number(Some(value)) => NSNumber::numberWithDouble(value).into_super().into_super().into(),
+        Answer::Number(Some(value)) => NSAppleEventDescriptor::descriptorWithDouble(value).into_super().into(),
         Answer::Number(None) => NSAppleEventDescriptor::descriptorWithTypeCode(MISSING).into_super().into(),
         Answer::Text(text) => NSString::from_str(&text).into_super().into(),
         Answer::Flag(flag) => NSNumber::numberWithBool(flag).into_super().into_super().into(),
