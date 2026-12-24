@@ -6,7 +6,7 @@ use crate::shortcuts;
 use crate::signals;
 use crate::state::{LivePoint, Shared};
 use crate::title::{menu_bar_parts, menu_bar_title};
-use crate::tray::{self, Readings};
+use crate::tray::{self, Bar, Readings};
 use macmetry_core::alerts::{EventKind, Rule, culprit};
 use macmetry_core::apps::AppReading;
 use macmetry_core::{AppGroup, Snapshot};
@@ -64,22 +64,47 @@ fn notice(alert: &AlertPayload) -> String {
     }
 }
 
-/// Plain text, unless one of the readings on show has a chart chosen for it.
-fn readings(snapshot: &Snapshot, items: &[String], charts: &[String], history: &[LivePoint]) -> Readings {
-    let parts = menu_bar_parts(snapshot, items);
-    let charted = |item: &str| CHART_ITEMS.contains(&item) && charts.iter().any(|c| c == item);
-    let title = menu_bar_title(&parts);
-    if title.is_empty() {
-        return Readings::Nothing;
+/// What goes in the menu bar: plain text, or a picture for what has a chart chosen; together or one item each.
+fn menu_bar(snapshot: &Snapshot, settings: &MenuSettings, history: &[LivePoint]) -> Bar {
+    if !settings.enabled {
+        return Bar::default();
     }
-    if !parts.iter().any(|(item, _)| charted(item)) {
-        return Readings::Text(title);
+    let parts = menu_bar_parts(snapshot, &settings.items);
+    let charted = |item: &str| CHART_ITEMS.contains(&item) && settings.charts.iter().any(|c| c == item);
+    let readings = |parts: &[(&str, String)]| {
+        let title = menu_bar_title(parts);
+        if title.is_empty() {
+            Readings::Nothing
+        } else if !parts.iter().any(|(item, _)| charted(item)) {
+            Readings::Text(title)
+        } else {
+            let segments = parts
+                .iter()
+                .map(|(item, text)| Segment {
+                    text: text.clone(),
+                    bars: charted(item).then(|| menu_image::bars(item, history)),
+                })
+                .collect();
+            Readings::Picture { segments, spoken: title }
+        }
+    };
+    if !settings.split {
+        return Bar { main: readings(&parts), ..Default::default() };
     }
-    let segments = parts
-        .into_iter()
-        .map(|(item, text)| Segment { text, bars: charted(item).then(|| menu_image::bars(item, history)) })
-        .collect();
-    Readings::Picture { segments, spoken: title }
+    Bar {
+        main: Readings::Nothing,
+        split: parts.iter().map(|part| (part.0.to_string(), readings(std::slice::from_ref(part)))).collect(),
+        order: settings.items.join(","),
+    }
+}
+
+/// The menu bar choices, copied out so the settings are not held while drawing.
+#[derive(Default)]
+struct MenuSettings {
+    enabled: bool,
+    split: bool,
+    items: Vec<String>,
+    charts: Vec<String>,
 }
 
 fn any_window_visible(app: &AppHandle) -> bool {
@@ -89,7 +114,7 @@ fn any_window_visible(app: &AppHandle) -> bool {
 pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
     let spawned = std::thread::Builder::new().name("macmetry-sampler".into()).spawn(move || {
         let (mut tick, mut last_maintenance) = (0u64, 0u64);
-        let mut shown = Readings::default();
+        let mut shown = Bar::default();
         // Present only while apps are being recorded, so turning it off stops reading them for this.
         let mut apps: Option<AppRecorder> = None;
         let mut traffic: Option<TrafficRecorder> = None;
@@ -107,15 +132,18 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                 }
                 std::thread::sleep((next - Instant::now()).min(Duration::from_millis(50)));
             }
-            let (interval, record, record_apps, menu_bar, items, charts, notifications) = {
+            let (interval, record, record_apps, menu, notifications) = {
                 let s = shared.settings.read();
                 (
                     s.interval_ms,
                     s.record_history,
                     s.record_history && s.record_apps,
-                    s.menu_bar_enabled,
-                    s.menu_bar_items.clone(),
-                    s.menu_bar_charts.clone(),
+                    MenuSettings {
+                        enabled: s.menu_bar_enabled,
+                        split: s.menu_bar_split,
+                        items: s.menu_bar_items.clone(),
+                        charts: s.menu_bar_charts.clone(),
+                    },
                     s.notifications,
                 )
             };
@@ -262,20 +290,15 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
             if visible {
                 let _ = app.emit("snapshot", &snapshot);
             }
-            let next_readings = if !menu_bar {
-                Readings::Nothing
+            let history: Vec<LivePoint> = if menu.charts.is_empty() {
+                Vec::new()
             } else {
-                let history: Vec<LivePoint> = if charts.is_empty() {
-                    Vec::new()
-                } else {
-                    let live = shared.live.lock();
-                    let mut latest: Vec<LivePoint> = live.iter().rev().take(menu_image::BARS).cloned().collect();
-                    latest.reverse();
-                    latest
-                };
-                readings(&snapshot, &items, &charts, &history)
+                let live = shared.live.lock();
+                let mut latest: Vec<LivePoint> = live.iter().rev().take(menu_image::BARS).cloned().collect();
+                latest.reverse();
+                latest
             };
-            tray::show_readings(&app, &mut shown, next_readings);
+            tray::show(&app, &mut shown, menu_bar(&snapshot, &menu, &history));
             next += Duration::from_millis(u64::from(interval));
             // After a long pause (sleep, a stalled disk) do not try to catch up with a burst of readings.
             next = next.max(Instant::now());
@@ -289,18 +312,47 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macmetry_core::CpuUsage;
+    use macmetry_core::{CpuUsage, Memory};
 
-    fn one(item: &str) -> Vec<String> {
-        vec![item.to_string()]
+    fn list(items: &[&str]) -> Vec<String> {
+        items.iter().map(|i| i.to_string()).collect()
+    }
+
+    fn chosen(items: &[&str], charts: &[&str], split: bool) -> MenuSettings {
+        MenuSettings { enabled: true, split, items: list(items), charts: list(charts) }
+    }
+
+    fn snapshot() -> Snapshot {
+        Snapshot {
+            cpu: Some(CpuUsage { total_pct: 5.0, ..Default::default() }),
+            memory: Some(Memory { total: 100, used: 40, ..Default::default() }),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn a_picture_only_when_a_reading_on_show_has_a_chart() {
-        let cpu = Snapshot { cpu: Some(CpuUsage { total_pct: 5.0, ..Default::default() }), ..Default::default() };
-        assert_eq!(readings(&cpu, &one("cpu"), &[], &[]), Readings::Text("CPU 5%".into()));
-        assert_eq!(readings(&cpu, &one("cpu"), &one("memory"), &[]), Readings::Text("CPU 5%".into()));
-        assert!(matches!(readings(&cpu, &one("cpu"), &one("cpu"), &[]), Readings::Picture { .. }));
-        assert_eq!(readings(&Snapshot::default(), &one("cpu"), &one("cpu"), &[]), Readings::Nothing);
+        let main = |settings| menu_bar(&snapshot(), &settings, &[]).main;
+        assert_eq!(main(chosen(&["cpu"], &[], false)), Readings::Text("CPU 5%".into()));
+        assert_eq!(main(chosen(&["cpu"], &["memory"], false)), Readings::Text("CPU 5%".into()));
+        assert!(matches!(main(chosen(&["cpu"], &["cpu"], false)), Readings::Picture { .. }));
+        assert_eq!(menu_bar(&Snapshot::default(), &chosen(&["cpu"], &["cpu"], false), &[]), Bar::default());
+    }
+
+    #[test]
+    fn apart_each_reading_is_its_own_item_and_only_what_the_mac_has() {
+        let bar = menu_bar(&snapshot(), &chosen(&["memory", "gpu", "cpu"], &["cpu"], true), &[]);
+        assert_eq!(bar.main, Readings::Nothing, "the mark stays alone");
+        let items: Vec<&str> = bar.split.iter().map(|s| s.0.as_str()).collect();
+        assert_eq!(items, ["memory", "cpu"]);
+        assert_eq!(bar.split[0].1, Readings::Text("MEM 40%".into()));
+        assert!(matches!(&bar.split[1].1, Readings::Picture { segments, .. } if segments.len() == 1));
+        assert_eq!(bar.order, "memory,gpu,cpu");
+    }
+
+    #[test]
+    fn a_hidden_menu_bar_has_nothing_in_it() {
+        let off = MenuSettings { enabled: false, ..chosen(&["cpu"], &[], true) };
+        assert_eq!(menu_bar(&snapshot(), &off, &[]), Bar::default());
     }
 }

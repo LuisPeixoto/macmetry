@@ -307,6 +307,7 @@ export interface Settings {
   menu_bar_enabled: boolean;
   menu_bar_items: string[];
   menu_bar_charts: string[];
+  menu_bar_split: boolean;
   hide_dock_icon: boolean;
   keep_running: boolean;
   notifications: boolean;

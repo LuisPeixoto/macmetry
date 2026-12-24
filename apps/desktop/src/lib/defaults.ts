@@ -12,6 +12,7 @@ export function defaultSettings(): Settings {
     menu_bar_enabled: true,
     menu_bar_items: ["cpu", "temp"],
     menu_bar_charts: [],
+    menu_bar_split: false,
     hide_dock_icon: false,
     keep_running: true,
     notifications: true,

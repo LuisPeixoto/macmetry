@@ -32,6 +32,8 @@ pub struct Settings {
     pub menu_bar_items: Vec<String>,
     /// Which of those carry a small chart (see [`CHART_ITEMS`]). With none, the menu bar is plain text.
     pub menu_bar_charts: Vec<String>,
+    /// Give each reading a menu bar item of its own.
+    pub menu_bar_split: bool,
     /// Hide the Dock icon and live only in the menu bar.
     pub hide_dock_icon: bool,
     /// Closing the window keeps macmetry running (recording and alerting) in the menu bar.
@@ -77,6 +79,7 @@ impl Default for Settings {
             menu_bar_enabled: true,
             menu_bar_items: vec!["cpu".into(), "temp".into()],
             menu_bar_charts: Vec::new(),
+            menu_bar_split: false,
             hide_dock_icon: false,
             keep_running: true,
             notifications: true,
@@ -197,7 +200,7 @@ mod tests {
         let old: Settings = serde_json::from_str(r#"{"menu_bar_items":["memory","cpu","gpu","temp"]}"#).unwrap();
         let old = old.validated().unwrap();
         assert_eq!(old.menu_bar_items, ["memory", "cpu", "gpu", "temp"]);
-        assert!(old.menu_bar_charts.is_empty(), "no chart appears on its own");
+        assert!(old.menu_bar_charts.is_empty() && !old.menu_bar_split, "no chart or new item appears on its own");
     }
 
     #[test]

@@ -84,8 +84,8 @@ fn attributes() -> Retained<NSDictionary<NSString, AnyObject>> {
     NSDictionary::from_slices(&keys, &values)
 }
 
-/// The app's mark and the segments as RGBA pixels, with the width and height.
-pub fn draw(icon_png: &[u8], segments: &[Segment]) -> Option<(Vec<u8>, u32, u32)> {
+/// The segments, after the app's mark when one is given, as RGBA pixels with the width and height.
+pub fn draw(icon_png: Option<&[u8]>, segments: &[Segment]) -> Option<(Vec<u8>, u32, u32)> {
     autoreleasepool(|_| {
         let attributes = attributes();
         let texts: Vec<(Retained<NSString>, NSSize)> = segments
@@ -98,9 +98,15 @@ pub fn draw(icon_png: &[u8], segments: &[Segment]) -> Option<(Vec<u8>, u32, u32)
             })
             .collect();
 
-        let mut width = HEIGHT;
+        let mark = if icon_png.is_some() { HEIGHT } else { 0.0 };
+        let lead = |i: usize| match i {
+            0 if icon_png.is_some() => ICON_GAP,
+            0 => 0.0,
+            _ => SEGMENT_GAP,
+        };
+        let mut width = mark;
         for (i, (segment, (_, size))) in segments.iter().zip(&texts).enumerate() {
-            width += if i == 0 { ICON_GAP } else { SEGMENT_GAP } + size.width.ceil();
+            width += lead(i) + size.width.ceil();
             if segment.bars.is_some() {
                 width += CHART_LEAD + CHART_WIDTH;
             }
@@ -121,13 +127,15 @@ pub fn draw(icon_png: &[u8], segments: &[Segment]) -> Option<(Vec<u8>, u32, u32)
         NSGraphicsContext::saveGraphicsState_class();
         NSGraphicsContext::setCurrentContext(Some(&context));
 
-        if let Some(icon) = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(icon_png)) {
+        if let Some(png) = icon_png
+            && let Some(icon) = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(png))
+        {
             icon.drawInRect(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(HEIGHT, HEIGHT)));
         }
         let black = NSColor::blackColor();
-        let mut x = HEIGHT;
+        let mut x = mark;
         for (i, (segment, (text, size))) in segments.iter().zip(&texts).enumerate() {
-            x += if i == 0 { ICON_GAP } else { SEGMENT_GAP };
+            x += lead(i);
             let y = ((HEIGHT - size.height) / 2.0).round();
             // SAFETY: the same attributes the text was measured with.
             unsafe { text.drawAtPoint_withAttributes(NSPoint::new(x, y), Some(&attributes)) };
@@ -206,13 +214,15 @@ mod tests {
     fn draws_at_menu_bar_height_and_grows_with_what_is_chosen() {
         let text = Segment { text: "CPU 62%".into(), bars: None };
         let chart = Segment { text: "CPU 62%".into(), bars: Some(vec![Some(22); BARS]) };
-        let (plain, narrow, high) = draw(ICON, std::slice::from_ref(&text)).expect("drawn");
-        let (with_chart, wide, _) = draw(ICON, std::slice::from_ref(&chart)).expect("drawn");
+        let (plain, narrow, high) = draw(Some(ICON), std::slice::from_ref(&text)).expect("drawn");
+        let (with_chart, wide, _) = draw(Some(ICON), std::slice::from_ref(&chart)).expect("drawn");
         assert_eq!(high, 36);
         assert_eq!(plain.len(), (narrow * high * 4) as usize);
         assert_eq!(wide - narrow, ((CHART_LEAD + CHART_WIDTH) * SCALE) as u32);
         // Eight full bars of 4 by 22 pixels.
         assert!(inked(&with_chart) >= inked(&plain) + BARS * 4 * 22 - 8, "the bars are there");
+        let (_, alone, _) = draw(None, std::slice::from_ref(&text)).expect("drawn");
+        assert_eq!(narrow - alone, ((HEIGHT + ICON_GAP) * SCALE) as u32, "a reading of its own carries no mark");
         assert!(
             with_chart.as_chunks::<4>().0.iter().all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0),
             "a template is one colour"
