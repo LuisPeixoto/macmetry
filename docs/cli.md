@@ -17,6 +17,10 @@ macmetry <command> [options]
 | `battery` | Charge, health, capacity, cycles, cells and power |
 | `energy` | kWh per day and its cost, from the history |
 | `awake` | What keeps the Mac or its display awake |
+| `why` | Why the Mac may be slow now, with the evidence |
+| `events` | What happened: restarts, sleeps, heat, alerts, crashes, spikes |
+| `compare` | The last days beside the ones before |
+| `report` | A health report as an HTML page |
 | `history` | A chart of one metric from the recorded history |
 | `export` | Write recorded history to a CSV or JSON file |
 | `record` | Record the history from the terminal, without the app |
@@ -76,6 +80,17 @@ macmetry awake               # apps holding off sleep, and their reasons
 
 `energy` reads the history, and costs the days when a price was set in the app. See [Energy and battery](energy.md).
 `top` shows a `POWER` column and `apps history` an `ENERGY` column where the Mac counts them for each process.
+
+## why, events, compare and report
+
+```sh
+macmetry why                        # what may be slowing the Mac, and the evidence
+macmetry events --since 7d          # what happened
+macmetry compare --days 7           # the last week beside the one before
+macmetry report -o report.html      # add --force to replace a file
+```
+
+`why`, `events` and `compare` take `--json`. See [Why is my Mac slow?](diagnosis.md) and [Timeline](timeline.md).
 
 ## disk
 
