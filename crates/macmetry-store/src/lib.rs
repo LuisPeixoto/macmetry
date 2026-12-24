@@ -18,6 +18,7 @@
 
 mod apps;
 mod battery;
+mod compare;
 mod diagnose;
 mod drives;
 mod energy;
@@ -29,6 +30,7 @@ mod timeline;
 
 pub use apps::{APP_RETENTION_MS, AppAt, AppEnergy, AppGrowth, AppMeasure, AppPoint, AppTotal, DayBytes, SLOT_MS};
 pub use battery::{BATTERY_RETENTION_DAYS, BatteryDay};
+pub use compare::PeriodStats;
 pub use diagnose::diagnose_now;
 pub use drives::DRIVE_RETENTION_DAYS;
 pub use energy::{DayEnergy, ENERGY_RETENTION_MS, EnergyBasis, EnergyReport, MAX_REPORT_DAYS, ReportDay};

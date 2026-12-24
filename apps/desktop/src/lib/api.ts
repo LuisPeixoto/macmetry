@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -44,6 +44,8 @@ export interface Backend {
   /** The apps that used the most energy; empty where the Mac does not count it. */
   appEnergy(fromMs: number, toMs: number): Promise<AppEnergy[]>;
   keepingAwake(): Promise<KeepingAwake[]>;
+  /** The last `days` days beside the `days` before them, the earlier first. */
+  compare(days: number): Promise<PeriodStats[]>;
   /** What happened between two times, oldest first. */
   timeline(fromMs: number, toMs: number): Promise<Happening[]>;
   /** Who was heaviest around one moment; empty when apps were not recorded then. */
@@ -99,6 +101,7 @@ async function tauriBackend(): Promise<Backend> {
     keepingAwake: () => invoke("keeping_awake"),
     diagnose: () => invoke("diagnose"),
     timeline: (fromMs, toMs) => invoke("timeline", { fromMs, toMs }),
+    compare: (days) => invoke("compare", { days }),
     appsAt: (tsMs, measure) => invoke("apps_at", { tsMs, measure }),
     usual: (metric, times) => invoke("usual", { metric, times }),
     batteryHistory: () => invoke("battery_history"),

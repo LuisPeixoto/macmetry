@@ -103,19 +103,23 @@ impl Store {
 
     /// How fast the battery has been going down over the last week.
     pub fn battery_drain(&self, now_ms: u64) -> Result<Drain> {
-        let from = now_ms.saturating_sub(DRAIN_RANGE_MS);
+        self.drain_between(now_ms.saturating_sub(DRAIN_RANGE_MS), i64::MAX as u64)
+    }
+
+    pub(crate) fn drain_between(&self, from: u64, to: u64) -> Result<Drain> {
         let mut statement = self.conn.prepare(
             "SELECT p.ts, p.avg, a.avg, s.avg FROM minutes p
              JOIN minutes a ON a.ts = p.ts AND a.metric = ?2
              LEFT JOIN minutes s ON s.ts = p.ts AND s.metric = ?3
-             WHERE p.metric = ?1 AND p.ts >= ?4 ORDER BY p.ts",
+             WHERE p.metric = ?1 AND p.ts >= ?4 AND p.ts < ?5 ORDER BY p.ts",
         )?;
         let rows = statement.query_map(
             params![
                 Metric::BatteryPercent.key(),
                 Metric::PowerOnAc.key(),
                 Metric::DisplayOn.key(),
-                i64::try_from(from).unwrap_or(i64::MAX)
+                i64::try_from(from).unwrap_or(i64::MAX),
+                i64::try_from(to).unwrap_or(i64::MAX)
             ],
             |row| {
                 Ok(BatteryMinute {
@@ -127,7 +131,9 @@ impl Store {
             },
         )?;
         let minutes: Vec<BatteryMinute> = rows.collect::<std::result::Result<_, _>>()?;
-        Ok(drain(&minutes, &self.sleeps(from)?))
+        let mut sleeps = self.sleeps(from)?;
+        sleeps.retain(|s| s.end_ms < to);
+        Ok(drain(&minutes, &sleeps))
     }
 }
 
