@@ -2,7 +2,7 @@
   // Line icons, drawn on a 24px grid. Decorative unless a `label` is given.
   type Name =
     | "overview" | "cpu" | "memory" | "disk" | "network" | "peripherals" | "gpu" | "sensors" | "battery" | "processes" | "app" | "history"
-    | "diagnosis" | "timeline" | "alerts" | "settings" | "search" | "download" | "upload" | "check" | "chevron" | "fan" | "bolt" | "table" | "chart" | "trash" | "info";
+    | "diagnosis" | "timeline" | "alerts" | "settings" | "search" | "download" | "upload" | "check" | "chevron" | "fan" | "bolt" | "table" | "chart" | "trash" | "info" | "glance";
   let { name, size = 18, label }: { name: Name; size?: number; label?: string } = $props();
 
   const paths: Record<Name, string> = {
@@ -32,6 +32,7 @@
     table: "M4 5h16v14H4zM4 10h16M4 15h16M10 5v14",
     chart: "M4 19V5M4 19h16M7 15l4-5 3 3 5-7",
     trash: "M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6",
+    glance: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
     info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.01",
   };
 </script>
