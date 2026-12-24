@@ -61,10 +61,14 @@ pub fn remember(app: &AppHandle) {
     }
 }
 
-// Asynchronous so the window is not built from inside the call of the page asking for it.
+// Asynchronous so the window is not built from inside the call of the page asking for it. The building itself goes
+// to the main thread, which the frosted glass needs.
 #[tauri::command]
 pub async fn compact_open(app: AppHandle) {
-    open(&app);
+    let handle = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || open(&handle)) {
+        tracing::warn!("Could not open the compact window: {e}");
+    }
 }
 
 #[tauri::command]
