@@ -3,7 +3,7 @@
 
 use crate::settings::{self, Settings};
 use macmetry_core::alerts::Engine;
-use macmetry_core::{CoreHeat, Metric, Ring, Snapshot, SystemInfo};
+use macmetry_core::{CoreHeat, Metric, ProcessSample, Ring, Snapshot, SystemInfo};
 use macmetry_store::Store;
 use macmetry_sys::sampler::{Capabilities, Sampler};
 use parking_lot::{Mutex, RwLock};
@@ -33,6 +33,8 @@ pub struct Shared {
     pub system: SystemInfo,
     pub capabilities: Capabilities,
     pub latest: RwLock<Option<Snapshot>>,
+    /// The last processes read; most snapshots carry none.
+    pub processes: Mutex<Vec<ProcessSample>>,
     pub live: Mutex<Ring<LivePoint>>,
     pub heat: Mutex<CoreHeat>,
     pub settings: RwLock<Settings>,
@@ -67,6 +69,7 @@ impl AppState {
             system: sampler.system().clone(),
             capabilities: sampler.capabilities(),
             latest: RwLock::new(None),
+            processes: Mutex::new(Vec::new()),
             live: Mutex::new(Ring::new(LIVE_CAPACITY)),
             heat: Mutex::new(CoreHeat::default()),
             alerts: Mutex::new(Engine::new(loaded.alerts.clone())),
