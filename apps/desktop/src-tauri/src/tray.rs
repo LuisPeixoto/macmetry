@@ -157,15 +157,20 @@ fn now_ms() -> u64 {
 }
 
 /// The labels of the menu, in the chosen language.
-fn labels(language: &str) -> (&'static str, &'static str) {
-    if language == "pt-BR" { ("Abrir macmetry", "Sair do macmetry") } else { ("Open macmetry", "Quit macmetry") }
+fn labels(language: &str) -> (&'static str, &'static str, &'static str) {
+    if language == "pt-BR" {
+        ("Abrir macmetry", "Janela compacta", "Sair do macmetry")
+    } else {
+        ("Open macmetry", "Compact window", "Quit macmetry")
+    }
 }
 
 fn build_menu(app: &AppHandle, language: &str) -> tauri::Result<Menu<tauri::Wry>> {
-    let (open, quit) = labels(language);
+    let (open, compact, quit) = labels(language);
     let open = MenuItem::with_id(app, "open", open, true, None::<&str>)?;
+    let compact = MenuItem::with_id(app, "compact", compact, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", quit, true, Some("Cmd+Q"))?;
-    Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])
+    Menu::with_items(app, &[&open, &compact, &PredefinedMenuItem::separator(app)?, &quit])
 }
 
 /// Switches the menus to another language.
@@ -207,6 +212,7 @@ pub fn setup(app: &AppHandle, language: &str) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main(app),
+            "compact" => crate::compact::open(app),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -277,8 +283,8 @@ mod tests {
 
     #[test]
     fn the_menu_speaks_the_chosen_language() {
-        assert_eq!(labels("pt-BR"), ("Abrir macmetry", "Sair do macmetry"));
-        assert_eq!(labels("en"), ("Open macmetry", "Quit macmetry"));
-        assert_eq!(labels("system"), ("Open macmetry", "Quit macmetry"));
+        assert_eq!(labels("pt-BR"), ("Abrir macmetry", "Janela compacta", "Sair do macmetry"));
+        assert_eq!(labels("en"), ("Open macmetry", "Compact window", "Quit macmetry"));
+        assert_eq!(labels("system"), ("Open macmetry", "Compact window", "Quit macmetry"));
     }
 }
