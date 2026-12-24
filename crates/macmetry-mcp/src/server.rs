@@ -3,15 +3,18 @@
 
 use crate::args;
 use crate::disk::DiskAccess;
-use crate::privacy::{for_assistant, without_paths};
+use crate::privacy::{for_assistant, link_for_assistant, without_paths};
 use crate::watch::{DEFAULT_KEPT, MAX_KEPT, WatchHub};
 use macmetry_core::alerts::format_value;
 use macmetry_core::health::lifetime;
+use macmetry_core::series::civil_from_days;
 use macmetry_core::timespec::parse_duration;
 use macmetry_core::{Metric, ProcessSort, Snapshot, group_by_app, top};
 use macmetry_store::{MAX_REPORT_DAYS, Store, diagnose_now, energy_price};
 use macmetry_sys::process::ProcessCollector;
 use macmetry_sys::sampler::{Capabilities, SampleOptions, Sampler};
+use macmetry_sys::system::utc_offset_ms;
+use macmetry_sys::{accessories, connection, net_apps, usb};
 use macmetry_sys::{awake, battery, reports, system};
 use parking_lot::Mutex;
 use rmcp::handler::server::router::tool::ToolRouter;
@@ -136,6 +139,23 @@ fn parse_metrics(keys: &[String]) -> Result<Vec<Metric>, String> {
             })
         })
         .collect()
+}
+
+/// Who is using the network, without anything that says with whom.
+fn network_report(history: &std::path::Path) -> Result<String, String> {
+    let link = connection::read().map_err(|e| e.to_string())?;
+    let apps_now = net_apps::sample(Duration::from_secs(1));
+    let recorded = Store::open_read_only(history)
+        .ok()
+        .and_then(|s| s.network_usage(now_ms(), utc_offset_ms()).ok())
+        .map(|usage| {
+            let since = usage.since_day.map(|day| {
+                let (year, month, day) = civil_from_days(i64::from(day));
+                format!("{year:04}-{month:02}-{day:02}")
+            });
+            serde_json::json!({ "since": since, "apps": usage.apps })
+        });
+    json(&serde_json::json!({ "connection": link_for_assistant(&link), "apps_now": apps_now, "recorded": recorded }))
 }
 
 /// The health of every drive, without what could identify the hardware.
@@ -266,6 +286,27 @@ impl MacmetryServer {
         let history = self.history.clone();
         let result = tokio::task::spawn_blocking(move || drive_report(&history)).await;
         reply(result.unwrap_or_else(|e| Err(format!("The drives could not be read: {e}"))))
+    }
+
+    #[tool(
+        description = "Which apps use the network: what each one moves now (measured over about a second) and, from the recorded history, today and this month, with how good the connection is (kind, link speed, VPN on or off, Wi-Fi signal). Bytes and app names only: no addresses, router, DNS servers or destinations. `apps_now` and `recorded` are null when they cannot be read.",
+        title = "Network use by app",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
+    )]
+    async fn network_usage(&self) -> CallToolResult {
+        let history = self.history.clone();
+        let result = tokio::task::spawn_blocking(move || network_report(&history)).await;
+        reply(result.unwrap_or_else(|e| Err(format!("The network could not be read: {e}"))))
+    }
+
+    #[tool(
+        description = "What is plugged in: USB and Thunderbolt devices with the speed each runs at and, where the device says so, the fastest it supports; `slow` lists the ones held back by a port, cable or hub; battery levels of wireless accessories. Device names are what the devices call themselves and can contain a person's name. Serial numbers and addresses are never read out.",
+        title = "Connected devices",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn devices(&self) -> CallToolResult {
+        let result = tokio::task::spawn_blocking(|| json(&accessories::peripherals(&mut usb::Reader::default()))).await;
+        reply(result.unwrap_or_else(|e| Err(format!("The devices could not be read: {e}"))))
     }
 
     #[tool(
