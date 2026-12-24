@@ -6,6 +6,7 @@ use crate::keys::{Peer, Registry};
 use crate::pair::{Hello, Offer, PROTOCOL, answer, offer, verdict};
 use crate::report::Report;
 use crate::{FleetError, Result, hex};
+use std::io::{Read, Write};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
@@ -54,6 +55,44 @@ struct Window {
     decide: Option<mpsc::Sender<bool>>,
     /// Changes when a pairing is given up, so a late one does not write over a newer state.
     turn: u64,
+}
+
+/// A connection with a limit on the whole conversation: a peer that sends a byte now and then cannot hold a slot.
+struct Timed {
+    stream: TcpStream,
+    deadline: Instant,
+}
+
+impl Timed {
+    fn new(stream: TcpStream, patience: Duration) -> std::io::Result<Self> {
+        stream.set_write_timeout(Some(TALK))?;
+        Ok(Self { stream, deadline: Instant::now() + patience })
+    }
+
+    fn allow(&mut self, patience: Duration) {
+        self.deadline = Instant::now() + patience;
+    }
+}
+
+impl Read for Timed {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.stream.set_read_timeout(Some(left))?;
+        self.stream.read(buffer)
+    }
+}
+
+impl Write for Timed {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        self.stream.write(buffer)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.stream.flush()
+    }
 }
 
 struct Shared {
@@ -222,15 +261,11 @@ impl Drop for Service {
     }
 }
 
-fn dial(address: &str) -> Result<TcpStream> {
+fn dial(address: &str) -> Result<Timed> {
     let mut last = None;
     for target in address.to_socket_addrs()?.take(4) {
         match TcpStream::connect_timeout(&target, CONNECT) {
-            Ok(stream) => {
-                stream.set_read_timeout(Some(TALK))?;
-                stream.set_write_timeout(Some(TALK))?;
-                return Ok(stream);
-            }
+            Ok(stream) => return Ok(Timed::new(stream, TALK)?),
             Err(e) => last = Some(e),
         }
     }
@@ -259,10 +294,8 @@ fn accept_loop(listener: &TcpListener, shared: &Arc<Shared>) {
 
 fn serve(shared: &Arc<Shared>, stream: TcpStream) -> Result<()> {
     stream.set_nonblocking(false)?;
-    stream.set_read_timeout(Some(TALK))?;
-    stream.set_write_timeout(Some(TALK))?;
     let identity = lock(&shared.registry).identity.clone();
-    let mut channel = Channel::accept(stream, &identity)?;
+    let mut channel = Channel::accept(Timed::new(stream, TALK)?, &identity)?;
     match channel.receive()? {
         Hello::Report { protocol: PROTOCOL } => {
             // Nothing at all is said to a key that was not paired.
@@ -296,7 +329,7 @@ fn serve(shared: &Arc<Shared>, stream: TcpStream) -> Result<()> {
 fn conclude(
     shared: &Shared,
     turn: u64,
-    mut channel: Channel<TcpStream>,
+    mut channel: Channel<Timed>,
     found: Offer,
     address: Option<String>,
 ) -> Result<()> {
@@ -310,9 +343,8 @@ fn conclude(
         window.decide = Some(send);
     }
     // The other person may take a while too.
-    let stream_wait = PAIRING + TALK;
-    channel.stream().set_read_timeout(Some(stream_wait))?;
     let accept = hear.recv_timeout(PAIRING).unwrap_or(false);
+    channel.stream_mut().allow(PAIRING + TALK);
     let both = verdict(&mut channel, accept)?;
     if lock(&shared.pairing).turn != turn {
         return Ok(());
@@ -334,5 +366,31 @@ fn fail(shared: &Shared, turn: u64, result: Result<()>) {
             window.state = Pairing::Failed { reason: "connection".into() };
             window.decide = None;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_trickle_ends_when_the_conversation_is_over() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let sender = thread::spawn(move || {
+            let mut stream = TcpStream::connect(address).unwrap();
+            for _ in 0..50 {
+                if stream.write_all(b"x").is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(30));
+            }
+        });
+        let mut timed = Timed::new(listener.accept().unwrap().0, Duration::from_millis(300)).unwrap();
+        let started = Instant::now();
+        assert!(timed.read_exact(&mut [0u8; 1000]).is_err());
+        assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+        drop(timed);
+        sender.join().unwrap();
     }
 }
