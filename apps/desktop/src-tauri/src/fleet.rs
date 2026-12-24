@@ -120,11 +120,12 @@ fn search(service: &Service, stop: &AtomicBool, seen: &Mutex<Seen>) {
             if stop.load(Ordering::SeqCst) {
                 return;
             }
-            // Where it announces itself now, or else where it was last reached.
+            // Where it announces itself now, then where it was last reached: anyone can announce anything, so a false
+            // announcement must not hide the true address.
             let announced =
-                found.iter().find(|f| peer.key.starts_with(&f.id)).map(|f| format!("{}:{}", f.host, f.port));
-            let Some(address) = announced.or(peer.address) else { continue };
-            if let Ok(report) = service.fetch(&peer.key, &address) {
+                found.iter().filter(|f| peer.key.starts_with(&f.id)).map(|f| format!("{}:{}", f.host, f.port));
+            let addresses: Vec<String> = announced.take(3).chain(peer.address.clone()).collect();
+            if let Some(report) = addresses.iter().find_map(|a| service.fetch(&peer.key, a).ok()) {
                 seen.lock().reports.insert(peer.key.clone(), (report, now_ms()));
             }
         }
