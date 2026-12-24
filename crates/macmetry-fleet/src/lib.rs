@@ -5,11 +5,13 @@ mod channel;
 mod keys;
 mod pair;
 mod report;
+mod service;
 
 pub use channel::{Channel, MAX_MESSAGE};
 pub use keys::{Identity, MAX_PEERS, Peer, Registry};
 pub use pair::{Hello, Offer, PROTOCOL, answer, offer, verdict};
 pub use report::{DriveState, Report, clean_name};
+pub use service::{PAIRING, PORT, Pairing, Service};
 
 #[derive(Debug, thiserror::Error)]
 pub enum FleetError {

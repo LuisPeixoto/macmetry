@@ -82,6 +82,10 @@ impl<S: Read + Write> Channel<S> {
         Ok(Self { stream, noise: noise.into_transport_mode()?, remote, hash })
     }
 
+    pub(crate) fn stream(&self) -> &S {
+        &self.stream
+    }
+
     /// The long-lived key the other side proved it holds.
     pub fn remote_key(&self) -> [u8; 32] {
         self.remote
