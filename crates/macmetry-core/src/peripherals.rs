@@ -17,6 +17,28 @@ pub struct UsbDevice {
     pub parent: Option<u64>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ThunderboltDevice {
+    pub name: String,
+    pub vendor: Option<String>,
+}
+
+/// A wireless accessory that says how full its battery is, as a whole or part by part.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct Accessory {
+    pub name: String,
+    pub percent: Option<u8>,
+    pub left: Option<u8>,
+    pub right: Option<u8>,
+    pub case: Option<u8>,
+}
+
+impl Accessory {
+    pub fn has_level(&self) -> bool {
+        [self.percent, self.left, self.right, self.case].iter().any(Option::is_some)
+    }
+}
+
 /// A device running slower than it can.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SlowPort<'a> {
