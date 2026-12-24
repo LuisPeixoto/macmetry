@@ -5,6 +5,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+At a glance.
+
+### Added
+
+- **At a glance** view, which previews and sets up the menu bar, desktop widgets and compact window.
+- **Menu bar**: small charts, a battery reading, the order you choose and, optionally, one item per reading.
+- **Desktop widgets** and a **compact window**, both off until you open them.
+- **AppleScript** commands for the readings, a status sentence and asking to quit the heaviest app, for Shortcuts too.
+
+### Changed
+
+- The menu bar takes up to six readings instead of four.
+- The popover shows what is slowing the Mac, bars instead of line charts, and the heaviest apps. Disk, network,
+  temperature and power left it; the menu bar, widgets and compact window show them.
+- While the popover is open macmetry reads every process, to add up what each app uses.
+
 ## [0.7.0] - 2026-12-24
 
 Network and peripherals.

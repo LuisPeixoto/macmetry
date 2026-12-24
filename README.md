@@ -34,7 +34,9 @@ a command line and an MCP server.
 - **Is the disk healthy?** Wear, spare space, temperature, bytes written and errors of each drive that reports them,
   with a plain verdict and its reason.
 - **Who is using your disk**, under names that mean something, and, with your password, every file being read or written.
-- **A menu bar item** with live numbers and a popover for a quick look. It keeps recording when the window is closed.
+- **[At a glance](docs/glance.md)**: a [menu bar](docs/menu-bar.md) with small charts in the order you like, a popover
+  that says what is slowing the Mac, desktop widgets and a compact window. It keeps recording when the window is closed.
+- **[AppleScript](docs/automation.md)**, and so Shortcuts: read the numbers, or ask to quit a heavy app.
 - **A history** of the last 30 days, with the lowest and highest value of each moment so a short spike is never averaged
   away, and **CSV and JSON export**.
 - **Why is my Mac slow?** A diagnosis in plain words that names the app, compares with what is usual on your Mac and
@@ -78,6 +80,7 @@ The disk view (also demo data):
 
 | | |
 |---|---|
+| ![At a glance](docs/images/demo-glance.png) <br> **At a glance**, menu bar, widgets and compact window | ![Popover](docs/images/demo-popover.png) <br> **Popover**, what is slowing the Mac |
 | ![Overview](docs/images/demo-overview.png) <br> **Overview**, with the range of each reading | ![App page](docs/images/demo-app.png) <br> **App page**, one app over time |
 | ![Energy and battery](docs/images/demo-energy.png) <br> **Energy and battery**, kWh, cost and what keeps the Mac awake | |
 | ![Why is my Mac slow?](docs/images/demo-diagnosis.png) <br> **Why is it slow?**, with the evidence | ![Timeline](docs/images/demo-timeline.png) <br> **Timeline**, and two periods side by side |
@@ -138,6 +141,8 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 | [Disk activity](docs/disk-activity.md) | Who is reading and writing, and the full trace |
 | [Alerts](docs/alerts.md) | Rules, the suggested alerts and notifications |
 | [The menu bar](docs/menu-bar.md) | The item, the popover and living in the menu bar |
+| [At a glance](docs/glance.md) | Desktop widgets and the compact window |
+| [Shortcuts and AppleScript](docs/automation.md) | Commands, recipes and permission |
 | [Command line](docs/cli.md) | Every command and option |
 | [MCP server](docs/mcp.md), [tools](docs/mcp-tools.md) | Use macmetry from an AI assistant |
 | [Architecture](docs/architecture.md) | The crates, the sampler and the design rules |
