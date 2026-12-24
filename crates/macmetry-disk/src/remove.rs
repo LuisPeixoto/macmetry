@@ -47,6 +47,9 @@ pub struct Rules {
     pub sealed: Vec<PathBuf>,
     /// Exceptions inside sealed places: caches and logs, which are made again.
     pub allowed: Vec<PathBuf>,
+    /// Single items, not what surrounds them, that one plan may take out of a sealed place: what a chosen app left
+    /// behind. Only the list given to [`Remover::plan_trash`] is ever here.
+    granted: Vec<PathBuf>,
 }
 
 impl Rules {
@@ -75,7 +78,7 @@ impl Rules {
             h("Library/Developer/Xcode/DerivedData"),
             h("Library/Developer/CoreSimulator/Devices"),
         ];
-        Self { exact, sealed, allowed }
+        Self { exact, sealed, allowed, granted: Vec::new() }
     }
 
     /// Checks one path. It must be absolute, without `..`, and exist.
@@ -107,6 +110,10 @@ impl Rules {
             if holds && place.exists() {
                 return Err(Refusal::HoldsProtected);
             }
+        }
+        // By identity, and without following a link: the grant is for that very item.
+        if self.granted.iter().filter_map(|p| p.symlink_metadata().ok()).any(|m| id(&m) == me) {
+            return Ok(meta);
         }
         // Is the item inside a sealed place? The nearest rule above it decides.
         for above in parent.ancestors() {
@@ -169,7 +176,16 @@ enum Failure {
 
 pub struct Remover {
     rules: Rules,
-    pending: Option<(Plan, Instant)>,
+    pending: Option<Pending>,
+}
+
+struct Pending {
+    plan: Plan,
+    made: Instant,
+    /// The rules the plan was checked with, to check it again by the same ones.
+    rules: Rules,
+    /// Set for a plan that may only go to the Trash.
+    trash_only: bool,
 }
 
 fn token() -> std::io::Result<String> {
@@ -207,6 +223,17 @@ impl Remover {
     }
 
     pub fn plan(&mut self, paths: &[String]) -> Result<Plan, String> {
+        self.plan_with(paths, self.rules.clone(), false)
+    }
+
+    /// A plan that may also take `granted`, exact items the rules would keep, and that can only move them to the
+    /// Trash, from where they can be put back.
+    pub fn plan_trash(&mut self, paths: &[String], granted: Vec<PathBuf>) -> Result<Plan, String> {
+        let rules = Rules { granted, ..self.rules.clone() };
+        self.plan_with(paths, rules, true)
+    }
+
+    fn plan_with(&mut self, paths: &[String], rules: Rules, trash_only: bool) -> Result<Plan, String> {
         self.pending = None;
         if paths.is_empty() || paths.len() > MAX_ITEMS {
             return Err(format!("Choose between 1 and {MAX_ITEMS} items."));
@@ -220,7 +247,7 @@ impl Remover {
             if items.iter().any(|i| i.folder && p.starts_with(&i.path)) {
                 continue;
             }
-            let meta = match self.rules.check(p) {
+            let meta = match rules.check(p) {
                 Ok(meta) => meta,
                 Err(why) => {
                     refused.push((path.clone(), why));
@@ -255,21 +282,26 @@ impl Remover {
             items,
             refused,
         };
-        self.pending = Some((plan.clone(), Instant::now()));
+        self.pending = Some(Pending { plan: plan.clone(), made: Instant::now(), rules, trash_only });
         Ok(plan)
     }
 
     /// Removes what the plan with this token lists. The token works once.
     pub fn execute(&mut self, token: &str, mode: Mode) -> Result<Vec<Outcome>, String> {
-        let Some((plan, made)) = self.pending.take() else { return Err("Confirm the list again.".into()) };
+        let Some(Pending { plan, made, rules, trash_only }) = self.pending.take() else {
+            return Err("Confirm the list again.".into());
+        };
         if plan.token != token || made.elapsed() > TOKEN_LIFE {
             return Err("Confirm the list again.".into());
+        }
+        if trash_only && mode != Mode::Trash {
+            return Err("These can only be moved to the Trash.".into());
         }
         Ok(plan
             .items
             .iter()
             .map(|item| {
-                let failed = self.remove(item, mode).err();
+                let failed = remove(&rules, item, mode).err();
                 let refusal = match &failed {
                     Some(Failure::Refused(why)) => Some(*why),
                     _ => None,
@@ -282,27 +314,27 @@ impl Remover {
             })
             .collect())
     }
+}
 
-    fn remove(&self, item: &PlanItem, mode: Mode) -> Result<(), Failure> {
-        let path = Path::new(&item.path);
-        let meta = self.rules.check(path).map_err(Failure::Refused)?;
-        let changed = (meta.dev(), meta.ino()) != item.identity
-            || meta.is_dir() != item.folder
-            || (!item.folder && meta.mtime() != item.modified);
-        if changed {
-            return Err(Failure::Refused(Refusal::Changed));
-        }
-        if item.folder && holds_mount(path, meta.dev()) {
-            return Err(Failure::Refused(Refusal::Volume));
-        }
-        let done = match mode {
-            Mode::Trash => trash(path),
-            // Neither call follows a symbolic link.
-            Mode::Permanent if item.folder => std::fs::remove_dir_all(path).map_err(|e| e.to_string()),
-            Mode::Permanent => std::fs::remove_file(path).map_err(|e| e.to_string()),
-        };
-        done.map_err(Failure::System)
+fn remove(rules: &Rules, item: &PlanItem, mode: Mode) -> Result<(), Failure> {
+    let path = Path::new(&item.path);
+    let meta = rules.check(path).map_err(Failure::Refused)?;
+    let changed = (meta.dev(), meta.ino()) != item.identity
+        || meta.is_dir() != item.folder
+        || (!item.folder && meta.mtime() != item.modified);
+    if changed {
+        return Err(Failure::Refused(Refusal::Changed));
     }
+    if item.folder && holds_mount(path, meta.dev()) {
+        return Err(Failure::Refused(Refusal::Volume));
+    }
+    let done = match mode {
+        Mode::Trash => trash(path),
+        // Neither call follows a symbolic link.
+        Mode::Permanent if item.folder => std::fs::remove_dir_all(path).map_err(|e| e.to_string()),
+        Mode::Permanent => std::fs::remove_file(path).map_err(|e| e.to_string()),
+    };
+    done.map_err(Failure::System)
 }
 
 #[cfg(test)]

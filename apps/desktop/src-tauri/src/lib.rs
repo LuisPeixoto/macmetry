@@ -1,6 +1,7 @@
 //! The macmetry desktop shell: it owns the sampler, the history and the alerts, and gives the interface a handful of
 //! commands and two events (`snapshot` and `alert`).
 
+mod apps;
 mod commands;
 mod compact;
 mod disk;
@@ -41,6 +42,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(state)
         .manage(disk::DiskState::new())
+        .manage(apps::AppsState::new())
         .manage(icons::IconCache::default())
         .manage(signatures::SignatureCache::default())
         .manage(quit::QuitState::default())
@@ -97,6 +99,11 @@ pub fn run() {
             quit::quit_answered,
             graphics::gpu_processes,
             graphics::connected_displays,
+            apps::apps_installed,
+            apps::apps_size,
+            apps::apps_leftovers,
+            apps::apps_plan,
+            apps::apps_execute,
             widgets::widgets_move,
             widgets::widgets_unlocked,
             compact::compact_open,
