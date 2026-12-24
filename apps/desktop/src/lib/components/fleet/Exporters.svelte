@@ -38,7 +38,7 @@
     await read();
   }
   async function keepHeader(value: string | null) {
-    try { await (await getBackend()).exportersSetHeader(value); header = ""; error = ""; } catch (e) { error = String(e); }
+    try { await (await getBackend()).exportersSetHeader(value, address); header = ""; error = ""; } catch (e) { error = String(e); }
     await read();
   }
   async function save(format: "csv" | "json") {
@@ -69,12 +69,12 @@
   {/if}
 
   <SettingRow label={t("export.otlp")} description={t("export.otlp_text")}>
-    <input type="url" aria-label={t("export.address")} placeholder="https://" bind:value={address} spellcheck="false" autocomplete="off" />
+    <input type="url" aria-label={t("export.address")} placeholder="https://" bind:value={address} spellcheck="false" autocomplete="off" onchange={() => s.otlp_enabled && set({ otlp_endpoint: address })} />
     <Toggle label={t("export.otlp")} checked={s.otlp_enabled} disabled={!address.trim()} onchange={(v) => set({ otlp_enabled: v, otlp_endpoint: address })} />
   </SettingRow>
   <SettingRow label={t("export.header")} description={status?.header_set ? t("export.header_set") : undefined}>
     <input type="password" aria-label={t("export.header")} placeholder={t("export.header_hint")} bind:value={header} autocomplete="off" />
-    <Button disabled={!header.trim()} onclick={() => keepHeader(header)}>{t("export.save")}</Button>
+    <Button disabled={!header.trim() || !address.trim()} onclick={() => keepHeader(header)}>{t("export.save")}</Button>
     {#if status?.header_set}<Button onclick={() => keepHeader(null)}>{t("export.forget")}</Button>{/if}
   </SettingRow>
   {#if s.otlp_enabled && status?.send_error}

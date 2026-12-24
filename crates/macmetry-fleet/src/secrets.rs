@@ -13,6 +13,9 @@ struct File {
     token: Option<String>,
     /// `Name: value`.
     header: Option<String>,
+    /// The collector the header was typed for.
+    #[serde(default)]
+    header_for: Option<String>,
 }
 
 pub struct Secrets {
@@ -26,6 +29,13 @@ pub fn random_token() -> Result<String> {
     let mut bytes = [0u8; 32];
     rng.try_fill_bytes(&mut bytes)?;
     Ok(hex(&bytes))
+}
+
+/// Scheme, host and port: what decides where a request goes.
+fn collector(address: &str) -> Option<String> {
+    let url = crate::otlp::otlp_url(address).ok()?;
+    let (scheme, rest) = url.split_once("://")?;
+    Some(format!("{scheme}://{}", rest.split('/').next()?.to_ascii_lowercase()))
 }
 
 /// `Name: value` with a name of HTTP and a value on one line.
@@ -71,17 +81,23 @@ impl Secrets {
         Ok(token)
     }
 
-    pub fn header(&self) -> Option<&str> {
-        self.file.header.as_deref()
+    /// The header to send to `address`: only the collector it was typed for gets it.
+    pub fn header(&self, address: &str) -> Option<&str> {
+        let same = self.file.header_for.as_deref().is_some_and(|a| collector(a) == collector(address));
+        self.file.header.as_deref().filter(|_| same)
     }
 
     /// Keeps or forgets the header of the collector.
-    pub fn set_header(&mut self, header: Option<&str>) -> Result<()> {
+    pub fn set_header(&mut self, header: Option<&str>, address: &str) -> Result<()> {
         let header = header.map(str::trim).filter(|h| !h.is_empty());
         if header.is_some_and(|h| parse_header(h).is_none()) {
             return Err(FleetError::Keys("Write the header as `Name: value`, on one line.".into()));
         }
+        if header.is_some() && collector(address).is_none() {
+            return Err(FleetError::Keys("Write the collector's address before its header.".into()));
+        }
         self.file.header = header.map(str::to_string);
+        self.file.header_for = header.map(|_| address.to_string());
         self.save()
     }
 }
@@ -90,20 +106,27 @@ impl Secrets {
 mod tests {
     use super::*;
 
+    const AT: &str = "https://otel.example";
+
     #[test]
     fn keeps_a_private_file_and_the_same_token() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("exporters.json");
         let mut secrets = Secrets::open(&path);
-        assert_eq!(secrets.header(), None);
+        assert_eq!(secrets.header(AT), None);
         let token = secrets.token().unwrap();
         assert_eq!(token.len(), 64);
-        secrets.set_header(Some("Authorization: Bearer abc")).unwrap();
+        assert!(secrets.set_header(Some("A: b"), "").is_err(), "no address, no header");
+        secrets.set_header(Some("Authorization: Bearer abc"), AT).unwrap();
+        for other in ["https://evil.example", "https://otel.example:444", "http://localhost:4318"] {
+            assert_eq!(secrets.header(other), None, "{other}");
+        }
+        assert!(secrets.header("https://OTEL.example/v1/metrics").is_some(), "the same collector");
         assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         let mut again = Secrets::open(&path);
-        assert_eq!((again.token().unwrap(), again.header()), (token, Some("Authorization: Bearer abc")));
-        again.set_header(Some("  ")).unwrap();
-        assert_eq!(Secrets::open(&path).header(), None);
+        assert_eq!((again.token().unwrap(), again.header(AT)), (token, Some("Authorization: Bearer abc")));
+        again.set_header(Some("  "), AT).unwrap();
+        assert_eq!(Secrets::open(&path).header(AT), None);
     }
 
     #[test]
