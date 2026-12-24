@@ -76,6 +76,96 @@ pub fn read() -> Result<Vec<Gpu>> {
     if gpus.is_empty() { Err(SysError::Unsupported("A graphics processor")) } else { Ok(gpus) }
 }
 
+/// The GPU time one client of the accelerator has used since it started, in nanoseconds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Client {
+    pub pid: i32,
+    pub name: String,
+    pub gpu_ns: u64,
+}
+
+/// What a process used of the GPU over an interval.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct GpuProcess {
+    pub pid: i32,
+    pub name: String,
+    pub pct: f64,
+}
+
+/// Reads a client from its registry properties. AMD publishes the time beside the creator; Apple's driver publishes
+/// a list, one entry per programming interface. `None` for an entry that says nothing about time.
+pub fn client_from(properties: &Value) -> Option<Client> {
+    let creator = properties.get("IOUserClientCreator")?.as_str()?;
+    let (pid, name) = creator.strip_prefix("pid ")?.split_once(", ")?;
+    let time = |v: &Value| v.get("accumulatedGPUTime").and_then(Value::as_u64);
+    let gpu_ns = match properties.get("AppUsage").and_then(Value::as_array) {
+        Some(usage) => usage.iter().filter_map(time).fold(0, u64::saturating_add),
+        None => time(properties)?,
+    };
+    Some(Client { pid: pid.parse().ok()?, name: name.to_string(), gpu_ns })
+}
+
+/// Each process's share of the interval, the busiest first. A client seen for the first time has no starting point,
+/// and one whose counter went back was replaced, so neither counts.
+pub fn usage_between(before: &HashMap<u64, Client>, now: &HashMap<u64, Client>, elapsed_ns: u64) -> Vec<GpuProcess> {
+    if elapsed_ns == 0 {
+        return Vec::new();
+    }
+    let mut by_pid: HashMap<i32, (String, u64)> = HashMap::new();
+    for (id, client) in now {
+        let Some(earlier) = before.get(id).filter(|e| e.pid == client.pid) else { continue };
+        let used = client.gpu_ns.saturating_sub(earlier.gpu_ns);
+        let entry = by_pid.entry(client.pid).or_insert_with(|| (client.name.clone(), 0));
+        entry.1 = entry.1.saturating_add(used);
+    }
+    let mut processes: Vec<GpuProcess> = by_pid
+        .into_iter()
+        .filter(|(_, (_, used))| *used > 0)
+        .map(|(pid, (name, used))| GpuProcess { pid, name, pct: (used as f64 / elapsed_ns as f64 * 100.0).min(100.0) })
+        .collect();
+    processes.sort_by(|a, b| b.pct.total_cmp(&a.pct).then(a.pid.cmp(&b.pid)));
+    processes
+}
+
+fn read_clients() -> Result<HashMap<u64, Client>> {
+    let mut clients = HashMap::new();
+    for accelerator in iokit::services("IOAccelerator")? {
+        for child in accelerator.children() {
+            let Some(id) = child.entry_id() else { continue };
+            if let Some(client) = child.properties().ok().as_ref().and_then(client_from) {
+                clients.insert(id, client);
+            }
+        }
+    }
+    Ok(clients)
+}
+
+/// Keeps the previous counters so each call returns what was used since the last one.
+#[derive(Default)]
+pub struct GpuClients {
+    previous: Option<(HashMap<u64, Client>, Instant)>,
+}
+
+impl GpuClients {
+    /// `None` when the driver publishes no time per process. An empty list means none used the GPU, or that this is
+    /// the first call (or the first after a long pause) and there is nothing to compare with yet.
+    pub fn sample(&mut self) -> Result<Option<Vec<GpuProcess>>> {
+        let now = read_clients()?;
+        if now.is_empty() {
+            return Ok(None);
+        }
+        let at = Instant::now();
+        let usage = match &self.previous {
+            Some((before, then)) if at.duration_since(*then) < Duration::from_secs(30) => {
+                usage_between(before, &now, at.duration_since(*then).as_nanos() as u64)
+            }
+            _ => Vec::new(),
+        };
+        self.previous = Some((now, at));
+        Ok(Some(usage))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,95 +308,5 @@ mod tests {
             }
             Err(e) => assert!(e.is_unsupported(), "unexpected error: {e}"),
         }
-    }
-}
-
-/// The GPU time one client of the accelerator has used since it started, in nanoseconds.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Client {
-    pub pid: i32,
-    pub name: String,
-    pub gpu_ns: u64,
-}
-
-/// What a process used of the GPU over an interval.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
-pub struct GpuProcess {
-    pub pid: i32,
-    pub name: String,
-    pub pct: f64,
-}
-
-/// Reads a client from its registry properties. AMD publishes the time beside the creator; Apple's driver publishes
-/// a list, one entry per programming interface. `None` for an entry that says nothing about time.
-pub fn client_from(properties: &Value) -> Option<Client> {
-    let creator = properties.get("IOUserClientCreator")?.as_str()?;
-    let (pid, name) = creator.strip_prefix("pid ")?.split_once(", ")?;
-    let time = |v: &Value| v.get("accumulatedGPUTime").and_then(Value::as_u64);
-    let gpu_ns = match properties.get("AppUsage").and_then(Value::as_array) {
-        Some(usage) => usage.iter().filter_map(time).fold(0, u64::saturating_add),
-        None => time(properties)?,
-    };
-    Some(Client { pid: pid.parse().ok()?, name: name.to_string(), gpu_ns })
-}
-
-/// Each process's share of the interval, the busiest first. A client seen for the first time has no starting point,
-/// and one whose counter went back was replaced, so neither counts.
-pub fn usage_between(before: &HashMap<u64, Client>, now: &HashMap<u64, Client>, elapsed_ns: u64) -> Vec<GpuProcess> {
-    if elapsed_ns == 0 {
-        return Vec::new();
-    }
-    let mut by_pid: HashMap<i32, (String, u64)> = HashMap::new();
-    for (id, client) in now {
-        let Some(earlier) = before.get(id).filter(|e| e.pid == client.pid) else { continue };
-        let used = client.gpu_ns.saturating_sub(earlier.gpu_ns);
-        let entry = by_pid.entry(client.pid).or_insert_with(|| (client.name.clone(), 0));
-        entry.1 = entry.1.saturating_add(used);
-    }
-    let mut processes: Vec<GpuProcess> = by_pid
-        .into_iter()
-        .filter(|(_, (_, used))| *used > 0)
-        .map(|(pid, (name, used))| GpuProcess { pid, name, pct: (used as f64 / elapsed_ns as f64 * 100.0).min(100.0) })
-        .collect();
-    processes.sort_by(|a, b| b.pct.total_cmp(&a.pct).then(a.pid.cmp(&b.pid)));
-    processes
-}
-
-fn read_clients() -> Result<HashMap<u64, Client>> {
-    let mut clients = HashMap::new();
-    for accelerator in iokit::services("IOAccelerator")? {
-        for child in accelerator.children() {
-            let Some(id) = child.entry_id() else { continue };
-            if let Some(client) = child.properties().ok().as_ref().and_then(client_from) {
-                clients.insert(id, client);
-            }
-        }
-    }
-    Ok(clients)
-}
-
-/// Keeps the previous counters so each call returns what was used since the last one.
-#[derive(Default)]
-pub struct GpuClients {
-    previous: Option<(HashMap<u64, Client>, Instant)>,
-}
-
-impl GpuClients {
-    /// `None` when the driver publishes no time per process. An empty list means none used the GPU, or that this is
-    /// the first call (or the first after a long pause) and there is nothing to compare with yet.
-    pub fn sample(&mut self) -> Result<Option<Vec<GpuProcess>>> {
-        let now = read_clients()?;
-        if now.is_empty() {
-            return Ok(None);
-        }
-        let at = Instant::now();
-        let usage = match &self.previous {
-            Some((before, then)) if at.duration_since(*then) < Duration::from_secs(30) => {
-                usage_between(before, &now, at.duration_since(*then).as_nanos() as u64)
-            }
-            _ => Vec::new(),
-        };
-        self.previous = Some((now, at));
-        Ok(Some(usage))
     }
 }
