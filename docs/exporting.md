@@ -29,7 +29,7 @@ MACMETRY_TOKEN=at-least-16-characters macmetry serve --network
 Sends OTLP over HTTP (JSON) once a minute to the address you type, such as `https://collector.example:4318`; the
 `/v1/metrics` path is added when the address has none. It must be HTTPS unless the collector is on this Mac. A header the
 collector asks for, such as `Authorization: Bearer …`, is kept in `exporters.json`, readable only by you, and is not
-shown again. Redirects are not followed and no proxy is used.
+shown again. It is sent only to the collector it was saved for: change the address and save it again. Redirects are not followed and no proxy is used.
 
 ## CSV and JSON
 
