@@ -15,5 +15,5 @@
   header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 18px 28px 16px; flex: none; }
   h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.025em; }
   p { margin: 2px 0 0; }
-  .actions { display: flex; align-items: center; gap: 10px; }
+  .actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
 </style>
