@@ -42,6 +42,7 @@ pub fn run() {
         .manage(icons::IconCache::default())
         .manage(signatures::SignatureCache::default())
         .manage(quit::QuitState::default())
+        .manage(quit::QuitAsked::default())
         .manage(graphics::GraphicsState::default())
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
@@ -89,6 +90,9 @@ pub fn run() {
             icons::process_icons,
             signatures::process_signatures,
             quit::quit_plan,
+            quit::quit_ask,
+            quit::quit_asked,
+            quit::quit_answered,
             graphics::gpu_processes,
             graphics::connected_displays,
             widgets::widgets_move,
