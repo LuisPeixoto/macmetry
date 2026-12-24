@@ -7,7 +7,7 @@ use crate::settings::{self, Settings};
 use macmetry_core::alerts::Engine;
 use macmetry_core::{CoreHeat, Metric, ProcessSample, Ring, Snapshot, SystemInfo};
 use macmetry_store::Store;
-use macmetry_sys::net_apps::NetMonitor;
+use macmetry_sys::net_apps::{NetMonitor, TrafficMeter};
 use macmetry_sys::sampler::{Capabilities, Sampler};
 use parking_lot::{Mutex, RwLock};
 use serde::Serialize;
@@ -77,6 +77,8 @@ pub struct Shared {
     pub active: Mutex<HashMap<String, AlertPayload>>,
     /// Watches what each app moves over the network, while something needs it.
     pub net: Mutex<NetWatch>,
+    /// The network screen's own meter, so what it shows does not disturb what is recorded.
+    pub net_meter: Mutex<Option<TrafficMeter>>,
     pub prober: Mutex<Prober>,
     pub stop: AtomicBool,
     /// Set while a screen that lists every process is open.
@@ -115,6 +117,7 @@ impl AppState {
             settings_path,
             store: Mutex::new(store),
             net: Mutex::new(NetWatch::default()),
+            net_meter: Mutex::new(None),
             prober: Mutex::new(Prober::default()),
             stop: AtomicBool::new(false),
             all_processes: AtomicBool::new(false),
