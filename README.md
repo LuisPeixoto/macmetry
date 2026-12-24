@@ -36,6 +36,10 @@ a command line and an MCP server.
 - **Who is using your disk**, under names that mean something, and, with your password, every file being read or written.
 - **[At a glance](docs/glance.md)**: a [menu bar](docs/menu-bar.md) with small charts in the order you like, a popover
   that says what is slowing the Mac, desktop widgets and a compact window. It keeps recording when the window is closed.
+- **[Apps and startup](docs/apps-and-startup.md)**: remove an app with what it left, to the Trash, and turn off your
+  own startup agents.
+- **[My Macs](docs/my-macs.md)**: your paired Macs side by side on the local network, off by default.
+- **[Export](docs/exporting.md)** to Prometheus, OpenTelemetry, CSV and JSON.
 - **[AppleScript](docs/automation.md)**, and so Shortcuts: read the numbers, or ask to quit a heavy app.
 - **A history** of the last 30 days, with the lowest and highest value of each moment so a short spike is never averaged
   away, and **CSV and JSON export**.
@@ -81,6 +85,7 @@ The disk view (also demo data):
 | | |
 |---|---|
 | ![At a glance](docs/images/demo-glance.png) <br> **At a glance**, menu bar, widgets and compact window | ![Popover](docs/images/demo-popover.png) <br> **Popover**, what is slowing the Mac |
+| ![Apps and startup](docs/images/demo-apps.png) <br> **Apps and startup** | ![My Macs](docs/images/demo-my-macs.png) <br> **My Macs**, paired on your network |
 | ![Overview](docs/images/demo-overview.png) <br> **Overview**, with the range of each reading | ![App page](docs/images/demo-app.png) <br> **App page**, one app over time |
 | ![Energy and battery](docs/images/demo-energy.png) <br> **Energy and battery**, kWh, cost and what keeps the Mac awake | |
 | ![Why is my Mac slow?](docs/images/demo-diagnosis.png) <br> **Why is it slow?**, with the evidence | ![Timeline](docs/images/demo-timeline.png) <br> **Timeline**, and two periods side by side |
@@ -143,6 +148,9 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 | [The menu bar](docs/menu-bar.md) | The item, the popover and living in the menu bar |
 | [At a glance](docs/glance.md) | Desktop widgets and the compact window |
 | [Shortcuts and AppleScript](docs/automation.md) | Commands, recipes and permission |
+| [Apps and startup](docs/apps-and-startup.md) | Removing apps and what opens with the Mac |
+| [My Macs](docs/my-macs.md) | Pairing and what a paired Mac sees |
+| [Exporting](docs/exporting.md) | Prometheus, OpenTelemetry, CSV and JSON |
 | [Command line](docs/cli.md) | Every command and option |
 | [MCP server](docs/mcp.md), [tools](docs/mcp-tools.md) | Use macmetry from an AI assistant |
 | [Architecture](docs/architecture.md) | The crates, the sampler and the design rules |

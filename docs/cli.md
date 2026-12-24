@@ -29,6 +29,8 @@ macmetry <command> [options]
 | `metrics` | List the metric keys |
 | `apps` | What apps used over time, from the history |
 | `disk` | What fills the disk and who is using it (see below) |
+| `apps installed`, `startup` | [Installed apps and what opens with the Mac](apps-and-startup.md), read only |
+| `serve` | A [Prometheus page](exporting.md) without the app |
 | `mcp` | Start the [MCP server](mcp.md) on standard input and output |
 
 Most commands take `--json`, which prints the same data machine-readably.

@@ -131,7 +131,7 @@ Design:
 - **Desktop widgets** and a compact window.
 - **Shortcuts and AppleScript** support.
 
-## Phase 9: Beyond one Mac (v0.9)
+## ✅ Phase 9: Beyond one Mac (v0.9)
 
 Design:
 [Apps and startup](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM#artboard-Desinstalador) ·
@@ -139,8 +139,7 @@ Design:
 [Settings](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM#artboard-Ajustes)
 
 - **Uninstaller and startup items**, on the same safe removal as the disk map.
-- **Several Macs in one panel**, over the local network and off by default. macmetry makes no network connections today beyond the latency probe you can turn on,
-  so the privacy promise is reviewed first.
+- **Several Macs in one panel**, over the local network and off by default.
 - **Export to Prometheus and OpenTelemetry** for people who monitor a fleet of Macs.
 
 ## Phase 10: Benchmarks (v0.10)
