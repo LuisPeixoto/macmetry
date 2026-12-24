@@ -75,6 +75,25 @@ pub struct AppGrowth {
     pub memory_bytes: u64,
 }
 
+/// What to rank apps by when asking who was behind something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppMeasure {
+    Cpu,
+    Memory,
+    Read,
+    Written,
+}
+
+/// What one app was using around one moment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppAt {
+    pub name: String,
+    pub cpu_pct: f64,
+    pub memory_bytes: u64,
+    pub read_bytes: u64,
+    pub written_bytes: u64,
+}
+
 /// Bytes moved on one day (counted from the Unix epoch, in the time zone asked for).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct DayBytes {
@@ -234,6 +253,37 @@ impl Store {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
+    /// Who was heaviest, by `measure`, in the five-minute slot `ts_ms` falls in. Empty when the apps were not being
+    /// recorded then. CPU is the slot's average, so a spike shorter than that reads lower than it was.
+    pub fn apps_at(&self, ts_ms: u64, measure: AppMeasure, limit: usize) -> Result<Vec<AppAt>> {
+        if !self.has_apps()? {
+            return Ok(Vec::new());
+        }
+        let column = match measure {
+            AppMeasure::Cpu => "cpu_avg",
+            AppMeasure::Memory => "memory_avg",
+            AppMeasure::Read => "read_bytes",
+            AppMeasure::Written => "written_bytes",
+        };
+        let mut statement = self.conn.prepare(&format!(
+            "SELECT app, cpu_avg, memory_avg, read_bytes, written_bytes FROM app_usage
+             WHERE slot = ?1 AND {column} > 0 ORDER BY {column} DESC, app LIMIT ?2"
+        ))?;
+        let rows = statement.query_map(
+            params![int(ts_ms / SLOT_MS * SLOT_MS), int(limit.clamp(1, MAX_ROWS) as u64)],
+            |row| {
+                Ok(AppAt {
+                    name: row.get(0)?,
+                    cpu_pct: row.get(1)?,
+                    memory_bytes: row.get::<_, f64>(2)?.max(0.0) as u64,
+                    read_bytes: unsigned(row.get(3)?),
+                    written_bytes: unsigned(row.get(4)?),
+                })
+            },
+        )?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
     /// The apps whose memory only climbed between two times, the biggest climb first.
     pub fn growing_apps(&self, from_ms: u64, to_ms: u64) -> Result<Vec<AppGrowth>> {
         if !self.has_apps()? {
@@ -342,6 +392,21 @@ mod tests {
         assert!(coarse.len() <= 3, "{}", coarse.len());
         assert_eq!(coarse.iter().map(|p| p.written_bytes).sum::<u64>(), 9_000, "nothing is lost when stepping");
         assert!(store.app_series("writer", 5, 5, 10).is_err());
+    }
+
+    #[test]
+    fn says_who_was_behind_a_moment_by_what_is_asked() {
+        let (_dir, store) = open();
+        store.record_apps(SLOT_MS * 4, &[reading("busy", 80.0, 10, 0), reading("big", 1.0, 900, 5)]).unwrap();
+        store.record_apps(SLOT_MS * 5, &[reading("later", 99.0, 1, 1)]).unwrap();
+        let names = |measure| {
+            let at = store.apps_at(SLOT_MS * 4 + 90_000, measure, 5).unwrap();
+            at.into_iter().map(|a| a.name).collect::<Vec<_>>()
+        };
+        assert_eq!(names(AppMeasure::Cpu), ["busy", "big"]);
+        assert_eq!(names(AppMeasure::Memory), ["big", "busy"]);
+        assert_eq!(names(AppMeasure::Written), ["big"], "nothing written is not a cause");
+        assert!(store.apps_at(SLOT_MS * 9, AppMeasure::Cpu, 5).unwrap().is_empty());
     }
 
     #[test]
