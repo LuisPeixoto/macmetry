@@ -20,6 +20,12 @@ The battery: charge, whether it is charging, health (maximum capacity against de
 
 No arguments.
 
+## `diagnose`: Why is it slow
+
+Why this Mac may be slow right now: the findings, worst first, each naming the app behind it when one stands out, with the readings beside what is usual at this hour. Ask this first when someone says their Mac is slow. The findings are rules of thumb, so check them against the evidence.
+
+No arguments.
+
 ## `drive_health`: Drive health
 
 Whether the physical drives are healthy, from what each one reports about itself (SMART): a grade with its reasons, life used, spare space, temperature, bytes written and errors. A number a drive does not report is null, not zero; most USB drives report nothing. A lifetime estimate appears after two weeks of recorded history. Serial numbers are never returned.
@@ -87,6 +93,14 @@ Measure everything now: CPU (total, per core), memory (used, wired, compressed, 
 Describe this Mac: model, chip, architecture (Intel or Apple silicon), cores, memory and macOS version, and which kinds of readings it can provide (a desktop has no battery; Intel has no efficiency cores). Start here.
 
 No arguments.
+
+## `timeline`: What happened
+
+What happened to this Mac, oldest first: restarts, sleeps, slowing because of heat, the charger, alerts, app crashes, kernel panics and processor spikes with the app behind each. Times are Unix milliseconds. Apps are named only for the time their use was being recorded.
+
+| Argument | Type | Required | What it is |
+|---|---|---|---|
+| `since` | string | no | How far back to look, such as 6h or 7d (default 24h, at most 30d). |
 
 ## `watch_read`: Read a watch
 

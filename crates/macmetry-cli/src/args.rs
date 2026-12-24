@@ -158,6 +158,36 @@ pub enum Command {
         #[arg(long)]
         force: bool,
     },
+    /// Say why this Mac may be slow now, with the evidence.
+    Why {
+        #[arg(long)]
+        json: bool,
+    },
+    /// What happened: restarts, sleeps, heat, alerts, crashes and processor spikes.
+    Events {
+        /// How far back to look: 15m, 6h or 7d.
+        #[arg(long, default_value = "24h", value_parser = parse_duration)]
+        since: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// The last days beside the ones before them, from the recorded history.
+    Compare {
+        /// How many days on each side.
+        #[arg(long, default_value_t = 7, value_parser = clap::value_parser!(u32).range(1..=15))]
+        days: u32,
+        #[arg(long)]
+        json: bool,
+    },
+    /// A health report as an HTML page, without serial numbers, paths or addresses.
+    Report {
+        /// The file to write; the page goes to the terminal when omitted.
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Replace the file if it exists.
+        #[arg(long)]
+        force: bool,
+    },
     /// Record the history from the terminal, without the app. Press Ctrl-C to stop.
     Record {
         #[arg(long, default_value_t = 1.0, value_parser = parse_interval)]

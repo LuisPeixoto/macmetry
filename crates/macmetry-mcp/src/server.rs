@@ -8,11 +8,11 @@ use crate::watch::{DEFAULT_KEPT, MAX_KEPT, WatchHub};
 use macmetry_core::alerts::format_value;
 use macmetry_core::health::lifetime;
 use macmetry_core::timespec::parse_duration;
-use macmetry_core::{Metric, ProcessSort, Snapshot, top};
-use macmetry_store::{MAX_REPORT_DAYS, Store, energy_price};
+use macmetry_core::{Metric, ProcessSort, Snapshot, group_by_app, top};
+use macmetry_store::{MAX_REPORT_DAYS, Store, diagnose_now, energy_price};
 use macmetry_sys::process::ProcessCollector;
 use macmetry_sys::sampler::{Capabilities, SampleOptions, Sampler};
-use macmetry_sys::{awake, battery, system};
+use macmetry_sys::{awake, battery, reports, system};
 use parking_lot::Mutex;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -118,6 +118,12 @@ pub(crate) fn pick_sections(mut snapshot: Snapshot, sections: &[String]) -> Resu
     Ok(snapshot)
 }
 
+/// Enough to take in every process a Mac runs.
+const EVERY_PROCESS: usize = 5_000;
+/// The history keeps a month.
+const MAX_TIMELINE_MS: u64 = 30 * 86_400_000;
+const MAX_HAPPENINGS: usize = 300;
+
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
@@ -156,7 +162,7 @@ fn drive_report(history: &std::path::Path) -> Result<String, String> {
 impl MacmetryServer {
     /// A server that reads the history at `history`.
     pub fn new(history: PathBuf) -> Self {
-        let tool_router = Self::metrics_router() + Self::history_router() + Self::watches_router();
+        let tool_router = Self::metrics_router() + Self::history_router() + Self::why_router() + Self::watches_router();
         Self {
             sampler: Arc::new(Mutex::new(None)),
             processes: Arc::new(Mutex::new(None)),
@@ -182,7 +188,7 @@ impl MacmetryServer {
 
     /// The tools this server offers by default, without starting any collector. Used to generate the reference.
     pub fn tool_definitions() -> Vec<rmcp::model::Tool> {
-        (Self::metrics_router() + Self::history_router() + Self::watches_router()).list_all()
+        (Self::metrics_router() + Self::history_router() + Self::why_router() + Self::watches_router()).list_all()
     }
 
     /// Ends every watch the session started.
@@ -505,6 +511,64 @@ impl MacmetryServer {
                     .energy_report(now_ms(), system::utc_offset_ms(), days, energy_price())
                     .map_err(|e| e.to_string())?;
                 json(&report)
+            }
+            .await,
+        )
+    }
+}
+
+#[tool_router(router = why_router, vis = "pub(crate)")]
+impl MacmetryServer {
+    #[tool(
+        description = "Why this Mac may be slow right now: the findings, worst first, each naming the app behind it when one stands out, with the readings beside what is usual at this hour. Ask this first when someone says their Mac is slow. The findings are rules of thumb, so check them against the evidence.",
+        title = "Why is it slow",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = false, open_world_hint = false)
+    )]
+    async fn diagnose(&self) -> CallToolResult {
+        reply(
+            async {
+                let (_, _, snapshot) = self.measure(Duration::from_secs(1), EVERY_PROCESS).await?;
+                let history = self.history.clone();
+                let found = tokio::task::spawn_blocking(move || {
+                    let apps = group_by_app(&snapshot.processes);
+                    let store = Store::open_read_only(&history).ok();
+                    diagnose_now(store.as_ref(), snapshot, &apps, system::utc_offset_ms())
+                })
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| e.to_string())?;
+                json(&found)
+            }
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "What happened to this Mac, oldest first: restarts, sleeps, slowing because of heat, the charger, alerts, app crashes, kernel panics and processor spikes with the app behind each. Times are Unix milliseconds. Apps are named only for the time their use was being recorded.",
+        title = "What happened",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
+    )]
+    async fn timeline(&self, Parameters(a): Parameters<args::Timeline>) -> CallToolResult {
+        reply(
+            async {
+                let since = parse_duration(a.since.as_deref().unwrap_or("24h")).map_err(|e| e.to_string())?;
+                let now = now_ms();
+                let from = now.saturating_sub(since.min(MAX_TIMELINE_MS));
+                let history = self.history.clone();
+                let found = tokio::task::spawn_blocking(move || {
+                    let mut found = match Store::open_read_only(&history) {
+                        Ok(store) => store.timeline(from, now, system::utc_offset_ms()).map_err(|e| e.to_string())?,
+                        Err(_) => Vec::new(),
+                    };
+                    found.extend(reports::since(from));
+                    found.sort_by_key(|h| h.ts_ms);
+                    // The newest matter most when there are too many to send.
+                    let skip = found.len().saturating_sub(MAX_HAPPENINGS);
+                    Ok::<_, String>(found.split_off(skip))
+                })
+                .await
+                .map_err(|e| e.to_string())??;
+                json(&found)
             }
             .await,
         )

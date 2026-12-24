@@ -4,6 +4,7 @@ mod args;
 mod commands;
 mod disk;
 mod render;
+mod why;
 
 use clap::Parser;
 

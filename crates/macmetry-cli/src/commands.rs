@@ -134,6 +134,10 @@ pub fn run_command(command: Command) -> Result<()> {
             }
             Err(e) => Err(e.into()),
         },
+        Command::Why { json } => crate::why::why(json),
+        Command::Events { since, json } => crate::why::events(since, json),
+        Command::Compare { days, json } => crate::why::compare(days, json),
+        Command::Report { output, force } => write_output(output.as_deref(), &crate::why::report_html()?, force),
         Command::Energy { days, json } => {
             let report = open_history()?.energy_report(now_ms(), system::utc_offset_ms(), days, energy_price())?;
             if json {
