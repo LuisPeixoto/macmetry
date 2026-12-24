@@ -79,6 +79,12 @@ export interface Backend {
   peripherals(): Promise<Peripherals>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
+  /** Lets the desktop widgets be dragged, or locks them again. */
+  widgetsMove(unlocked: boolean): Promise<void>;
+  widgetsUnlocked(): Promise<boolean>;
+  onWidgetsUnlocked(callback: (unlocked: boolean) => void): Promise<() => void>;
+  /** The settings were saved, by this window or another. */
+  onSettings(callback: (settings: Settings) => void): Promise<() => void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
   onAlert(callback: (alert: AlertEvent) => void): Promise<() => void>;
 }
@@ -137,6 +143,10 @@ async function tauriBackend(): Promise<Backend> {
     peripherals: () => invoke("peripherals"),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
+    widgetsMove: (unlocked) => invoke("widgets_move", { unlocked }),
+    widgetsUnlocked: () => invoke("widgets_unlocked"),
+    onWidgetsUnlocked: (cb) => listen<boolean>("widgets-unlocked", (e) => cb(e.payload)),
+    onSettings: (cb) => listen<Settings>("settings", (e) => cb(e.payload)),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),
     onAlert: (cb) => listen<AlertEvent>("alert", (e) => cb(e.payload)),
   };

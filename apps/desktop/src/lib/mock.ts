@@ -403,6 +403,12 @@ export class MockBackend {
   async exportHistory(): Promise<string | null> { return "~/Downloads/macmetry-history.csv"; }
   async getSettings() { return this.settings; }
   async setSettings(s: Settings) { this.settings = s; return s; }
+  private unlocked = false;
+  private unlockListeners = new Set<(unlocked: boolean) => void>();
+  async widgetsMove(unlocked: boolean) { this.unlocked = unlocked; this.unlockListeners.forEach((f) => f(unlocked)); }
+  async widgetsUnlocked() { return this.unlocked; }
+  async onWidgetsUnlocked(cb: (unlocked: boolean) => void) { this.unlockListeners.add(cb); return () => { this.unlockListeners.delete(cb); }; }
+  async onSettings() { return () => {}; }
   async alertStatus() { return [] as string[]; }
   private silenced = false;
   async activeAlerts(): Promise<AlertEvent[]> {

@@ -38,6 +38,8 @@ class SettingsStore {
       this.watching = true;
       const refresh = async () => { this.systemDark = await systemPrefersDark(); this.apply(); };
       globalThis.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", refresh);
+      // Another window may change them.
+      await backend.onSettings((value) => { this.value = value; this.apply(); });
       if (inApp) {
         try {
           const { getCurrentWindow } = await import("@tauri-apps/api/window");
