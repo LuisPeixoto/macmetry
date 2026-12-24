@@ -1,7 +1,8 @@
 # Security policy
 
 macmetry reads system metrics, process information, sensor values and, when you ask for a disk analysis, the names and
-sizes of your files. It does not send them anywhere.
+sizes of your files. It does not send them anywhere. The only thing it can send over a network is a latency probe that
+is off until you turn it on.
 
 ## Supported versions
 
@@ -21,7 +22,7 @@ versions. You will get an acknowledgement as soon as the maintainer can review i
 - Anything that writes to hardware or system state (macmetry only reads sensors)
 - Removing anything the person did not confirm, or anything listed as protected
 - Running anything as administrator other than the trace described below
-- Network access the app was not documented to have (it should make none)
+- Network access the app was not documented to have (only the latency probe below, when turned on)
 - Data written outside the app's own data folder, or without an explicit user action
 - Crashes or unbounded memory use caused by hostile input in parsers and in the MCP server
 
@@ -30,12 +31,14 @@ versions. You will get an acknowledgement as soon as the maintainer can review i
 What macmetry does with your data and your Mac, feature by feature.
 
 **Reading the system.** All readings come from system interfaces any program can use without administrator rights:
-kernel counters, the I/O Registry, the power assertions, the drives' health pages, the SMC and two private frameworks (IOReport and the HID event system). The private
+kernel counters, the I/O Registry, the power assertions, the drives' health pages, the SMC and three private frameworks (IOReport, the HID event system and
+NetworkStatistics). The private
 ones are loaded with `dlopen` at run time, so a macOS update that changes them only hides the cards that depend on
 them. macmetry never installs a helper. Only one feature needs administrator rights, the full disk trace below.
 
-**Programs macmetry runs.** To list displays it runs `/usr/sbin/system_profiler`, and to list local snapshots
-`/usr/bin/tmutil`, both with fixed arguments and only while their screen is open. It runs `/usr/bin/shortcuts` only
+**Programs macmetry runs.** To list displays and Bluetooth batteries it runs `/usr/sbin/system_profiler` (the desktop
+app only while that screen is open; `macmetry devices` and the MCP `devices` tool when asked), and to list local
+snapshots `/usr/bin/tmutil` while its screen is open, both with fixed arguments. It runs `/usr/bin/shortcuts` only
 as described under *Shortcuts* below. To name who signed a program it asks
 macOS (the Security framework) to check the signature of the processes on screen.
 
@@ -82,8 +85,23 @@ not followed. The rest of a report, which can hold paths and fragments of memory
 load and run nothing. It leaves out serial numbers, paths, addresses and account names, and does name apps and drive
 models.
 
-**Network.** macmetry makes **no network connections**. The desktop app's content security policy allows only the local
-IPC channel. There is no update check, no analytics and no crash reporting.
+**Network.** macmetry makes **no network connections**, with one exception you have to turn on: *Settings > Network >
+Time the router and the DNS server*, off by default. While the network view is then open, the desktop app sends every
+10 seconds one ICMP echo to the router and one DNS question for the root's name servers to the DNS server the Mac
+already uses (the next one, if that does not answer; three at most). It contacts no server of its own choosing, and
+the command line and the MCP server never probe. With a public DNS server the question leaves your network. The
+content security policy of the interface still allows only the local IPC channel. There is no update check, no
+analytics and no crash reporting.
+
+**Network use by app.** What each app received and sent is read from NetworkStatistics, which tells any program this
+without administrator rights. Only names and byte counts are kept, by day, for 62 days, while *Remember what each app
+uses* is on. The addresses an app is connected to are read only when you open that app in the view, shown, and dropped.
+The name of the Wi-Fi network is not read, so macmetry never asks for your location.
+
+**USB devices.** Names and speeds come from the I/O Registry. To know what a device supports, macmetry sends it the
+standard `GET_DESCRIPTOR` request for its Binary device Object Store, without opening it; nothing is written. What a
+device says is untrusted: the parser is bounds-checked and names are stripped of control and direction characters.
+Serial numbers are not read.
 
 **What each app uses.** While *Settings > Remember what each app uses* is on (it is by default, with the history),
 macmetry reads the processes once a minute and keeps, for 30 days, the **names** of the heaviest apps with their CPU,
@@ -102,7 +120,7 @@ quit, and asks again. The limit of this: the confirmation is drawn by the app's 
 mistakes and reused process ids, not against code already running inside that window.
 
 **What is stored.** A history database (numbers, timestamps, on laptops when the Mac slept and, unless turned off, app
-names; never network addresses) and a
+names with their network bytes by day; never network addresses) and a
 `settings.json`, and, after a disk analysis, `scans.sqlite` with the paths and sizes of large folders (it can be turned
 off and erased in Settings), all in `~/Library/Application Support/macmetry`, or in `$MACMETRY_HOME`. The settings file is written
 to a temporary file and renamed, so a crash cannot leave half a file, and a damaged file falls back to the defaults.
@@ -112,13 +130,15 @@ command line never replaces an existing file unless `--force` is given.
 
 **The command line and the MCP server** open the history read-only. The MCP server offers only read-only tools, marks
 each as such (a test fails otherwise), offers tools that return file paths **only when started with `--allow-disk-paths`** and never one that removes, **removes network addresses** from
-every snapshot, and the paths of executables, before an assistant sees it, and bounds everything: watches (4 at once, a size cap, and a stop after 5
+every snapshot, and the paths of executables, before an assistant sees it, tells it nothing of your router, DNS
+servers, VPN name or destinations, and bounds everything: watches (4 at once, a size cap, and a stop after 5
 minutes unread or 1 hour), history points, and the size of a reply. Prompt arguments that end up inside a plan are
 validated so free text cannot be slipped in as an instruction.
 
 **Alerts and notifications** are local. The alert engine reads your own measurements and decides; nothing leaves the Mac.
 
 **Process names** can be personal. They are shown in the app and the command line, and they are included in what the MCP
-server sends to an assistant you connect, which is why `snapshot` lets you ask for sections without processes.
+server sends to an assistant you connect, which is why `snapshot` lets you ask for sections without processes. The
+names of devices and accessories, which can contain a person's name, are sent when the assistant asks for `devices`.
 
 **Unsigned builds.** Until releases are signed and notarized, verify a download against `SHA256SUMS`.
