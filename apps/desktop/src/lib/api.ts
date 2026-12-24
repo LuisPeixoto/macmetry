@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -36,6 +36,10 @@ export interface Backend {
   /** The apps that used the most energy; empty where the Mac does not count it. */
   appEnergy(fromMs: number, toMs: number): Promise<AppEnergy[]>;
   keepingAwake(): Promise<KeepingAwake[]>;
+  /** Why the Mac may be slow now, worst first. */
+  diagnose(): Promise<Diagnosis>;
+  /** The usual value of a metric at the time of day of each of `times`; `null` while still learning. */
+  usual(metric: string, times: number[]): Promise<(number | null)[]>;
   batteryHistory(): Promise<BatteryDay[]>;
   batteryDrain(): Promise<Drain>;
   coreHeat(): Promise<HeatColumn[]>;
@@ -77,6 +81,8 @@ async function tauriBackend(): Promise<Backend> {
     dailyEnergy: (offsetMs) => invoke("daily_energy", { offsetMs }),
     appEnergy: (fromMs, toMs) => invoke("app_energy", { fromMs, toMs }),
     keepingAwake: () => invoke("keeping_awake"),
+    diagnose: () => invoke("diagnose"),
+    usual: (metric, times) => invoke("usual", { metric, times }),
     batteryHistory: () => invoke("battery_history"),
     batteryDrain: () => invoke("battery_drain"),
     coreHeat: () => invoke("core_heat"),

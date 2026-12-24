@@ -1,6 +1,6 @@
 import type { Capabilities } from "../types.ts";
 
-export type ViewId = "overview" | "cpu" | "memory" | "disk" | "network" | "gpu" | "sensors" | "battery" | "processes" | "app" | "history" | "alerts" | "settings";
+export type ViewId = "overview" | "cpu" | "memory" | "disk" | "network" | "gpu" | "sensors" | "battery" | "processes" | "app" | "diagnosis" | "history" | "alerts" | "settings";
 
 export interface NavItem { id: ViewId; icon: string; group: "monitor" | "understand" | "app" }
 
@@ -15,6 +15,7 @@ export const NAV: NavItem[] = [
   { id: "sensors", icon: "sensors", group: "monitor" },
   { id: "battery", icon: "battery", group: "monitor" },
   { id: "network", icon: "network", group: "monitor" },
+  { id: "diagnosis", icon: "diagnosis", group: "understand" },
   { id: "history", icon: "history", group: "understand" },
   { id: "alerts", icon: "alerts", group: "understand" },
   { id: "settings", icon: "settings", group: "app" },
