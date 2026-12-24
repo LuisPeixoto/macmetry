@@ -2,6 +2,7 @@
 //! file in the data folder, written atomically so a crash cannot leave half a file.
 
 use crate::menu_image::CHART_ITEMS;
+use crate::widgets::CARDS;
 use macmetry_core::alerts::{PRESETS_ADDED_IN_2, PRESETS_ADDED_IN_3, PRESETS_VERSION, Rule, presets};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -34,6 +35,10 @@ pub struct Settings {
     pub menu_bar_charts: Vec<String>,
     /// Give each reading a menu bar item of its own.
     pub menu_bar_split: bool,
+    /// Show cards on the desktop.
+    pub widgets_enabled: bool,
+    /// Which cards, in order (see [`CARDS`]).
+    pub widgets: Vec<String>,
     /// Hide the Dock icon and live only in the menu bar.
     pub hide_dock_icon: bool,
     /// Closing the window keeps macmetry running (recording and alerting) in the menu bar.
@@ -80,6 +85,8 @@ impl Default for Settings {
             menu_bar_items: vec!["cpu".into(), "temp".into()],
             menu_bar_charts: Vec::new(),
             menu_bar_split: false,
+            widgets_enabled: false,
+            widgets: CARDS.map(String::from).to_vec(),
             hide_dock_icon: false,
             keep_running: true,
             notifications: true,
@@ -146,6 +153,11 @@ impl Settings {
         }
         seen.clear();
         self.menu_bar_charts.retain(|i| seen.insert(i.clone()));
+        if let Some(bad) = self.widgets.iter().find(|i| !CARDS.contains(&i.as_str())) {
+            return Err(format!("`{bad}` is not a widget. Choose from: {}.", CARDS.join(", ")));
+        }
+        seen.clear();
+        self.widgets.retain(|i| seen.insert(i.clone()));
         if self.alerts.len() > MAX_RULES {
             return Err(format!("There can be at most {MAX_RULES} alert rules."));
         }
@@ -201,6 +213,16 @@ mod tests {
         let old = old.validated().unwrap();
         assert_eq!(old.menu_bar_items, ["memory", "cpu", "gpu", "temp"]);
         assert!(old.menu_bar_charts.is_empty() && !old.menu_bar_split, "no chart or new item appears on its own");
+    }
+
+    #[test]
+    fn widgets_start_off_and_refuse_unknown_cards() {
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!old.widgets_enabled, "nothing appears on the desktop on its own");
+        let twice = Settings { widgets: vec!["disk".into(), "disk".into()], ..Default::default() };
+        assert_eq!(twice.validated().unwrap().widgets, ["disk"]);
+        let bad = Settings { widgets: vec!["fans".into()], ..Default::default() };
+        assert!(bad.validated().unwrap_err().contains("not a widget"));
     }
 
     #[test]

@@ -9,6 +9,7 @@ mod health;
 mod icons;
 mod menu_image;
 mod network;
+mod place;
 mod quit;
 mod settings;
 mod shortcuts;
@@ -17,6 +18,7 @@ mod signatures;
 mod state;
 mod title;
 mod tray;
+mod widgets;
 mod window;
 
 use crate::state::AppState;
@@ -88,6 +90,8 @@ pub fn run() {
             quit::quit_plan,
             graphics::gpu_processes,
             graphics::connected_displays,
+            widgets::widgets_move,
+            widgets::widgets_unlocked,
             quit::quit_execute,
             disk::disk_scan_start,
             disk::disk_scan_cancel,
@@ -134,6 +138,11 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
+            // Closing the widgets would only lose them until the next start; it locks them instead.
+            if let (WindowEvent::CloseRequested { api, .. }, widgets::LABEL) = (event, window.label()) {
+                api.prevent_close();
+                widgets::set_unlocked(window.app_handle(), false);
+            }
         })
         .build(tauri::generate_context!())
         .expect("macmetry could not start");
@@ -142,6 +151,7 @@ pub fn run() {
         // Clicking the Dock icon brings the window back.
         RunEvent::Reopen { .. } => window::show_main(app),
         RunEvent::Exit => {
+            widgets::remember(app);
             app.state::<AppState>().shared.stop.store(true, std::sync::atomic::Ordering::Relaxed);
             app.state::<disk::DiskState>().shut_down();
         }
