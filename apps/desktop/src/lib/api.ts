@@ -20,6 +20,10 @@ export interface Backend {
   alertStatus(): Promise<string[]>;
   /** The alerts that are on now, oldest first. */
   activeAlerts(): Promise<AlertEvent[]>;
+  /** The names of the person's Shortcuts. */
+  listShortcuts(): Promise<string[]>;
+  /** Runs the Shortcut a saved rule names. */
+  runAlertShortcut(ruleId: string): Promise<void>;
   /** Keeps a rule quiet for an hour. */
   silenceAlert(ruleId: string): Promise<void>;
   /** The health of each physical drive, with its recorded days. */
@@ -80,6 +84,8 @@ async function tauriBackend(): Promise<Backend> {
     alertStatus: () => invoke("alert_status"),
     activeAlerts: () => invoke("active_alerts"),
     silenceAlert: (ruleId) => invoke("silence_alert", { ruleId }),
+    listShortcuts: () => invoke("list_shortcuts"),
+    runAlertShortcut: (ruleId) => invoke("run_alert_shortcut", { ruleId }),
     driveHealth: () => invoke("drive_health"),
     processIcons: (pids) => invoke("process_icons", { pids }),
     processSignatures: (pids) => invoke("process_signatures", { pids }),

@@ -2313,6 +2313,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-notification",
+ "tempfile",
  "tracing",
  "tracing-subscriber",
  "window-vibrancy 0.6.0",

@@ -1,6 +1,7 @@
 //! The sampling thread: measures every interval, keeps the live buffer, records the history, checks the alerts, tells
 //! the windows and updates the menu bar title.
 
+use crate::shortcuts;
 use crate::signals;
 use crate::state::{LivePoint, Shared};
 use crate::title::menu_bar_title;
@@ -202,6 +203,16 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                     if let Err(e) = store.record_event(&happening) {
                         tracing::warn!("Could not record an event: {e}");
                     }
+                }
+                if event.kind == EventKind::Fired
+                    && let Some(name) = rule.shortcut.clone()
+                {
+                    // On its own thread: a shortcut may take a while and the sampler must not.
+                    std::thread::spawn(move || {
+                        if let Err(e) = shortcuts::run(&name) {
+                            tracing::warn!("Could not run the shortcut: {e}");
+                        }
+                    });
                 }
                 if notifications && event.kind == EventKind::Fired {
                     let shown = app.notification().builder().title(&rule.name).body(notice(&payload)).show();

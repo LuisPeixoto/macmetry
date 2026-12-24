@@ -42,6 +42,9 @@ pub struct Rule {
     /// After firing, the same rule stays quiet for this long even if it resolves and fires again.
     pub cooldown_secs: u32,
     pub enabled: bool,
+    /// The name of one of the person's Shortcuts the desktop app runs when this fires.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shortcut: Option<String>,
 }
 
 const MAX_FOR_SECS: u32 = 86_400;
@@ -64,6 +67,11 @@ impl Rule {
         }
         if self.for_secs > MAX_FOR_SECS {
             return Err("\"For how long\" can be at most one day.".into());
+        }
+        if let Some(name) = &self.shortcut
+            && (name.starts_with('-') || name.chars().count() > 200 || name.chars().any(char::is_control))
+        {
+            return Err("A shortcut's name cannot start with a dash or be longer than 200 characters.".into());
         }
         if self.cooldown_secs > MAX_COOLDOWN_SECS {
             return Err("The cooldown can be at most seven days.".into());
@@ -165,6 +173,7 @@ pub fn presets() -> Vec<Rule> {
         for_secs,
         cooldown_secs,
         enabled,
+        shortcut: None,
     };
     vec![
         rule("disk_low", "Startup disk almost full", Metric::DiskFreePct, Comparator::Below, 10.0, 60, 6 * 3600, true),
@@ -372,6 +381,7 @@ mod tests {
             for_secs,
             cooldown_secs,
             enabled: true,
+            shortcut: None,
         }
     }
 
