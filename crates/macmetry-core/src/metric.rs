@@ -88,6 +88,10 @@ metrics! {
     DriveWear => ("disk.wear_pct", "Highest drive wear", Unit::Percent),
     DriveSpare => ("disk.spare_pct", "Lowest drive spare", Unit::Percent),
     DriveTemperature => ("temp.drive", "Hottest drive", Unit::Celsius),
+    TempAboveUsual => ("temp.above_usual", "Hottest sensor above its usual", Unit::Celsius),
+    AppsUnusual => ("apps.unusual", "Apps far above their usual", Unit::Level),
+    AppsMemoryGrowth => ("apps.memory_growth", "Memory an app keeps gaining", Unit::Bytes),
+    AppsAwakeOnBattery => ("apps.awake_on_battery", "Apps keeping the Mac awake on battery", Unit::Level),
 }
 
 impl Metric {
@@ -135,6 +139,10 @@ impl Metric {
             DriveWear => s.drive_health.and_then(|h| h.worst_used_pct).map(f64::from),
             DriveSpare => s.drive_health.and_then(|h| h.lowest_spare_pct).map(f64::from),
             DriveTemperature => s.drive_health.and_then(|h| h.hottest_c),
+            TempAboveUsual => s.signals.as_ref().and_then(|x| x.temp_above_usual_c),
+            AppsUnusual => s.signals.as_ref().and_then(|x| x.unusual_apps).map(f64::from),
+            AppsMemoryGrowth => s.signals.as_ref().and_then(|x| x.memory_growth_bytes).map(|b| b as f64),
+            AppsAwakeOnBattery => s.signals.as_ref().and_then(|x| x.awake_on_battery).map(f64::from),
         }
     }
 }

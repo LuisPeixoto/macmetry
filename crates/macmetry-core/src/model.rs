@@ -412,6 +412,24 @@ pub struct ProcessSample {
     pub path: Option<String>,
 }
 
+/// Things that are not read from the Mac but worked out from what it has been doing, each with the app it is about.
+/// A part is `None` when nobody worked it out.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Signals {
+    /// Degrees the hottest sensor is above what is usual at this hour.
+    pub temp_above_usual_c: Option<f64>,
+    /// How many apps use far more than they usually do, and one of them.
+    pub unusual_apps: Option<u32>,
+    pub unusual_app: Option<String>,
+    /// How much the memory of the fastest growing app climbed, and which.
+    pub memory_growth_bytes: Option<u64>,
+    pub growing_app: Option<String>,
+    /// How many apps keep the Mac from sleeping while it runs on battery, and one of them.
+    pub awake_on_battery: Option<u32>,
+    pub awake_app: Option<String>,
+}
+
 /// One reading of everything. Parts the Mac cannot provide are `None` or empty.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -436,6 +454,9 @@ pub struct Snapshot {
     pub processes: Vec<ProcessSample>,
     /// The worst numbers across the drives that report their health; read every few minutes.
     pub drive_health: Option<crate::health::DriveSummary>,
+    /// What the app works out from its history, for the alert rules. Absent everywhere else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signals: Option<Signals>,
 }
 
 #[cfg(test)]
