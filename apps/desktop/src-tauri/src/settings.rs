@@ -1,13 +1,14 @@
 //! What the person has chosen: language, theme, refresh rate, the menu bar, history and alerts. Saved as one JSON
 //! file in the data folder, written atomically so a crash cannot leave half a file.
 
+use crate::menu_image::CHART_ITEMS;
 use macmetry_core::alerts::{PRESETS_ADDED_IN_2, PRESETS_ADDED_IN_3, PRESETS_VERSION, Rule, presets};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-/// The readings the menu bar title can show, in the order they are offered.
-pub const MENU_ITEMS: [&str; 6] = ["cpu", "memory", "temp", "power", "network", "gpu"];
-const MAX_MENU_ITEMS: usize = 4;
+/// The readings the menu bar can show, in the order they are offered.
+pub const MENU_ITEMS: [&str; 7] = ["cpu", "memory", "temp", "power", "network", "gpu", "battery"];
+const MAX_MENU_ITEMS: usize = 6;
 const MAX_RULES: usize = 50;
 pub const MIN_INTERVAL_MS: u32 = 500;
 pub const MAX_INTERVAL_MS: u32 = 5_000;
@@ -27,8 +28,10 @@ pub struct Settings {
     pub record_history: bool,
     /// Show the menu bar item.
     pub menu_bar_enabled: bool,
-    /// What the menu bar title shows (see [`MENU_ITEMS`]).
+    /// What the menu bar shows, in order (see [`MENU_ITEMS`]).
     pub menu_bar_items: Vec<String>,
+    /// Which of those carry a small chart (see [`CHART_ITEMS`]). With none, the menu bar is plain text.
+    pub menu_bar_charts: Vec<String>,
     /// Hide the Dock icon and live only in the menu bar.
     pub hide_dock_icon: bool,
     /// Closing the window keeps macmetry running (recording and alerting) in the menu bar.
@@ -73,6 +76,7 @@ impl Default for Settings {
             network_probe: false,
             menu_bar_enabled: true,
             menu_bar_items: vec!["cpu".into(), "temp".into()],
+            menu_bar_charts: Vec::new(),
             hide_dock_icon: false,
             keep_running: true,
             notifications: true,
@@ -134,6 +138,11 @@ impl Settings {
         let mut seen = std::collections::HashSet::new();
         self.menu_bar_items.retain(|i| seen.insert(i.clone()));
         self.menu_bar_items.truncate(MAX_MENU_ITEMS);
+        if let Some(bad) = self.menu_bar_charts.iter().find(|i| !CHART_ITEMS.contains(&i.as_str())) {
+            return Err(format!("`{bad}` has no menu bar chart. Choose from: {}.", CHART_ITEMS.join(", ")));
+        }
+        seen.clear();
+        self.menu_bar_charts.retain(|i| seen.insert(i.clone()));
         if self.alerts.len() > MAX_RULES {
             return Err(format!("There can be at most {MAX_RULES} alert rules."));
         }
@@ -181,6 +190,22 @@ mod tests {
         assert!(s.keep_running && s.record_history && s.record_apps);
         assert!(!s.network_probe, "nothing is sent unless asked for");
         assert_eq!(s.alerts.iter().filter(|r| r.enabled).count(), 3, "only the protective alerts start on");
+    }
+
+    #[test]
+    fn a_file_from_0_7_keeps_its_menu_bar_as_text() {
+        let old: Settings = serde_json::from_str(r#"{"menu_bar_items":["memory","cpu","gpu","temp"]}"#).unwrap();
+        let old = old.validated().unwrap();
+        assert_eq!(old.menu_bar_items, ["memory", "cpu", "gpu", "temp"]);
+        assert!(old.menu_bar_charts.is_empty(), "no chart appears on its own");
+    }
+
+    #[test]
+    fn charts_are_only_for_readings_that_have_one() {
+        let s = Settings { menu_bar_charts: vec!["cpu".into(), "cpu".into(), "network".into()], ..Default::default() };
+        assert_eq!(s.validated().unwrap().menu_bar_charts, ["cpu", "network"]);
+        let bad = Settings { menu_bar_charts: vec!["temp".into()], ..Default::default() };
+        assert!(bad.validated().unwrap_err().contains("no menu bar chart"));
     }
 
     #[test]
@@ -236,9 +261,13 @@ mod tests {
             Settings { interval_ms: 999_999, ..Default::default() }.validated().unwrap().interval_ms,
             MAX_INTERVAL_MS
         );
-        let many = ["cpu", "cpu", "memory", "temp", "power", "network", "gpu"].map(String::from).to_vec();
+        let many = ["cpu", "cpu", "memory", "temp", "power", "network", "gpu", "battery"].map(String::from).to_vec();
         let s = Settings { menu_bar_items: many, ..Default::default() }.validated().unwrap();
-        assert_eq!(s.menu_bar_items, ["cpu", "memory", "temp", "power"], "duplicates dropped, at most four");
+        assert_eq!(
+            s.menu_bar_items,
+            ["cpu", "memory", "temp", "power", "network", "gpu"],
+            "duplicates dropped, at most six"
+        );
     }
 
     #[test]

@@ -53,10 +53,17 @@
   // An empty field means no price, so no cost is shown.
   const setPrice = (text: string) => set({ kwh_price: text.trim() === "" ? null : Number(text) });
 
-  const MENU_ITEMS = ["cpu", "memory", "temp", "power", "network", "gpu"];
+  // The battery is offered only where there is one.
+  const menuItems = $derived(
+    ["cpu", "memory", "temp", "power", "network", "gpu", "battery"].filter((i) => i !== "battery" || live.info?.capabilities.battery),
+  );
+  const CHART_ITEMS = ["cpu", "memory", "gpu", "network"];
+  const charted = $derived(s.menu_bar_items.filter((i) => CHART_ITEMS.includes(i)));
+  const toggleChart = (item: string) =>
+    set({ menu_bar_charts: s.menu_bar_charts.includes(item) ? s.menu_bar_charts.filter((i) => i !== item) : [...s.menu_bar_charts, item] });
   const toggleItem = (item: string) => {
     const has = s.menu_bar_items.includes(item);
-    if (!has && s.menu_bar_items.length >= 4) return;
+    if (!has && s.menu_bar_items.length >= 6) return;
     set({ menu_bar_items: has ? s.menu_bar_items.filter((i) => i !== item) : [...s.menu_bar_items, item] });
   };
 </script>
@@ -119,10 +126,17 @@
         <Toggle label={t("settings.menu_bar_show")} checked={s.menu_bar_enabled} onchange={(v) => set(v ? { menu_bar_enabled: true } : { menu_bar_enabled: false, hide_dock_icon: false })} />
       </SettingRow>
       <SettingRow label={t("settings.menu_bar_items")} description={t("settings.menu_bar_items_text")}>
-        {#each MENU_ITEMS as item (item)}
-          <Chip label={t(`settings.item.${item}`)} on={s.menu_bar_items.includes(item)} disabled={!s.menu_bar_enabled || (!s.menu_bar_items.includes(item) && s.menu_bar_items.length >= 4)} onclick={() => toggleItem(item)} />
+        {#each menuItems as item (item)}
+          <Chip label={t(`settings.item.${item}`)} on={s.menu_bar_items.includes(item)} disabled={!s.menu_bar_enabled || (!s.menu_bar_items.includes(item) && s.menu_bar_items.length >= 6)} onclick={() => toggleItem(item)} />
         {/each}
       </SettingRow>
+      {#if charted.length}
+        <SettingRow label={t("settings.menu_bar_charts")} description={t("settings.menu_bar_charts_text")}>
+          {#each charted as item (item)}
+            <Chip label={t(`settings.item.${item}`)} on={s.menu_bar_charts.includes(item)} disabled={!s.menu_bar_enabled} onclick={() => toggleChart(item)} />
+          {/each}
+        </SettingRow>
+      {/if}
       <SettingRow label={t("settings.keep_running")} description={t("settings.keep_running_text")}>
         <Toggle label={t("settings.keep_running")} checked={s.keep_running} onchange={(v) => set({ keep_running: v })} />
       </SettingRow>

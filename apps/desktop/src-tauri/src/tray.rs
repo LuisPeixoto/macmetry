@@ -1,11 +1,15 @@
 //! The menu bar item and the popover that opens under it.
 
+use crate::menu_image::{self, Segment};
 use crate::window::{apply_glass, show_main};
+use objc2::MainThreadMarker;
+use objc2_app_kit::NSAccessibility;
+use objc2_foundation::NSString;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, PhysicalPosition, Rect, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use window_vibrancy::NSVisualEffectMaterial;
 
@@ -16,6 +20,62 @@ const POPOVER_HEIGHT: f64 = 560.0;
 const REOPEN_GUARD_MS: u64 = 250;
 
 static LAST_HIDDEN_MS: AtomicU64 = AtomicU64::new(0);
+
+const ICON_PNG: &[u8] = include_bytes!("../icons/tray.png");
+
+/// What the menu bar item shows beside or instead of the icon. Kept so it is only redrawn when it changes.
+#[derive(Debug, Default, PartialEq)]
+pub enum Readings {
+    #[default]
+    Nothing,
+    /// Text beside the icon.
+    Text(String),
+    /// Icon, text and charts as one picture, with the text for VoiceOver.
+    Picture { segments: Vec<Segment>, spoken: String },
+}
+
+/// Puts `next` on the item if it differs from what is there.
+pub fn show_readings(app: &AppHandle, shown: &mut Readings, next: Readings) {
+    if *shown == next {
+        return;
+    }
+    let Some(tray) = app.tray_by_id("main") else { return };
+    let was_picture = matches!(shown, Readings::Picture { .. });
+    let spoken = match &next {
+        Readings::Nothing => {
+            restore_icon(&tray, was_picture);
+            let _ = tray.set_title(None::<&str>);
+            "macmetry".to_string()
+        }
+        Readings::Text(text) => {
+            restore_icon(&tray, was_picture);
+            let _ = tray.set_title(Some(text.as_str()));
+            format!("macmetry: {text}")
+        }
+        Readings::Picture { segments, spoken } => {
+            // A picture that cannot be drawn leaves the text there was.
+            let Some((pixels, width, height)) = menu_image::draw(ICON_PNG, segments) else { return };
+            if !was_picture {
+                let _ = tray.set_title(None::<&str>);
+            }
+            let _ = tray.set_icon_with_as_template(Some(Image::new_owned(pixels, width, height)), true);
+            format!("macmetry: {spoken}")
+        }
+    };
+    let _ = tray.with_inner_tray_icon(move |inner| {
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        if let Some(button) = inner.ns_status_item().and_then(|item| item.button(mtm)) {
+            button.setAccessibilityLabel(Some(&NSString::from_str(&spoken)));
+        }
+    });
+    *shown = next;
+}
+
+fn restore_icon(tray: &TrayIcon, was_picture: bool) {
+    if was_picture && let Ok(icon) = Image::from_bytes(ICON_PNG) {
+        let _ = tray.set_icon_with_as_template(Some(icon), true);
+    }
+}
 
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
@@ -61,7 +121,7 @@ pub fn setup(app: &AppHandle, language: &str) -> tauri::Result<()> {
     });
 
     TrayIconBuilder::with_id("main")
-        .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+        .icon(Image::from_bytes(ICON_PNG)?)
         .icon_as_template(true)
         .menu(&build_menu(app, language)?)
         .show_menu_on_left_click(false)

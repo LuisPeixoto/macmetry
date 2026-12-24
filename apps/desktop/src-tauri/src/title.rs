@@ -16,30 +16,39 @@ pub fn compact_rate(bytes_per_second: f64) -> String {
     }
 }
 
-/// The title for the chosen items. An item the Mac cannot provide is left out, so a desktop without a power reading
+/// The text for each chosen item. An item the Mac cannot provide is left out, so a desktop without a power reading
 /// simply shows less.
-pub fn menu_bar_title(snapshot: &Snapshot, items: &[String]) -> String {
-    let parts: Vec<String> = items
+pub fn menu_bar_parts<'a>(snapshot: &Snapshot, items: &'a [String]) -> Vec<(&'a str, String)> {
+    items
         .iter()
-        .filter_map(|item| match item.as_str() {
-            "cpu" => Metric::CpuTotal.value(snapshot).map(|v| format!("CPU {v:.0}%")),
-            "memory" => Metric::MemoryUsedPct.value(snapshot).map(|v| format!("MEM {v:.0}%")),
-            "temp" => {
-                Metric::TempCpu.value(snapshot).or_else(|| Metric::TempMax.value(snapshot)).map(|v| format!("{v:.0}°"))
-            }
-            "power" => Metric::PowerCpu.value(snapshot).map(|v| format!("{v:.0}W")),
-            "network" => snapshot.network.as_ref().map(|_| {
-                format!(
-                    "↓{} ↑{}",
-                    compact_rate(Metric::NetRxBps.value(snapshot).unwrap_or(0.0)),
-                    compact_rate(Metric::NetTxBps.value(snapshot).unwrap_or(0.0))
-                )
-            }),
-            "gpu" => Metric::GpuUtilization.value(snapshot).map(|v| format!("GPU {v:.0}%")),
-            _ => None,
+        .filter_map(|item| {
+            let text = match item.as_str() {
+                "cpu" => Metric::CpuTotal.value(snapshot).map(|v| format!("CPU {v:.0}%")),
+                "memory" => Metric::MemoryUsedPct.value(snapshot).map(|v| format!("MEM {v:.0}%")),
+                "temp" => Metric::TempCpu
+                    .value(snapshot)
+                    .or_else(|| Metric::TempMax.value(snapshot))
+                    .map(|v| format!("{v:.0}°")),
+                "power" => Metric::PowerCpu.value(snapshot).map(|v| format!("{v:.0}W")),
+                "network" => snapshot.network.as_ref().map(|_| {
+                    format!(
+                        "↓{} ↑{}",
+                        compact_rate(Metric::NetRxBps.value(snapshot).unwrap_or(0.0)),
+                        compact_rate(Metric::NetTxBps.value(snapshot).unwrap_or(0.0))
+                    )
+                }),
+                "gpu" => Metric::GpuUtilization.value(snapshot).map(|v| format!("GPU {v:.0}%")),
+                "battery" => Metric::BatteryPercent.value(snapshot).map(|v| format!("BAT {v:.0}%")),
+                _ => None,
+            };
+            text.map(|text| (item.as_str(), text))
         })
-        .collect();
-    parts.join("  ")
+        .collect()
+}
+
+/// The parts as one line of text.
+pub fn menu_bar_title(parts: &[(&str, String)]) -> String {
+    parts.iter().map(|(_, text)| text.as_str()).collect::<Vec<_>>().join("  ")
 }
 
 #[cfg(test)]
@@ -76,23 +85,37 @@ mod tests {
 
     #[test]
     fn shows_the_chosen_readings_in_order() {
-        assert_eq!(menu_bar_title(&snapshot(), &items(&["cpu", "temp"])), "CPU 23%  61°");
-        assert_eq!(menu_bar_title(&snapshot(), &items(&["temp", "cpu"])), "61°  CPU 23%");
-        assert_eq!(menu_bar_title(&snapshot(), &items(&["memory", "power", "gpu"])), "MEM 61%  24W  GPU 7%");
-        assert_eq!(menu_bar_title(&snapshot(), &items(&["network"])), "↓3.4M ↑812K");
+        assert_eq!(menu_bar_title(&menu_bar_parts(&snapshot(), &items(&["cpu", "temp"]))), "CPU 23%  61°");
+        assert_eq!(menu_bar_title(&menu_bar_parts(&snapshot(), &items(&["temp", "cpu"]))), "61°  CPU 23%");
+        assert_eq!(
+            menu_bar_title(&menu_bar_parts(&snapshot(), &items(&["memory", "power", "gpu"]))),
+            "MEM 61%  24W  GPU 7%"
+        );
+        assert_eq!(menu_bar_title(&menu_bar_parts(&snapshot(), &items(&["network"]))), "↓3.4M ↑812K");
     }
 
     #[test]
     fn leaves_out_what_the_mac_cannot_provide() {
         let bare = Snapshot { cpu: Some(CpuUsage { total_pct: 5.0, ..Default::default() }), ..Default::default() };
-        assert_eq!(menu_bar_title(&bare, &items(&["cpu", "temp", "power", "network", "gpu"])), "CPU 5%");
-        assert_eq!(menu_bar_title(&Snapshot::default(), &items(&["cpu"])), "");
+        assert_eq!(
+            menu_bar_title(&menu_bar_parts(&bare, &items(&["cpu", "temp", "power", "network", "gpu"]))),
+            "CPU 5%"
+        );
+        assert_eq!(menu_bar_title(&menu_bar_parts(&Snapshot::default(), &items(&["cpu"]))), "");
     }
 
     #[test]
     fn nothing_chosen_means_an_empty_title() {
-        assert_eq!(menu_bar_title(&snapshot(), &[]), "");
-        assert_eq!(menu_bar_title(&snapshot(), &items(&["fans"])), "", "an unknown item is ignored");
+        assert_eq!(menu_bar_title(&menu_bar_parts(&snapshot(), &[])), "");
+        assert_eq!(menu_bar_title(&menu_bar_parts(&snapshot(), &items(&["fans"]))), "", "an unknown item is ignored");
+    }
+
+    #[test]
+    fn a_battery_shows_only_where_there_is_one() {
+        let chosen = items(&["battery", "cpu"]);
+        assert_eq!(menu_bar_title(&menu_bar_parts(&snapshot(), &chosen)), "CPU 23%");
+        let laptop = Snapshot { battery: Some(Battery { percent: 64.2, ..Default::default() }), ..snapshot() };
+        assert_eq!(menu_bar_title(&menu_bar_parts(&laptop, &chosen)), "BAT 64%  CPU 23%");
     }
 
     #[test]
