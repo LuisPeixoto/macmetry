@@ -92,6 +92,12 @@
       </SettingRow>
     </Card>
 
+    <Card title={t("nav.network")} icon="network">
+      <SettingRow label={t("settings.probe")} description={t("settings.probe_text")}>
+        <Toggle label={t("settings.probe")} checked={s.network_probe} onchange={(v) => set({ network_probe: v })} />
+      </SettingRow>
+    </Card>
+
     <Card title={t("settings.disk")} icon="disk">
       <SettingRow label={t("settings.remember")} description={t("settings.remember_text")}>
         <Button disabled={forgotten} onclick={forget}>{forgotten ? t("settings.forgotten") : t("settings.forget")}</Button>

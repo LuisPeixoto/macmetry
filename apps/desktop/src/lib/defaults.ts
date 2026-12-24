@@ -8,6 +8,7 @@ export function defaultSettings(): Settings {
     interval_ms: 1000,
     record_history: true,
     record_apps: true,
+    network_probe: false,
     menu_bar_enabled: true,
     menu_bar_items: ["cpu", "temp"],
     hide_dock_icon: false,

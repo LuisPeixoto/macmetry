@@ -303,6 +303,7 @@ export interface Settings {
   interval_ms: number;
   record_history: boolean;
   record_apps: boolean;
+  network_probe: boolean;
   menu_bar_enabled: boolean;
   menu_bar_items: string[];
   hide_dock_icon: boolean;
@@ -362,3 +363,12 @@ export interface DriveReport {
   history: DriveDay[];
   lifetime: { bytes_per_day: number; days_left: number | null } | null;
 }
+
+export interface AppSpeed { name: string; is_app: boolean; rx_bps: number; tx_bps: number; connections: number }
+export interface AppNetwork { name: string; is_app: boolean; today_rx: number; today_tx: number; month_rx: number; month_tx: number }
+/** Days are counted from the Unix epoch, in the person's own time. */
+export interface NetworkUsage { since_day: number | null; month_day: number; apps: AppNetwork[] }
+export interface Wifi { rssi_dbm: number; noise_dbm: number | null; channel: number | null; band_ghz: number | null; width_mhz: number | null; rate_mbps: number | null }
+export interface NetworkLink { interface: string | null; kind: InterfaceKind | null; link_bps: number | null; router: string | null; dns: string[]; vpn: string[]; wifi: Wifi | null }
+export interface Connection { protocol: string; address: string; port: number }
+export interface Latency { router_ms: number | null; dns_ms: number | null }

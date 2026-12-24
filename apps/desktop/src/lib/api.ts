@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -65,6 +65,16 @@ export interface Backend {
   gpuProcesses(): Promise<GpuProcess[] | null>;
   connectedDisplays(): Promise<Display[]>;
   diskSummary(offsetMs: number, midnightMs: number): Promise<DiskSummary>;
+  /** What each app moves now; empty speeds on the first call of a watch, `null` where macOS cannot say. */
+  networkApps(): Promise<AppSpeed[] | null>;
+  /** Ends the watch `networkApps` started. */
+  stopNetwork(): Promise<void>;
+  /** The connections one app has open now. */
+  networkConnections(name: string): Promise<Connection[]>;
+  networkUsage(): Promise<NetworkUsage>;
+  networkLink(): Promise<NetworkLink>;
+  /** `null` unless the person turned the probe on. */
+  networkLatency(): Promise<Latency | null>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -116,6 +126,12 @@ async function tauriBackend(): Promise<Backend> {
     diskSummary: (offsetMs, midnightMs) => invoke("disk_summary", { offsetMs, midnightMs }),
     gpuProcesses: () => invoke("gpu_processes"),
     connectedDisplays: () => invoke("connected_displays"),
+    networkApps: () => invoke("network_apps"),
+    stopNetwork: () => invoke("stop_network"),
+    networkConnections: (name) => invoke("network_connections", { name }),
+    networkUsage: () => invoke("network_usage"),
+    networkLink: () => invoke("network_link"),
+    networkLatency: () => invoke("network_latency"),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),
