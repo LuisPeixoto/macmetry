@@ -7,6 +7,7 @@ mod engine;
 mod graphics;
 mod health;
 mod icons;
+mod network;
 mod quit;
 mod settings;
 mod shortcuts;
@@ -69,6 +70,7 @@ pub fn run() {
             commands::alert_status,
             commands::active_alerts,
             commands::silence_alert,
+            commands::network_latency,
             commands::list_shortcuts,
             commands::run_alert_shortcut,
             commands::show_main_window,

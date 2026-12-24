@@ -2,6 +2,7 @@
 //! person can read.
 
 use crate::engine::AlertPayload;
+use crate::network::{self, Latency};
 use crate::settings::{self, Settings};
 use crate::shortcuts;
 use crate::state::{AppState, LivePoint};
@@ -412,6 +413,13 @@ pub fn silence_alert(state: State<AppState>, rule_id: String) {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
     state.shared.alerts.lock().silence(&rule_id, now + SILENCE_MS);
     state.shared.active.lock().remove(&rule_id);
+}
+
+/// How long the router and the DNS server take to answer, when the person turned that on; `None` otherwise.
+#[tauri::command]
+pub async fn network_latency(state: State<'_, AppState>) -> Result<Option<Latency>, String> {
+    let enabled = state.shared.settings.read().network_probe;
+    Ok(state.shared.prober.lock().run(enabled, network::latency))
 }
 
 #[tauri::command]

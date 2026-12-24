@@ -37,6 +37,9 @@ pub struct Settings {
     pub notifications: bool,
     /// Remember what each app used, by name, in the history.
     pub record_apps: bool,
+    /// Time the router and the DNS server while the network screen is open. Off unless turned on: it is the only
+    /// thing that sends anything over the network.
+    pub network_probe: bool,
     /// Remember the large folders of each disk scan, to say what grew.
     pub remember_scans: bool,
     /// What a kilowatt hour costs. Without it only the energy is shown, never a cost.
@@ -67,6 +70,7 @@ impl Default for Settings {
             interval_ms: 1_000,
             record_history: true,
             record_apps: true,
+            network_probe: false,
             menu_bar_enabled: true,
             menu_bar_items: vec!["cpu".into(), "temp".into()],
             hide_dock_icon: false,
@@ -175,6 +179,7 @@ mod tests {
         assert_eq!(s.interval_ms, 1_000);
         assert_eq!(s.theme, "light", "a new install starts light");
         assert!(s.keep_running && s.record_history && s.record_apps);
+        assert!(!s.network_probe, "nothing is sent unless asked for");
         assert_eq!(s.alerts.iter().filter(|r| r.enabled).count(), 3, "only the protective alerts start on");
     }
 

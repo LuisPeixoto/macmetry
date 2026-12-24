@@ -49,6 +49,8 @@ pub mod network;
 #[cfg(target_os = "macos")]
 pub mod open_files;
 #[cfg(target_os = "macos")]
+pub mod probe;
+#[cfg(target_os = "macos")]
 pub mod process;
 #[cfg(target_os = "macos")]
 pub mod quit;
