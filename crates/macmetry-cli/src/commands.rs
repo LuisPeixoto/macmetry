@@ -7,11 +7,14 @@ use anyhow::{Context, Result, bail};
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::{Metric, ProcessSort, Series, Snapshot, Watcher, group_by_app, sort_groups, top};
 use macmetry_store::{Store, app_recording_allowed, energy_price};
+use macmetry_sys::net_apps::{NetMonitor, TrafficRecorder};
 use macmetry_sys::process::{AppRecorder, ProcessCollector};
 use macmetry_sys::sampler::{HEALTH_EVERY, SampleOptions, Sampler, run};
+use macmetry_sys::system::utc_offset_ms;
 use macmetry_sys::{awake, battery, smart, system};
 use std::io::{IsTerminal, Write};
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -256,6 +259,13 @@ fn record(interval: f64) -> Result<()> {
     let mut last_drives: Option<Instant> = None;
     // The app's switch for remembering apps is honoured here too.
     let mut apps = app_recording_allowed().then(AppRecorder::new);
+    let mut traffic = apps.as_ref().and_then(|_| match NetMonitor::new() {
+        Ok(monitor) => Some(TrafficRecorder::new(Arc::new(monitor))),
+        Err(e) => {
+            eprintln!("macmetry: {e}");
+            None
+        }
+    });
     run(&mut sampler, Duration::from_secs_f64(interval), 1_000_000, &stop, |snapshot| {
         if let Err(e) = store.record(&snapshot) {
             eprintln!("macmetry: {e}");
@@ -269,6 +279,11 @@ fn record(interval: f64) -> Result<()> {
         }
         if let Some(busiest) = apps.as_mut().and_then(AppRecorder::due)
             && let Err(e) = store.record_apps(snapshot.timestamp_ms, &busiest)
+        {
+            eprintln!("macmetry: {e}");
+        }
+        if let Some(moved) = traffic.as_mut().and_then(TrafficRecorder::due)
+            && let Err(e) = store.record_network(snapshot.timestamp_ms, utc_offset_ms(), &moved)
         {
             eprintln!("macmetry: {e}");
         }

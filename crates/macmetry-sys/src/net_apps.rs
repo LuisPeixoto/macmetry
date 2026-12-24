@@ -7,17 +7,17 @@
 use crate::cf::{CFTypeRef, Owned};
 use crate::error::{Result, SysError};
 use crate::ioreport::symbol;
-use crate::process::executable_path;
+use crate::process::{APPS_EVERY, executable_path};
 use crate::value::Value;
 use block2::{Block, RcBlock};
 use macmetry_core::app_of;
-use macmetry_core::traffic::{AppTraffic, Connection};
+use macmetry_core::traffic::{AppTraffic, Connection, moved};
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::{c_char, c_void};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::{Arc, OnceLock, mpsc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 type Manager = *mut c_void;
 type Source = *mut c_void;
@@ -234,6 +234,8 @@ pub struct NetMonitor {
 // SAFETY: the framework runs every callback on the queue given to it and its calls may come from any thread; the state
 // the callbacks share is behind a mutex.
 unsafe impl Send for NetMonitor {}
+// SAFETY: as above; every method only asks a question or reads what is behind the mutex.
+unsafe impl Sync for NetMonitor {}
 
 /// How long the kernel may take to answer.
 const ANSWER: Duration = Duration::from_secs(2);
@@ -324,6 +326,63 @@ impl Drop for NetMonitor {
     }
 }
 
+/// Turns the monitor's running totals into what moved since the last look.
+pub struct TrafficMeter {
+    last: Vec<AppTraffic>,
+    at: Instant,
+}
+
+impl Default for TrafficMeter {
+    fn default() -> Self {
+        Self { last: Vec::new(), at: Instant::now() }
+    }
+}
+
+impl TrafficMeter {
+    /// What each app moved since the last call, and how long that was.
+    pub fn read(&mut self, monitor: &NetMonitor) -> Result<(Vec<AppTraffic>, Duration)> {
+        let now = monitor.apps()?;
+        let since = moved(&self.last, &now);
+        self.last = now;
+        let elapsed = self.at.elapsed();
+        self.at = Instant::now();
+        Ok((since, elapsed))
+    }
+}
+
+/// Reads what each app moved once a minute, for the history.
+pub struct TrafficRecorder {
+    monitor: Arc<NetMonitor>,
+    meter: TrafficMeter,
+}
+
+impl TrafficRecorder {
+    /// Starts from what `monitor` has counted so far, so nothing is recorded twice.
+    pub fn new(monitor: Arc<NetMonitor>) -> Self {
+        let mut meter = TrafficMeter::default();
+        if let Err(e) = meter.read(&monitor) {
+            tracing::warn!("network per app: {e}");
+        }
+        Self { monitor, meter }
+    }
+
+    /// What moved, when a minute has passed since the last time.
+    pub fn due(&mut self) -> Option<Vec<AppTraffic>> {
+        if self.meter.at.elapsed() < APPS_EVERY {
+            return None;
+        }
+        match self.meter.read(&self.monitor) {
+            Ok((since, _)) => Some(since),
+            Err(e) => {
+                // Not again before another minute: a system that does not answer must not hold up every reading.
+                self.meter.at = Instant::now();
+                tracing::warn!("network per app: {e}");
+                None
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -345,7 +404,7 @@ mod tests {
         Some((true, "Mail".into()))
     }
 
-    fn moved(ledger: &Ledger) -> Vec<(u64, u64)> {
+    fn totals(ledger: &Ledger) -> Vec<(u64, u64)> {
         ledger.apps().iter().map(|a| (a.rx_bytes, a.tx_bytes)).collect()
     }
 
@@ -355,9 +414,9 @@ mod tests {
         let id = ledger.opened();
         ledger.update(id, &counts(10, 0, 0), mail);
         ledger.update(id, &counts(10, 5_000, 700), mail);
-        assert!(moved(&ledger).is_empty());
+        assert!(totals(&ledger).is_empty());
         ledger.update(id, &counts(10, 5_300, 750), mail);
-        assert_eq!(moved(&ledger), [(300, 50)]);
+        assert_eq!(totals(&ledger), [(300, 50)]);
     }
 
     #[test]
@@ -366,10 +425,10 @@ mod tests {
         let id = ledger.opened();
         ledger.update(id, &counts(2_000, 400, 40), mail);
         ledger.closed(id);
-        assert_eq!(moved(&ledger), [(400, 40)]);
+        assert_eq!(totals(&ledger), [(400, 40)]);
         let again = ledger.opened();
         ledger.update(again, &counts(3_000, 5, 1), mail);
-        assert_eq!(moved(&ledger), [(405, 41)], "a new one adds to it and never takes away");
+        assert_eq!(totals(&ledger), [(405, 41)], "a new one adds to it and never takes away");
     }
 
     #[test]
@@ -379,7 +438,7 @@ mod tests {
         ledger.update(id, &counts(1, 400, 40), mail);
         ledger.update(id, &counts(1, 100, 10), mail);
         ledger.update(id, &counts(1, 410, 40), mail);
-        assert_eq!(moved(&ledger), [(410, 40)]);
+        assert_eq!(totals(&ledger), [(410, 40)]);
     }
 
     #[test]
@@ -387,9 +446,9 @@ mod tests {
         let mut ledger = Ledger::new(0);
         let id = ledger.opened();
         ledger.update(id, &counts(1, 400, 40), |_| None);
-        assert!(moved(&ledger).is_empty());
+        assert!(totals(&ledger).is_empty());
         ledger.update(id, &counts(1, 400, 40), mail);
-        assert_eq!(moved(&ledger), [(400, 40)]);
+        assert_eq!(totals(&ledger), [(400, 40)]);
     }
 
     fn address(ip: [u8; 4], port: u16) -> Value {
