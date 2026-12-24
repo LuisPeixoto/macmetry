@@ -122,7 +122,7 @@ Design:
 
 Not confirmed on hardware, and carried forward: Wi-Fi quality, an active VPN, Thunderbolt and Bluetooth batteries.
 
-## Phase 8: At a glance (v0.8)
+## ✅ Phase 8: At a glance (v0.8)
 
 Design:
 [At a glance](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM#artboard-Relance)

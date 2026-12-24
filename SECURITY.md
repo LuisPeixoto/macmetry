@@ -21,6 +21,7 @@ versions. You will get an acknowledgement as soon as the maintainer can review i
 
 - Anything that writes to hardware or system state (macmetry only reads sensors)
 - Removing anything the person did not confirm, or anything listed as protected
+- Quitting anything without a click in macmetry's confirmation
 - Running anything as administrator other than the trace described below
 - Network access the app was not documented to have (only the latency probe below, when turned on)
 - Data written outside the app's own data folder, or without an explicit user action
@@ -119,7 +120,13 @@ loginwindow, pid 1, other users' processes and macmetry itself. *Force quit* is 
 quit, and asks again. The limit of this: the confirmation is drawn by the app's own window, so it protects against
 mistakes and reused process ids, not against code already running inside that window.
 
-**What is stored.** A history database (numbers, timestamps, on laptops when the Mac slept and, unless turned off, app
+**Scripts.** While the desktop app runs, AppleScript can read its readings and one status sentence, which may name
+apps. macOS decides which programs may send these commands and asks you; **any program you allow under Automation can
+read them**. The only command that acts, `ask to quit heaviest app`, opens the confirmation described above in the
+window and returns. It takes no name or process id, cannot force or confirm, and one question waits at a time. A program
+could open that question to get you to click it, so read the name in it.
+
+**What is stored.** Where the widgets and compact window were left (`windows.json`), a history database (numbers, timestamps, on laptops when the Mac slept and, unless turned off, app
 names with their network bytes by day; never network addresses) and a
 `settings.json`, and, after a disk analysis, `scans.sqlite` with the paths and sizes of large folders (it can be turned
 off and erased in Settings), all in `~/Library/Application Support/macmetry`, or in `$MACMETRY_HOME`. The settings file is written
