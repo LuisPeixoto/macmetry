@@ -92,6 +92,7 @@ async fn offers_exactly_the_documented_tools_and_all_are_read_only() {
         [
             "app_usage",
             "battery",
+            "diagnose",
             "drive_health",
             "energy_usage",
             "history_query",
@@ -101,6 +102,7 @@ async fn offers_exactly_the_documented_tools_and_all_are_read_only() {
             "sensors",
             "snapshot",
             "system_info",
+            "timeline",
             "watch_read",
             "watch_start",
             "watch_stop"

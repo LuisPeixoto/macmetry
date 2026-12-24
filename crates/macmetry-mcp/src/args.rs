@@ -53,6 +53,12 @@ pub struct EnergyUsage {
     pub days: Option<u32>,
 }
 
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+pub struct Timeline {
+    /// How far back to look, such as 6h or 7d (default 24h, at most 30d).
+    pub since: Option<String>,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct WatchStart {
     /// The metrics to follow (1 to 10 keys, see list_metrics).
