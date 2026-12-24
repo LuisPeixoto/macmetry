@@ -32,6 +32,11 @@
   const charted = (id: string) => CHART_ITEMS.includes(id) && s.menu_bar_charts.includes(id);
   const cards = $derived(snapshot ? widgetCards(snapshot, s.widgets, usual, { t, fmt }) : []);
   const compact = $derived(snapshot ? compactReadings(snapshot, { t, fmt }) : []);
+  const scripts = $derived([
+    { what: t("glance.ask_status"), command: "status" },
+    { what: t("glance.ask_cpu"), command: "cpu usage" },
+    { what: t("glance.ask_quit"), command: "ask to quit heaviest app" },
+  ]);
 </script>
 
 <ViewHeader title={t("nav.glance")} subtitle={t("glance.subtitle")} />
@@ -72,6 +77,16 @@
       </div>
       <CompactOptions onchange={set} />
     </Card>
+
+    <Card title={t("glance.automation")} icon="bolt">
+      <p class="muted">{t("glance.automation_text")}</p>
+      {#each scripts as script (script.command)}
+        <div class="script">
+          <span>{script.what}</span>
+          <code>tell application "macmetry" to {script.command}</code>
+        </div>
+      {/each}
+    </Card>
   </div>
 </div>
 
@@ -87,4 +102,6 @@
   .name { font-size: 11px; font-weight: 650; letter-spacing: 0.06em; color: var(--text-3); }
   .value { font-size: 24px; font-weight: 660; white-space: nowrap; }
   .msg { color: var(--bad); margin: 0; }
+  .script { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; padding: 10px 0; border-top: 1px solid var(--line); }
+  code { font: 12px var(--mono); padding: 4px 8px; border-radius: 6px; background: var(--card-2); user-select: text; -webkit-user-select: text; }
 </style>
