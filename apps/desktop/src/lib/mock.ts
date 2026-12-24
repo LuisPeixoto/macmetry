@@ -267,6 +267,7 @@ export class MockBackend {
     if (this.profile === "intel") return [];
     return [{ kind: "disk_full", days: 74, from_days: 21 }, { kind: "battery_worn", days: 640, from_days: 365 }];
   }
+  async exportReport(): Promise<string | null> { return "~/Downloads/macmetry-report.html"; }
   async compare(days: number): Promise<PeriodStats[]> {
     const span = days * 86400_000;
     const now = Date.now();
