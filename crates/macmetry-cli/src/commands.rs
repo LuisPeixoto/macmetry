@@ -5,7 +5,7 @@ use crate::args::{AppsCommand, Command, Format, resolve_range};
 use crate::render::*;
 use anyhow::{Context, Result, bail};
 use macmetry_core::series::{to_csv, to_json};
-use macmetry_core::{Metric, ProcessSort, Series, Snapshot, group_by_app, sort_groups, top};
+use macmetry_core::{Metric, ProcessSort, Series, Snapshot, Watcher, group_by_app, sort_groups, top};
 use macmetry_store::{Store, app_recording_allowed, energy_price};
 use macmetry_sys::process::{AppRecorder, ProcessCollector};
 use macmetry_sys::sampler::{HEALTH_EVERY, SampleOptions, Sampler, run};
@@ -245,6 +245,8 @@ fn record(interval: f64) -> Result<()> {
     let store = Store::open_default()?;
     eprintln!("Recording to {} every {interval} s. Press Ctrl-C to stop.", store.path().display());
     let mut sampler = Sampler::new();
+    store.note_boot(sampler.system().boot_time_ms)?;
+    let mut watcher = Watcher::default();
     let stop = AtomicBool::new(false);
     let (mut recorded, mut last_maintenance) = (0u64, now_ms());
     let mut last_drives: Option<Instant> = None;
@@ -256,6 +258,11 @@ fn record(interval: f64) -> Result<()> {
             return;
         }
         recorded += 1;
+        for event in watcher.observe(&snapshot) {
+            if let Err(e) = store.record_event(&event) {
+                eprintln!("macmetry: {e}");
+            }
+        }
         if let Some(busiest) = apps.as_mut().and_then(AppRecorder::due)
             && let Err(e) = store.record_apps(snapshot.timestamp_ms, &busiest)
         {
