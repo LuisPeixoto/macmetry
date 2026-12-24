@@ -158,7 +158,7 @@ fn latency_ms(before_ns: Option<u64>, now_ns: Option<u64>, before_ops: u64, now_
 /// Time spent on requests divided by time passed: by Little's law, the average number in flight.
 fn queue_depth(before: &DiskCounters, now: &DiskCounters, elapsed_ms: u64) -> Option<f64> {
     let spent = now.read_ns?.checked_sub(before.read_ns?)? + now.write_ns?.checked_sub(before.write_ns?)?;
-    (elapsed_ms > 0).then(|| spent as f64 / (elapsed_ms as f64 * 1e6))
+    (elapsed_ms > 0).then_some(spent as f64 / (elapsed_ms as f64 * 1e6))
 }
 
 /// Keeps the previous counters of each disk so each call returns throughput since the last one.
