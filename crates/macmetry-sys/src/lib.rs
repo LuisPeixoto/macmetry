@@ -11,6 +11,8 @@ pub mod error;
 pub mod value;
 
 #[cfg(target_os = "macos")]
+pub mod accessories;
+#[cfg(target_os = "macos")]
 pub mod awake;
 #[cfg(target_os = "macos")]
 pub mod battery;
@@ -18,6 +20,8 @@ pub mod battery;
 pub mod cf;
 #[cfg(target_os = "macos")]
 mod com;
+#[cfg(target_os = "macos")]
+mod command;
 #[cfg(target_os = "macos")]
 pub mod connection;
 #[cfg(target_os = "macos")]

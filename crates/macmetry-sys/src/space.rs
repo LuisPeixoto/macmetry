@@ -1,11 +1,10 @@
 //! What the startup volume could give back: space macOS purges when needed, and local Time Machine snapshots.
 
 use crate::cf::{CFTypeRef, Owned};
+use crate::command;
 use serde::Serialize;
 use std::ffi::c_void;
-use std::io::Read;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[link(name = "CoreFoundation", kind = "framework")]
 unsafe extern "C" {
@@ -70,29 +69,8 @@ pub fn snapshots_from(output: &str) -> Snapshots {
 
 /// Asks `tmutil`, giving up after a few seconds. `None` when it fails or does not answer.
 pub fn snapshots() -> Option<Snapshots> {
-    let mut child = Command::new("/usr/bin/tmutil")
-        .args(["listlocalsnapshotdates", "/"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let started = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait().ok()? {
-            break status;
-        }
-        if started.elapsed() > Duration::from_secs(5) {
-            let _ = child.kill();
-            let _ = child.wait();
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    // The list is a few lines, far less than a pipe holds, so reading after exit cannot have blocked the child.
-    let mut output = String::new();
-    child.stdout.take()?.take(64 * 1024).read_to_string(&mut output).ok()?;
-    status.success().then(|| snapshots_from(&output))
+    let out = command::output("/usr/bin/tmutil", &["listlocalsnapshotdates", "/"], Duration::from_secs(5), 64 * 1024)?;
+    Some(snapshots_from(&out))
 }
 
 #[cfg(test)]
