@@ -49,6 +49,8 @@ pub mod process;
 #[cfg(target_os = "macos")]
 pub mod quit;
 #[cfg(target_os = "macos")]
+pub mod reports;
+#[cfg(target_os = "macos")]
 pub mod sampler;
 #[cfg(target_os = "macos")]
 pub mod sensors;
