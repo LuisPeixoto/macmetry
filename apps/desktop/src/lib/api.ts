@@ -102,6 +102,7 @@ export const inApp = typeof window !== "undefined" && "__TAURI_INTERNALS__" in w
 async function tauriBackend(): Promise<Backend> {
   const { invoke } = await import("@tauri-apps/api/core");
   const { listen } = await import("@tauri-apps/api/event");
+  const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
   return {
     appInfo: () => invoke("app_info"),
     latest: () => invoke("latest"),
@@ -161,7 +162,8 @@ async function tauriBackend(): Promise<Backend> {
     compactOpen: () => invoke("compact_open"),
     compactClose: () => invoke("compact_close"),
     onSettings: (cb) => listen<Settings>("settings", (e) => cb(e.payload)),
-    onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),
+    // Sent to one window at a time, so it is heard only through the window's own listener.
+    onSnapshot: (cb) => getCurrentWebviewWindow().listen<Snapshot>("snapshot", (e) => cb(e.payload)),
     onAlert: (cb) => listen<AlertEvent>("alert", (e) => cb(e.payload)),
   };
 }
