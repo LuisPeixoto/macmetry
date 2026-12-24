@@ -11,6 +11,7 @@
   import Memory from "./lib/components/views/Memory.svelte";
   import Disk from "./lib/components/views/Disk.svelte";
   import Network from "./lib/components/views/Network.svelte";
+  import Peripherals from "./lib/components/views/Peripherals.svelte";
   import Gpu from "./lib/components/views/Gpu.svelte";
   import Sensors from "./lib/components/views/Sensors.svelte";
   import Energy from "./lib/components/views/Energy.svelte";
@@ -52,6 +53,8 @@
       <Memory />
     {:else if nav.view === "disk"}
       <Disk />
+    {:else if nav.view === "peripherals"}
+      <Peripherals />
     {:else if nav.view === "network"}
       <Network />
     {:else if nav.view === "gpu"}

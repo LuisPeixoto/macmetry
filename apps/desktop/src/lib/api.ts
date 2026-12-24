@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -75,6 +75,8 @@ export interface Backend {
   networkLink(): Promise<NetworkLink>;
   /** `null` unless the person turned the probe on. */
   networkLatency(): Promise<Latency | null>;
+  /** What is plugged in and how full the accessories' batteries are. */
+  peripherals(): Promise<Peripherals>;
   showMainWindow(): Promise<void>;
   quitApp(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -132,6 +134,7 @@ async function tauriBackend(): Promise<Backend> {
     networkUsage: () => invoke("network_usage"),
     networkLink: () => invoke("network_link"),
     networkLatency: () => invoke("network_latency"),
+    peripherals: () => invoke("peripherals"),
     showMainWindow: () => invoke("show_main_window"),
     quitApp: () => invoke("quit_app"),
     onSnapshot: (cb) => listen<Snapshot>("snapshot", (e) => cb(e.payload)),

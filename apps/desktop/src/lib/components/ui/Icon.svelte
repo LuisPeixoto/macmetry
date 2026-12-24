@@ -1,7 +1,7 @@
 <script lang="ts">
   // Line icons, drawn on a 24px grid. Decorative unless a `label` is given.
   type Name =
-    | "overview" | "cpu" | "memory" | "disk" | "network" | "gpu" | "sensors" | "battery" | "processes" | "app" | "history"
+    | "overview" | "cpu" | "memory" | "disk" | "network" | "peripherals" | "gpu" | "sensors" | "battery" | "processes" | "app" | "history"
     | "diagnosis" | "timeline" | "alerts" | "settings" | "search" | "download" | "upload" | "check" | "chevron" | "fan" | "bolt" | "table" | "chart" | "trash" | "info";
   let { name, size = 18, label }: { name: Name; size?: number; label?: string } = $props();
 
@@ -10,6 +10,7 @@
     cpu: "M8 8h8v8H8zM3 9h2M3 15h2M19 9h2M19 15h2M9 3v2M15 3v2M9 19v2M15 19v2",
     memory: "M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M19 8v8M5 16v3M9 16v3M13 16v3M17 16v3",
     disk: "M4 7a8 3 0 0 1 16 0v10a8 3 0 0 1-16 0zM4 7a8 3 0 0 0 16 0M4 12a8 3 0 0 0 16 0",
+    peripherals: "M12 3v15M12 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 9v4l6 3M18 8v4l-6 3",
     network: "M12 20a1.4 1.4 0 1 0 0-.01M8.6 16.2a5 5 0 0 1 6.8 0M5.6 13a9.2 9.2 0 0 1 12.8 0M2.8 9.8a13.4 13.4 0 0 1 18.4 0",
     gpu: "M3 7h15v10H3zM18 9h3v6h-3zM7 11.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
     sensors: "M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0zM12 9v7",

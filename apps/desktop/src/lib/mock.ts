@@ -382,6 +382,16 @@ export class MockBackend {
     const app = (name: string, day: number, month: number) => ({ name, is_app: true, today_rx: day * 1e9, today_tx: day * 1e8, month_rx: month * 1e9, month_tx: month * 1e8 });
     return { since_day: today - 6, month_day: today - 23, apps: [app("Google Chrome", 1.1, 46), app("Docker", 1.6, 31), app("Zoom", 1, 8), app("Dropbox", 0.3, 11), app("Spotify", 0.17, 5)] };
   }
+  async peripherals() {
+    const usb = (id: number, name: string, speed_mbps: number, supports_mbps: number | null, parent: number | null = null, hub = false) => ({ id, name, vendor: null, speed_mbps, supports_mbps, hub, parent });
+    const m3 = this.profile === "m3";
+    return {
+      usb: [usb(1, "USB2.0 Hub", 480, null, null, true), usb(2, "External SSD", 480, 10000, 1), usb(3, "Camera", 480, null, 1), usb(4, "Keyboard", 12, null)],
+      thunderbolt: m3 ? [{ name: "Studio Display", vendor: "Apple" }] : [],
+      accessories: m3 ? [{ name: "Headphones", percent: null, left: 82, right: 79, case: 45 }, { name: "Magic Mouse", percent: 31, left: null, right: null, case: null }] : [],
+      slow: [{ name: "External SSD", speed_mbps: 480, supports_mbps: 10000, hub: "USB2.0 Hub" }],
+    };
+  }
   async networkLink() {
     const wifi = this.profile === "m3";
     return {
