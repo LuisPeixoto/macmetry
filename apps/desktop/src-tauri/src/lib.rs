@@ -76,6 +76,7 @@ pub fn run() {
             commands::network_connections,
             commands::network_usage,
             commands::network_link,
+            commands::peripherals,
             commands::list_shortcuts,
             commands::run_alert_shortcut,
             commands::show_main_window,
