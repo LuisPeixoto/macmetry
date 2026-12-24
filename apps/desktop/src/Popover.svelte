@@ -132,7 +132,7 @@
   .slow.serious { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
   .body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
   .bars { display: flex; flex-direction: column; gap: 9px; padding: 4px 4px 2px; }
-  .bar { display: grid; grid-template-columns: 62px 1fr 92px; align-items: center; gap: 10px; font-size: 12.5px; }
+  .bar { display: grid; grid-template-columns: 62px 1fr 108px; align-items: center; gap: 10px; font-size: 12.5px; }
   .track { height: 7px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
   .track i { display: block; height: 100%; border-radius: 4px; }
   .bar b { text-align: right; white-space: nowrap; }
