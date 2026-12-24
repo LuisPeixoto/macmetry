@@ -68,6 +68,22 @@
 
   const titled = (id: string, name: string) => nameOf(rules.find((r) => r.id === id) ?? { ...suggested[0], id, name });
   const pidsOf = (app: string) => live.processes.filter((p) => (p.app ?? p.name) === app).map((p) => p.pid);
+  /** Read when a rule is opened for editing, not before. */
+  let shortcuts = $state.raw<string[] | null>(null);
+  $effect(() => {
+    if (editing && shortcuts === null) {
+      void getBackend().then((b) => b.listShortcuts()).then((names) => (shortcuts = names)).catch((e) => (error = String(e)));
+    }
+  });
+  const shortcutOptions = (current: string | null | undefined) => [
+    { value: "", label: t("alerts.no_shortcut") },
+    // A saved name stays listed even if the shortcut is gone, so it can be seen and changed.
+    ...[...new Set([...(shortcuts ?? []), ...(current ? [current] : [])])].map((name) => ({ value: name, label: name })),
+  ];
+  async function run(id: string) {
+    try { await (await getBackend()).runAlertShortcut(id); error = ""; }
+    catch (e) { error = String(e); }
+  }
   async function silence(id: string) {
     await (await getBackend()).silenceAlert(id);
     await refresh();
@@ -117,6 +133,7 @@
           <div class="buttons">
             {#if a.app && pidsOf(a.app).length}<Quit pids={pidsOf(a.app)} name={a.app} app={live.processes.some((p) => p.app === a.app)} />{/if}
             <Button onclick={() => silence(a.rule_id)}>{t("alerts.silence")}</Button>
+            {#if rule?.shortcut}<Button onclick={() => run(a.rule_id)}>{t("alerts.run_shortcut", { name: rule.shortcut })}</Button>{/if}
           </div>
         </div>
       </section>
@@ -177,6 +194,10 @@
                 <label><span class="eyebrow">{t("alerts.cooldown")}</span>
                   <Select label={t("alerts.cooldown")} value={r.cooldown_secs} onchange={(v) => change(r.id, { cooldown_secs: v })} options={COOLDOWN_OPTIONS.map((s) => ({ value: s, label: durationLabel(s) }))} />
                 </label>
+                <label><span class="eyebrow">{t("alerts.shortcut")}</span>
+                  <Select label={t("alerts.shortcut")} value={r.shortcut ?? ""} onchange={(v) => change(r.id, { shortcut: v || null })} options={shortcutOptions(r.shortcut)} />
+                  <span class="muted hint">{t("alerts.shortcut_note")}</span>
+                </label>
                 <div class="del"><Button kind="danger" onclick={() => remove(r.id)}><Icon name="trash" size={14} />{t("alerts.delete")}</Button></div>
               </div>
             {/if}
@@ -234,6 +255,7 @@
   input { height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--card); color: var(--text); font: inherit; width: 100%; user-select: text; -webkit-user-select: text; }
   input[type="number"] { width: 90px; }
   input[aria-invalid="true"] { border-color: var(--bad); }
+  .hint { font-size: 11.5px; }
   .del { display: flex; align-items: flex-end; }
   .foot { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
   .events li { display: grid; grid-template-columns: 90px minmax(120px, 1fr) minmax(120px, 2fr) minmax(70px, auto); gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }

@@ -363,6 +363,8 @@ export class MockBackend {
     return [{ rule_id: "memory_critical", name: "Memory pressure is critical", kind: "fired", message: "Memory pressure is critical", value: 2, at_ms: Date.now() - 4 * 60_000, app: "Docker" }];
   }
   async silenceAlert() { this.silenced = true; }
+  async listShortcuts() { return ["Do Not Disturb", "Close Docker"]; }
+  async runAlertShortcut() {}
   async showMainWindow() {}
   async quitApp() {}
   async onSnapshot(cb: (s: Snapshot) => void) { this.listeners.add(cb); this.start(); return () => { this.listeners.delete(cb); }; }

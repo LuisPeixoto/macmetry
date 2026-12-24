@@ -274,6 +274,8 @@ export interface HistoryStats {
 
 export type Comparator = "above" | "below";
 export interface Rule {
+  /** One of the person's Shortcuts, run when the rule fires. */
+  shortcut?: string | null;
   id: string;
   name: string;
   metric: string;
