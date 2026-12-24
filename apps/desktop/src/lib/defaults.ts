@@ -11,6 +11,7 @@ export function defaultSettings(): Settings {
     network_probe: false,
     menu_bar_enabled: true,
     menu_bar_items: ["cpu", "temp"],
+    menu_bar_charts: [],
     hide_dock_icon: false,
     keep_running: true,
     notifications: true,

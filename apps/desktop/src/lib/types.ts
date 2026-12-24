@@ -306,6 +306,7 @@ export interface Settings {
   network_probe: boolean;
   menu_bar_enabled: boolean;
   menu_bar_items: string[];
+  menu_bar_charts: string[];
   hide_dock_icon: boolean;
   keep_running: boolean;
   notifications: boolean;
