@@ -6,7 +6,7 @@ import { demoFleetStatus } from "./mock-fleet.ts";
 import { DEMO_SIZES, demoApps, demoLeftovers, demoStartup } from "./mock-apps.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, AppPlan, InstalledApp, StartupItem, FleetStatus } from "./types.ts";
+  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, AppPlan, InstalledApp, StartupItem, FleetStatus, ExportersStatus } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -454,6 +454,16 @@ export class MockBackend {
   async fleetPairDecide(accept: boolean) { this.pairing = accept ? { state: "done", name: "Mac mini" } : { state: "closed" }; }
   async fleetPairClose() { this.pairing = { state: "closed" }; }
   async fleetUnpair(key: string) { this.unpaired.add(key); }
+  private headerSet = false;
+  async fleetExport(format: "csv" | "json") { return `/Users/you/Downloads/macmetry-macs.${format}`; }
+  async exportersStatus(): Promise<ExportersStatus> {
+    const s = this.settings;
+    return {
+      port: s.prometheus_enabled ? 9464 : null, page_error: null, token: s.prometheus_enabled && s.prometheus_network ? "3f9a".repeat(16) : null,
+      header_set: this.headerSet, sent_ms: s.otlp_enabled ? Date.now() - 12_000 : null, send_error: null,
+    };
+  }
+  async exportersSetHeader(header: string | null) { this.headerSet = !!header; }
   async compactOpen() {}
   async compactClose() {}
   async alertStatus() { return [] as string[]; }

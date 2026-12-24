@@ -3,14 +3,20 @@
 
 mod channel;
 mod keys;
+mod otlp;
 mod pair;
+mod prometheus;
 mod report;
+mod secrets;
 mod service;
 
 pub use channel::{Channel, MAX_MESSAGE};
 pub use keys::{Identity, MAX_PEERS, Peer, Registry};
+pub use otlp::{otlp_send, otlp_url};
 pub use pair::{Hello, Offer, PROTOCOL, answer, offer, verdict};
-pub use report::{DriveState, Report, clean_name};
+pub use prometheus::{Listen, MetricsServer, PROMETHEUS_PORT};
+pub use report::{DriveState, Report, clean_name, reports_csv};
+pub use secrets::{Secrets, parse_header, random_token};
 pub use service::{PAIRING, PORT, Pairing, Service};
 
 #[derive(Debug, thiserror::Error)]

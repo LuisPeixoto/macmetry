@@ -313,6 +313,10 @@ export interface Settings {
   compact_on_top: boolean;
   fleet_enabled: boolean;
   fleet_name: string;
+  prometheus_enabled: boolean;
+  prometheus_network: boolean;
+  otlp_enabled: boolean;
+  otlp_endpoint: string;
   hide_dock_icon: boolean;
   keep_running: boolean;
   notifications: boolean;
@@ -453,4 +457,15 @@ export interface FleetStatus {
   peers: { key: string; name: string; report: FleetReport | null; seen_ms: number | null }[];
   found: { name: string; address: string }[];
   pairing: Pairing;
+}
+
+export interface ExportersStatus {
+  /** `null` while the Prometheus page is not being served. */
+  port: number | null;
+  page_error: string | null;
+  /** What Prometheus must show, when the page is open to the network. */
+  token: string | null;
+  header_set: boolean;
+  sent_ms: number | null;
+  send_error: string | null;
 }

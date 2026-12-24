@@ -4,7 +4,7 @@
 use crate::settings::Settings;
 use crate::state::{AppState, Shared};
 use macmetry_core::Metric;
-use macmetry_fleet::{DriveState, PORT, Pairing, Registry, Report, Service};
+use macmetry_fleet::{DriveState, PORT, Pairing, Registry, Report, Service, reports_csv};
 use macmetry_sys::bonjour::{self, Announcement, Found};
 use macmetry_sys::system::utc_offset_ms;
 use parking_lot::Mutex;
@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 /// How often the paired Macs are looked for and asked.
 const EVERY: Duration = Duration::from_secs(10);
@@ -265,6 +266,40 @@ pub fn fleet_pair_decide(state: State<FleetState>, accept: bool) -> Result<(), S
 #[tauri::command]
 pub fn fleet_pair_close(state: State<FleetState>) -> Result<(), String> {
     with(&state, |r| r.service.close_pairing())
+}
+
+/// Writes this Mac's report and those of the paired ones, where the person chooses. `key` keeps one paired Mac only.
+#[tauri::command]
+pub async fn fleet_export(app: AppHandle, format: String, key: Option<String>) -> Result<Option<String>, String> {
+    let (extension, label) = match format.as_str() {
+        "csv" => ("csv", "CSV"),
+        "json" => ("json", "JSON"),
+        other => return Err(format!("`{other}` is not a format. Use csv or json.")),
+    };
+    let reports: Vec<Report> = {
+        let state = app.state::<FleetState>();
+        let inner = state.0.lock();
+        let running = inner.running.as_ref().ok_or("My Macs is turned off.")?;
+        let heard = running.seen.lock();
+        let own = key.is_none().then(|| report(&app.state::<AppState>().shared, &running.name));
+        let others = running.service.peers().into_iter().filter(|p| key.as_ref().is_none_or(|k| *k == p.key));
+        own.into_iter().chain(others.filter_map(|p| heard.reports.get(&p.key).map(|h| h.0.clone()))).collect()
+    };
+    let text = if extension == "csv" {
+        reports_csv(&reports)
+    } else {
+        serde_json::to_string_pretty(&reports).map_err(|e| e.to_string())? + "\n"
+    };
+    let chosen = app
+        .dialog()
+        .file()
+        .add_filter(label, &[extension])
+        .set_file_name(format!("macmetry-macs.{extension}"))
+        .blocking_save_file();
+    let Some(path) = chosen else { return Ok(None) };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, text).map_err(|e| format!("Could not write {}: {e}", path.display()))?;
+    Ok(Some(path.display().to_string()))
 }
 
 #[tauri::command]
