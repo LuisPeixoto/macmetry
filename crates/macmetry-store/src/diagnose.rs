@@ -19,19 +19,13 @@ pub fn diagnose_now(store: Option<&Store>, snapshot: Snapshot, apps: &[AppGroup]
         let points = &series.points;
         context.cpu_recent =
             (!points.is_empty()).then(|| points.iter().map(|p| p.avg).sum::<f64>() / points.len() as f64);
-        for metric in NORMALS {
-            if let Some(normal) = store.normal(metric, now, offset_ms)? {
-                context.normals.insert(metric, normal);
-            }
-        }
+        context.normals = store.normals(&NORMALS, now, offset_ms)?;
         let mut heaviest: Vec<&AppGroup> = apps.iter().collect();
         heaviest.sort_by(|a, b| b.cpu_pct.total_cmp(&a.cpu_pct));
         let mut names: Vec<&str> = heaviest.iter().take(COMPARED).map(|a| a.name.as_str()).collect();
         heaviest.sort_by_key(|a| std::cmp::Reverse(a.memory_bytes));
         names.extend(heaviest.iter().take(COMPARED).map(|a| a.name.as_str()));
-        for name in names {
-            context.app_normals.insert(name.to_string(), store.app_normal(name, now, offset_ms)?);
-        }
+        context.app_normals = store.app_normals(&names, now, offset_ms)?;
     }
     Ok(diagnose(&context))
 }

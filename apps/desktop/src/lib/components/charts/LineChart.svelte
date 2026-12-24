@@ -7,7 +7,7 @@
   import type { Unit } from "../../types.ts";
   import Icon from "../ui/Icon.svelte";
 
-  export interface ChartSeries { key: string; label: string; color: string; values: Value[]; /** The lowest and highest value of each point, drawn as a faint band behind the line. */ band?: { min: Value[]; max: Value[] } }
+  export interface ChartSeries { key: string; label: string; color: string; values: Value[]; /** Drawn dashed: something to compare with, not a reading. */ dashed?: boolean; /** The lowest and highest value of each point, drawn as a faint band behind the line. */ band?: { min: Value[]; max: Value[] } }
   let {
     times, series, unit, height = 220, yMax, fill = true, legend = true, table = true, resolutionMs = 1000, label = "", stamp: ownStamp, format,
   }: {
@@ -106,7 +106,7 @@
       {#each paths as p, k (p.s.key)}
         {#if p.band}<path d={p.band} fill={p.s.color} opacity="0.16" />{/if}
         {#if k === 0 && fill && !p.band}<path d={p.area} fill="url(#{gid}-{p.s.key})" />{/if}
-        <path d={p.line} fill="none" stroke={p.s.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        <path d={p.line} fill="none" stroke={p.s.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray={p.s.dashed ? "5 4" : undefined} />
         {#each p.lone as i (i)}<circle cx={x(i)} cy={y(p.s.values[i] as number)} r="3" fill={p.s.color} />{/each}
       {/each}
       {#if tip}

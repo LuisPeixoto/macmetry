@@ -239,6 +239,13 @@ export interface DayEnergy {
   basis: "system" | "parts";
 }
 export interface AppEnergy { name: string; energy_j: number; seconds: number }
+export type FindingCode =
+  | "memory_pressure" | "swapping" | "cpu_busy" | "throttling" | "disk_almost_full" | "heavy_writes"
+  | "app_memory_unusual" | "app_cpu_unusual" | "drive_failing";
+export interface Finding { code: FindingCode; severity: "warning" | "serious"; app: string | null; value: number; normal: number | null }
+export interface Evidence { metric: string; now: number; normal: number | null }
+export interface Diagnosis { findings: Finding[]; evidence: Evidence[]; learning: boolean }
+
 export interface KeepingAwake {
   app: string;
   is_app: boolean;

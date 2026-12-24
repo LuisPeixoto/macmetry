@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { diagnosis, watchDiagnosis } from "../../stores/diagnosis.svelte.ts";
+  import { sentence } from "../../stores/diagnosis.svelte.ts";
   import { live } from "../../stores/live.svelte.ts";
   import { nav } from "../../stores/nav.svelte.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
@@ -6,11 +9,16 @@
   import { C } from "../../colors.ts";
   import type { ThermalPressure } from "../../types.ts";
   import Card from "../ui/Card.svelte";
+  import Icon from "../ui/Icon.svelte";
   import GaugeCard from "../ui/GaugeCard.svelte";
   import StatTile from "../ui/StatTile.svelte";
   import LineChart from "../charts/LineChart.svelte";
   import RangeLine from "../ui/RangeLine.svelte";
   import ViewHeader from "../layout/ViewHeader.svelte";
+
+  onMount(watchDiagnosis);
+  const worst = $derived(diagnosis.value?.findings[0]);
+  const usualCpu = $derived(diagnosis.value?.evidence.find((e) => e.metric === "cpu.total")?.normal ?? null);
 
   const s = $derived(live.snapshot);
   const series = $derived(live.series);
@@ -36,10 +44,17 @@
 
 <div class="scroll">
   <div class="stack">
+    {#if worst}
+      <section class="slow" role="status">
+        <Icon name="diagnosis" size={24} />
+        <div class="what"><b>{t("diag.banner_title")}</b><span class="sub">{sentence(worst)}</span></div>
+        <button type="button" class="link" onclick={() => nav.go("diagnosis")}>{t("diag.see_why")}</button>
+      </section>
+    {/if}
     <div class="grid gauges">
       {#if s?.cpu}
         <GaugeCard title={t("nav.cpu")} icon="cpu" value={s.cpu.total_pct} big={fmt.percent(s.cpu.total_pct)} color={C.cpu}
-          hint="{t('overview.load')} {fmt.num(s.cpu.load_average[0], 2)}" hint2={s.cpu.frequency_mhz ? fmt.freq(s.cpu.frequency_mhz) : undefined}
+          hint="{t('overview.load')} {fmt.num(s.cpu.load_average[0], 2)}" hint2={usualCpu !== null ? t("diag.usual_now", { value: fmt.percent(usualCpu) }) : s.cpu.frequency_mhz ? fmt.freq(s.cpu.frequency_mhz) : undefined}
           spark={series["cpu.total"] ?? []} unit="percent" onopen={() => nav.go("cpu")} />
       {/if}
       {#if s?.memory}
@@ -122,6 +137,9 @@
 </div>
 
 <style>
+  .slow { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, var(--card)); }
+  .slow :global(svg) { color: var(--warn); flex: none; }
+  .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .gauges { grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); }
   .two { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
   @media (max-width: 1100px) { .two { grid-template-columns: 1fr; } }

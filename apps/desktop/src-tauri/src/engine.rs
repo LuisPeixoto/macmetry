@@ -72,6 +72,9 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
             if let Some(cpu) = &snapshot.cpu {
                 shared.heat.lock().push(snapshot.timestamp_ms, cpu.cores.iter().map(|c| c.usage_pct));
             }
+            if !snapshot.processes.is_empty() {
+                shared.processes.lock().clone_from(&snapshot.processes);
+            }
             *shared.latest.write() = Some(snapshot.clone());
 
             let happened = watcher.observe(&snapshot);

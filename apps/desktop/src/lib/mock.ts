@@ -4,7 +4,7 @@
 import { METRICS, metricValue } from "./metrics.ts";
 import type {
   AlertEvent, AppInfo, Capabilities, ChargeState, HistoryStats, InterfaceKind, LivePoint, ProcessSample, Series, Settings,
-  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain } from "./types.ts";
+  AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, Snapshot, SystemInfo, DriveReport, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis } from "./types.ts";
 import { appStep } from "./app.ts";
 import { defaultSettings } from "./defaults.ts";
 
@@ -262,6 +262,29 @@ export class MockBackend {
       { app: "Docker", is_app: true, pid: 411, kinds: ["system"], since_ms: ago(220), reason: "Containers are running" },
       { app: "zoom.us", is_app: true, pid: 523, kinds: ["system", "display"], since_ms: ago(22), reason: "Meeting in progress" },
     ];
+  }
+  async diagnose(): Promise<Diagnosis> {
+    // The Intel Mac is the quiet one, so both answers can be seen.
+    if (this.profile === "intel") {
+      return { findings: [], learning: false, evidence: [{ metric: "cpu.total", now: 9, normal: 11 }, { metric: "memory.used_pct", now: 34, normal: 36 }, { metric: "temp.max", now: 52, normal: 50 }] };
+    }
+    // The evidence is the demo reading itself, so it agrees with the gauges.
+    const now = snapshotAt(this.profile, Date.now());
+    const seen = (metric: string, share: number | null) => {
+      const value = metricValue(metric, now) ?? 0;
+      return { metric, now: value, normal: share === null ? null : value * share };
+    };
+    return {
+      findings: [
+        { code: "app_memory_unusual", severity: "warning", app: "Docker", value: 9.1 * GB, normal: 3 * GB },
+        { code: "app_cpu_unusual", severity: "warning", app: "Google Chrome", value: 140, normal: 22 },
+      ],
+      learning: false,
+      evidence: [seen("cpu.total", 0.6), seen("memory.used_pct", 0.75), seen("memory.pressure", null), seen("memory.swap_used", 0.4), seen("temp.max", 0.85), seen("disk.free_pct", null)],
+    };
+  }
+  async usual(metric: string, times: number[]): Promise<(number | null)[]> {
+    return times.map((t) => (metric === "cpu.total" ? 17 + 5 * Math.sin(t / 1_800_000) : null));
   }
   async batteryHistory(): Promise<BatteryDay[]> {
     if (this.profile === "intel") return [];

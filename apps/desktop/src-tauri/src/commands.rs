@@ -4,15 +4,22 @@
 use crate::settings::{self, Settings};
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
+use macmetry_core::{Diagnosis, group_by_app};
 use macmetry_core::{Drain, HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
-use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy};
+use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy, diagnose_now};
 use macmetry_sys::awake;
 use macmetry_sys::sampler::Capabilities;
 use macmetry_sys::space::{self, Snapshots};
+use macmetry_sys::system::utc_offset_ms;
 use serde::Serialize;
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+
+/// The most points a "usual" line is asked for at once.
+const MAX_USUAL_TIMES: usize = 1_000;
 
 #[derive(Serialize)]
 pub struct MetricInfo {
@@ -208,6 +215,40 @@ pub fn battery_drain(state: State<AppState>) -> Result<Drain, String> {
     let guard = state.shared.store.lock();
     let store = guard.as_ref().ok_or("The history is not available.")?;
     store.battery_drain(now).map_err(|e| e.to_string())
+}
+
+/// Why the Mac may be slow now. Async: it reads a month of history.
+#[tauri::command]
+pub async fn diagnose(state: State<'_, AppState>) -> Result<Diagnosis, String> {
+    let Some(snapshot) = state.shared.latest.read().clone() else { return Ok(Diagnosis::default()) };
+    let apps = group_by_app(&state.shared.processes.lock());
+    let guard = state.shared.store.lock();
+    diagnose_now(guard.as_ref(), snapshot, &apps, utc_offset_ms()).map_err(|e| e.to_string())
+}
+
+/// What this Mac usually shows for `metric` at the time of day of each of `times`.
+#[tauri::command]
+pub async fn usual(state: State<'_, AppState>, metric: String, times: Vec<u64>) -> Result<Vec<Option<f64>>, String> {
+    let metric = parse_metrics(std::slice::from_ref(&metric))?[0];
+    let offset = utc_offset_ms();
+    let guard = state.shared.store.lock();
+    let Some(store) = guard.as_ref() else { return Ok(vec![None; times.len()]) };
+    let mut hours = HashMap::new();
+    times
+        .into_iter()
+        .take(MAX_USUAL_TIMES)
+        .map(|at| {
+            let hour = at.saturating_add_signed(offset) / 3_600_000;
+            let value = match hours.entry(hour) {
+                Entry::Occupied(known) => *known.get(),
+                Entry::Vacant(new) => {
+                    let found = store.normals(&[metric], at, offset).map_err(|e| e.to_string())?;
+                    *new.insert(found.get(&metric).map(|n| n.median))
+                }
+            };
+            Ok(value)
+        })
+        .collect()
 }
 
 /// What keeps the Mac or its display awake now.
