@@ -206,6 +206,52 @@ pub fn render_apps(apps: &[macmetry_core::AppGroup]) -> String {
     out
 }
 
+/// How long ago in days, the only precision that helps choose what to remove.
+fn last_used(used_ms: Option<u64>, now_ms: u64) -> String {
+    match used_ms.map(|used| now_ms.saturating_sub(used) / 86_400_000) {
+        None => "-".to_string(),
+        Some(0) => "today".to_string(),
+        Some(1) => "yesterday".to_string(),
+        Some(days) => format!("{days} days ago"),
+    }
+}
+
+pub fn render_installed(apps: &[macmetry_disk::InstalledApp], sizes: &[Option<u64>], now_ms: u64) -> String {
+    use macmetry_disk::Arch;
+    let sized = sizes.iter().any(Option::is_some);
+    let size_head = if sized { format!(" {:>10}", "SIZE") } else { String::new() };
+    let mut out = format!("{:<34} {:<12} {:<13} {:<14}{size_head}\n", "APP", "VERSION", "TYPE", "LAST USED");
+    for (app, size) in apps.iter().zip(sizes) {
+        let name: String = app.name.chars().take(34).collect();
+        let version: String = app.version.as_deref().unwrap_or("-").chars().take(12).collect();
+        let kind = match app.arch {
+            Some(Arch::Universal) => "Universal",
+            Some(Arch::AppleSilicon) => "Apple silicon",
+            Some(Arch::Intel) => "Intel",
+            None => "-",
+        };
+        let size = if sized { format!(" {:>10}", size.map_or("-".to_string(), format_bytes)) } else { String::new() };
+        let _ = writeln!(out, "{name:<34} {version:<12} {kind:<13} {:<14}{size}", last_used(app.last_used_ms, now_ms));
+    }
+    out
+}
+
+pub fn render_leftovers(app: &macmetry_disk::InstalledApp, found: &[macmetry_disk::Leftover]) -> String {
+    if found.is_empty() {
+        return format!("Nothing that {} left was found.\n", app.name);
+    }
+    let mut out = format!("What {} left:\n", app.name);
+    for l in found {
+        let note = match (l.removable, l.shared) {
+            (false, _) => "  (needs an administrator)",
+            (true, true) => "  (may be shared)",
+            (true, false) => "",
+        };
+        let _ = writeln!(out, "{:>10}  {}{note}", l.size.map_or("-".to_string(), format_bytes), l.path);
+    }
+    out
+}
+
 const NO_APPS: &str = "No apps recorded in this range. The app or `macmetry record` must have been running.\n";
 
 pub fn render_app_totals(totals: &[macmetry_store::AppTotal]) -> String {

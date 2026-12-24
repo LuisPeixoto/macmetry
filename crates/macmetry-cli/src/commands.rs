@@ -27,6 +27,40 @@ fn print_json(value: &impl serde::Serialize) -> Result<()> {
     Ok(())
 }
 
+/// The installed apps, or one app's leftovers.
+fn installed_apps(sizes: bool, leftovers_of: Option<&str>, json: bool) -> Result<()> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).context("HOME is not set")?;
+    let mut apps = macmetry_disk::list_apps(&macmetry_disk::app_folders(&home));
+    if let Some(name) = leftovers_of {
+        let Some(app) = apps.iter().find(|a| a.name.eq_ignore_ascii_case(name)) else {
+            bail!("No installed app is called `{name}`. `macmetry apps installed` lists them.");
+        };
+        let found = macmetry_disk::leftovers(app, &apps, &home, Path::new("/Library"));
+        if json {
+            return print_json(&found);
+        }
+        print!("{}", render_leftovers(app, &found));
+        return Ok(());
+    }
+    macmetry_disk::add_last_used(&mut apps);
+    let sizes: Vec<Option<u64>> =
+        apps.iter().map(|a| if sizes { macmetry_disk::size_of(Path::new(&a.path)) } else { None }).collect();
+    if json {
+        let rows: Vec<serde_json::Value> = apps
+            .iter()
+            .zip(&sizes)
+            .map(|(app, size)| {
+                let mut row = serde_json::to_value(app)?;
+                row["size"] = serde_json::to_value(size)?;
+                Ok::<_, serde_json::Error>(row)
+            })
+            .collect::<Result<_, _>>()?;
+        return print_json(&rows);
+    }
+    print!("{}", render_installed(&apps, &sizes, now_ms()));
+    Ok(())
+}
+
 /// Starts the collectors, waits, and measures. Rates are meaningless without the wait.
 fn measure(wait: Duration, processes: usize) -> (Sampler, Snapshot) {
     let mut sampler = Sampler::new();
@@ -83,6 +117,9 @@ pub fn run_command(command: Command) -> Result<()> {
                 print!("{}", render_processes(&picked));
                 Ok(())
             }
+        }
+        Command::Apps { command: AppsCommand::Installed { sizes, leftovers: of, json } } => {
+            installed_apps(sizes, of.as_deref(), json)
         }
         Command::Apps { command: AppsCommand::History { since, app, limit, json } } => {
             let store = open_history()?;

@@ -45,6 +45,7 @@ fn bad_arguments_fail_fast_with_a_reason() {
     for (args, hint) in [
         (&["watch", "--interval", "0.1"][..], "between 0.5 and 60"),
         (&["top", "--limit", "0"], "limit"),
+        (&["apps", "installed", "--leftovers", "no-such-app-anywhere"], "No installed app"),
         (&["history", "--metric", "nope"], "not a metric"),
         (&["history", "--metric", "cpu.total", "--since", "99d"], "31 days"),
         (&["export"], "--metric"),

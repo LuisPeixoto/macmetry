@@ -3,6 +3,7 @@
 
 #![cfg(target_os = "macos")]
 
+mod apps;
 mod bulk;
 mod category;
 mod growth;
@@ -12,6 +13,10 @@ mod scan;
 mod tree;
 mod view;
 
+pub use apps::{
+    Arch, InstalledApp, Keep, Leftover, LeftoverKind, OWN_ID, add_last_used, app_folders, arch_of, leftovers,
+    list_apps, read_app, size_of,
+};
 pub use bulk::{Kind, Meta, read_folder};
 pub use category::Category;
 pub use growth::{GrownFolder, Growth, History};

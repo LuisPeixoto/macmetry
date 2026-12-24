@@ -224,6 +224,17 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum AppsCommand {
+    /// The installed apps, when each was last opened and what it left in the Library. Reads only.
+    Installed {
+        /// Measure each app on disk, which takes a while.
+        #[arg(long)]
+        sizes: bool,
+        /// Show what this app left behind, instead of the list.
+        #[arg(long, value_name = "APP", conflicts_with = "sizes")]
+        leftovers: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Each app's totals, or one app over time.
     History {
         /// How far back to look: 15m, 6h or 7d.
