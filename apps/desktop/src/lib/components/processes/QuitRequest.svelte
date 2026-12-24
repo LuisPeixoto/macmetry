@@ -43,6 +43,7 @@
     name = asked.app;
     pids = [];
     ready = false;
+    stopWatching();
     stopWatching = watchAllProcesses();
     settle = setTimeout(() => {
       // With no name given, the heaviest is picked once every process has been read.
