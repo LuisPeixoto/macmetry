@@ -22,6 +22,7 @@ use macmetry_core::health::summarize;
 use macmetry_core::{Arch, Battery, DriveHealth, Gpu, PowerDraw, Sleep, Snapshot, SystemInfo, busiest};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How many processes a snapshot is built around when [`SampleOptions::processes`] is on: about half by CPU, two
@@ -30,6 +31,8 @@ pub const TOP_PROCESSES: usize = 100;
 
 /// How often the drives are asked about their health. It changes over days, not seconds.
 pub const HEALTH_EVERY: Duration = Duration::from_secs(30 * 60);
+/// The most one measurement waits for drives that have not answered before.
+const HEALTH_PATIENCE: Duration = Duration::from_secs(1);
 
 /// What this Mac can report. The interface hides the cards of what it cannot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
@@ -90,6 +93,8 @@ pub struct Sampler {
     capabilities: Capabilities,
     drives: Vec<DriveHealth>,
     drives_read: Option<Instant>,
+    /// A read of the drives that has not answered yet.
+    drives_coming: Option<Receiver<Option<Vec<DriveHealth>>>>,
 }
 
 impl Sampler {
@@ -148,12 +153,43 @@ impl Sampler {
             capabilities,
             drives: Vec::new(),
             drives_read: None,
+            drives_coming: None,
         }
     }
 
     /// The health of the drives as of the last time it was read.
     pub fn drives(&self) -> &[DriveHealth] {
         &self.drives
+    }
+
+    /// Asks the drives from time to time, on a thread of their own: a hard disk that is asleep takes many seconds to
+    /// answer, and nothing else may wait for it. The measurement that asks for the first time waits a moment, so that a
+    /// single measurement of awake drives still has their health.
+    fn read_drives(&mut self) {
+        let mut patience = Duration::ZERO;
+        if self.drives_coming.is_none() && self.drives_read.is_none_or(|at| at.elapsed() >= HEALTH_EVERY) {
+            self.drives_read = Some(Instant::now());
+            let (send, receive) = mpsc::channel();
+            let spawned = std::thread::Builder::new()
+                .name("macmetry-drives".into())
+                .spawn(move || send.send(keep("drive health", smart::health())));
+            if spawned.is_ok() {
+                self.drives_coming = Some(receive);
+                if self.drives.is_empty() {
+                    patience = HEALTH_PATIENCE;
+                }
+            }
+        }
+        if let Some(coming) = &self.drives_coming {
+            match coming.recv_timeout(patience) {
+                Ok(answer) => {
+                    self.drives = answer.unwrap_or_else(|| std::mem::take(&mut self.drives));
+                    self.drives_coming = None;
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => self.drives_coming = None,
+            }
+        }
     }
 
     /// Makes the next sample read the drives again.
@@ -241,12 +277,7 @@ impl Sampler {
                 snapshot.processes = if options.all_processes { all } else { busiest(&all, n / 2, n * 2 / 5, n / 10) };
             }
         }
-        if self.drives_read.is_none_or(|at| at.elapsed() >= HEALTH_EVERY) {
-            self.drives_read = Some(Instant::now());
-            if let Some(drives) = keep("drive health", smart::health()) {
-                self.drives = drives;
-            }
-        }
+        self.read_drives();
         snapshot.drive_health = summarize(&self.drives);
         self.last_done = Instant::now();
         snapshot
