@@ -1,13 +1,15 @@
 //! The sampling thread: measures every interval, keeps the live buffer, records the history, checks the alerts, tells
 //! the windows and updates the menu bar title.
 
+use crate::menu_image::{self, CHART_ITEMS, Segment};
 use crate::shortcuts;
 use crate::signals;
 use crate::state::{LivePoint, Shared};
-use crate::title::menu_bar_title;
-use macmetry_core::AppGroup;
+use crate::title::{menu_bar_parts, menu_bar_title};
+use crate::tray::{self, Readings};
 use macmetry_core::alerts::{EventKind, Rule, culprit};
 use macmetry_core::apps::AppReading;
+use macmetry_core::{AppGroup, Snapshot};
 use macmetry_core::{Happening, HappeningKind, Watcher};
 use macmetry_sys::net_apps::TrafficRecorder;
 use macmetry_sys::process::AppRecorder;
@@ -62,13 +64,32 @@ fn notice(alert: &AlertPayload) -> String {
     }
 }
 
+/// Plain text, unless one of the readings on show has a chart chosen for it.
+fn readings(snapshot: &Snapshot, items: &[String], charts: &[String], history: &[LivePoint]) -> Readings {
+    let parts = menu_bar_parts(snapshot, items);
+    let charted = |item: &str| CHART_ITEMS.contains(&item) && charts.iter().any(|c| c == item);
+    let title = menu_bar_title(&parts);
+    if title.is_empty() {
+        return Readings::Nothing;
+    }
+    if !parts.iter().any(|(item, _)| charted(item)) {
+        return Readings::Text(title);
+    }
+    let segments = parts
+        .into_iter()
+        .map(|(item, text)| Segment { text, bars: charted(item).then(|| menu_image::bars(item, history)) })
+        .collect();
+    Readings::Picture { segments, spoken: title }
+}
+
 fn any_window_visible(app: &AppHandle) -> bool {
     app.webview_windows().values().any(|w| w.is_visible().unwrap_or(false))
 }
 
 pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
     let spawned = std::thread::Builder::new().name("macmetry-sampler".into()).spawn(move || {
-        let (mut tick, mut last_maintenance, mut last_title) = (0u64, 0u64, String::new());
+        let (mut tick, mut last_maintenance) = (0u64, 0u64);
+        let mut shown = Readings::default();
         // Present only while apps are being recorded, so turning it off stops reading them for this.
         let mut apps: Option<AppRecorder> = None;
         let mut traffic: Option<TrafficRecorder> = None;
@@ -86,7 +107,7 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                 }
                 std::thread::sleep((next - Instant::now()).min(Duration::from_millis(50)));
             }
-            let (interval, record, record_apps, menu_bar, items, notifications) = {
+            let (interval, record, record_apps, menu_bar, items, charts, notifications) = {
                 let s = shared.settings.read();
                 (
                     s.interval_ms,
@@ -94,6 +115,7 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                     s.record_history && s.record_apps,
                     s.menu_bar_enabled,
                     s.menu_bar_items.clone(),
+                    s.menu_bar_charts.clone(),
                     s.notifications,
                 )
             };
@@ -240,13 +262,20 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
             if visible {
                 let _ = app.emit("snapshot", &snapshot);
             }
-            if let Some(tray) = app.tray_by_id("main") {
-                let title = if menu_bar { menu_bar_title(&snapshot, &items) } else { String::new() };
-                if title != last_title {
-                    let _ = tray.set_title(if title.is_empty() { None } else { Some(title.as_str()) });
-                    last_title = title;
-                }
-            }
+            let next_readings = if !menu_bar {
+                Readings::Nothing
+            } else {
+                let history: Vec<LivePoint> = if charts.is_empty() {
+                    Vec::new()
+                } else {
+                    let live = shared.live.lock();
+                    let mut latest: Vec<LivePoint> = live.iter().rev().take(menu_image::BARS).cloned().collect();
+                    latest.reverse();
+                    latest
+                };
+                readings(&snapshot, &items, &charts, &history)
+            };
+            tray::show_readings(&app, &mut shown, next_readings);
             next += Duration::from_millis(u64::from(interval));
             // After a long pause (sleep, a stalled disk) do not try to catch up with a burst of readings.
             next = next.max(Instant::now());
@@ -254,5 +283,24 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
     });
     if let Err(e) = spawned {
         tracing::error!("Could not start the sampler: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use macmetry_core::CpuUsage;
+
+    fn one(item: &str) -> Vec<String> {
+        vec![item.to_string()]
+    }
+
+    #[test]
+    fn a_picture_only_when_a_reading_on_show_has_a_chart() {
+        let cpu = Snapshot { cpu: Some(CpuUsage { total_pct: 5.0, ..Default::default() }), ..Default::default() };
+        assert_eq!(readings(&cpu, &one("cpu"), &[], &[]), Readings::Text("CPU 5%".into()));
+        assert_eq!(readings(&cpu, &one("cpu"), &one("memory"), &[]), Readings::Text("CPU 5%".into()));
+        assert!(matches!(readings(&cpu, &one("cpu"), &one("cpu"), &[]), Readings::Picture { .. }));
+        assert_eq!(readings(&Snapshot::default(), &one("cpu"), &one("cpu"), &[]), Readings::Nothing);
     }
 }
