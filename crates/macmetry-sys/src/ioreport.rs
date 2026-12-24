@@ -45,7 +45,7 @@ struct Api {
 ///
 /// # Safety
 /// `T` must be the `extern "C"` function pointer type that the symbol really has.
-unsafe fn symbol<T: Copy>(handle: *mut c_void, name: &CStr) -> Option<T> {
+pub(crate) unsafe fn symbol<T: Copy>(handle: *mut c_void, name: &CStr) -> Option<T> {
     debug_assert_eq!(std::mem::size_of::<T>(), std::mem::size_of::<*mut c_void>());
     // SAFETY: `handle` came from `dlopen` and `name` is a valid C string.
     let ptr = unsafe { libc::dlsym(handle, name.as_ptr()) };
