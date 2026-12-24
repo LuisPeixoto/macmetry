@@ -6,7 +6,7 @@ use crate::settings::{self, Settings};
 use crate::shortcuts;
 use crate::state::{AppState, LivePoint};
 use macmetry_core::series::{to_csv, to_json};
-use macmetry_core::{Diagnosis, Happening, group_by_app};
+use macmetry_core::{Diagnosis, Forecast, Happening, group_by_app};
 use macmetry_core::{Drain, HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
 use macmetry_store::{AppAt, AppMeasure, PeriodStats};
 use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy, diagnose_now};
@@ -282,6 +282,15 @@ pub async fn compare(state: State<'_, AppState>, days: u32) -> Result<[PeriodSta
         Ok::<_, String>(stats)
     };
     Ok([side(now.saturating_sub(2 * span))?, side(now.saturating_sub(span))?])
+}
+
+/// When the disk would fill or the battery wear out, where the recorded days make that clear.
+#[tauri::command]
+pub async fn forecasts(state: State<'_, AppState>) -> Result<Vec<Forecast>, String> {
+    match state.shared.store.lock().as_ref() {
+        Some(store) => store.forecasts().map_err(|e| e.to_string()),
+        None => Ok(Vec::new()),
+    }
 }
 
 /// Who was heaviest around one moment, by `cpu` or `memory`.
