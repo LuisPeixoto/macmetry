@@ -6,6 +6,7 @@
   import { t } from "../../stores/i18n.svelte.ts";
   import { live } from "../../stores/live.svelte.ts";
   import { watchAllProcesses } from "../../stores/processes.ts";
+  import { heaviestApp } from "../../processes.ts";
   import Button from "../ui/Button.svelte";
   import Quit from "./Quit.svelte";
 
@@ -17,9 +18,15 @@
   let stopWatching = () => {};
   let settle: ReturnType<typeof setTimeout> | undefined;
 
+  let waitingFor = $state(false);
   const processes = $derived(live.processes.filter((p) => (p.app ?? p.name) === name));
 
+  /** A question is open and not yet answered. */
+  let pending = false;
+
   function close() {
+    pending = false;
+    waitingFor = false;
     name = null;
     ready = false;
     clearTimeout(settle);
@@ -30,11 +37,19 @@
 
   async function take() {
     const asked = await (await getBackend()).quitAsked();
-    if (!asked || asked === name) return;
-    name = asked;
+    if (!asked || pending) return;
+    pending = true;
+    waitingFor = true;
+    name = asked.app;
+    pids = [];
     ready = false;
     stopWatching = watchAllProcesses();
-    settle = setTimeout(() => (ready = true), SETTLE_MS);
+    settle = setTimeout(() => {
+      // With no name given, the heaviest is picked once every process has been read.
+      name ??= heaviestApp(live.processes);
+      ready = true;
+      if (name === null) close();
+    }, SETTLE_MS);
   }
 
   onMount(() => {
@@ -51,14 +66,17 @@
   $effect(() => { if (ready && !pids.length) pids = processes.map((p) => p.pid); });
   const answered = (confirmed: boolean) => {
     if (!confirmed) { close(); pids = []; }
-    else void getBackend().then((b) => b.quitAnswered());
+    else {
+      pending = false;
+      void getBackend().then((b) => b.quitAnswered());
+    }
   };
 </script>
 
-{#if name}
-  <aside class="card" aria-label={t("quit.asked", { name })}>
-    <b>{t("quit.asked", { name })}</b>
-    {#if !ready}
+{#if waitingFor}
+  <aside class="card" aria-label={name ? t("quit.asked", { name }) : t("quit.preparing")}>
+    {#if name}<b>{t("quit.asked", { name })}</b>{/if}
+    {#if !ready || !name}
       <span class="muted" role="status">{t("quit.preparing")}</span>
     {:else if pids.length}
       <Quit {pids} {name} app={processes.some((p) => p.app === name)} auto onanswer={answered} />

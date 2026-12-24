@@ -2,7 +2,7 @@
 // the mock, so the interface can be designed and tested without the app. `?mock=m3` or `?mock=intel` picks the Mac.
 
 import { MockBackend, type Profile } from "./mock.ts";
-import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals } from "./types.ts";
+import type { AlertEvent, AppInfo, DriveReport, HistoryStats, LivePoint, Series, Settings, Snapshot, AppGrowth, AppPoint, HeatColumn, DiskSummary, Display, GpuProcess, QuitPlan, QuitSent, Signer, DayEnergy, AppEnergy, KeepingAwake, BatteryDay, Drain, Diagnosis, Happening, AppAt, PeriodStats, Forecast, Report, AppSpeed, NetworkUsage, NetworkLink, Connection, Latency, Peripherals, QuitAsk } from "./types.ts";
 
 export interface Backend {
   appInfo(): Promise<AppInfo>;
@@ -88,7 +88,7 @@ export interface Backend {
   /** Asks in the main window whether to quit an app. `false` when a question is already open there. */
   quitAsk(name: string): Promise<boolean>;
   /** The app still waiting for an answer. */
-  quitAsked(): Promise<string | null>;
+  quitAsked(): Promise<QuitAsk | null>;
   quitAnswered(): Promise<void>;
   onQuitAsked(callback: () => void): Promise<() => void>;
   compactOpen(): Promise<void>;

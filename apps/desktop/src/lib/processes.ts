@@ -112,3 +112,12 @@ export function location(path: string): string {
   const at = path.indexOf(".app/");
   return at < 0 ? path : path.slice(0, at + 4);
 }
+
+/** The app using the processor most, leaving out macmetry itself and programs that are part of no app. */
+export function heaviestApp(processes: readonly ProcessSample[]): string | null {
+  const use = new Map<string, number>();
+  for (const p of processes) if (p.app && p.app !== "macmetry") use.set(p.app, (use.get(p.app) ?? 0) + p.cpu_pct);
+  let best: string | null = null;
+  for (const [name, cpu] of use) if (best === null || cpu > use.get(best)!) best = name;
+  return best;
+}

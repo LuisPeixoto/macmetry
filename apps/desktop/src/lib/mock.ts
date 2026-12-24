@@ -417,7 +417,7 @@ export class MockBackend {
     this.askListeners.forEach((f) => f());
     return true;
   }
-  async quitAsked() { return this.asked; }
+  async quitAsked() { return this.asked === null ? null : { app: this.asked }; }
   async quitAnswered() { this.asked = null; }
   async onQuitAsked(cb: () => void) { this.askListeners.add(cb); return () => { this.askListeners.delete(cb); }; }
   async compactOpen() {}

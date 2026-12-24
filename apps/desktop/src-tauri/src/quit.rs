@@ -58,23 +58,33 @@ pub fn quit_execute(quit: State<QuitState>, token: String) -> Result<Vec<Sent>, 
 /// The longest app name a request may carry.
 const MAX_NAME: usize = 200;
 
-/// An app someone asked to quit, from outside the main window. It only opens the confirmation there, one at a time.
+/// What someone asked to quit from outside the main window: an app by name, or none for the one weighing most,
+/// which the window works out from the processes it reads.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Ask {
+    pub app: Option<String>,
+}
+
+/// The question waiting in the main window. It only opens a confirmation there, one at a time.
 #[derive(Default)]
-pub struct QuitAsked(parking_lot::Mutex<Option<String>>);
+pub struct QuitAsked(parking_lot::Mutex<Option<Ask>>);
 
 impl QuitAsked {
     /// Takes the request unless one is already waiting for an answer.
-    fn ask(&self, name: &str) -> bool {
-        let name = name.trim();
-        let mut waiting = self.0.lock();
-        if waiting.is_some() || name.is_empty() || name.len() > MAX_NAME {
+    fn ask(&self, app: Option<&str>) -> bool {
+        let app = app.map(str::trim);
+        if app.is_some_and(|name| name.is_empty() || name.len() > MAX_NAME) {
             return false;
         }
-        *waiting = Some(name.to_string());
+        let mut waiting = self.0.lock();
+        if waiting.is_some() {
+            return false;
+        }
+        *waiting = Some(Ask { app: app.map(str::to_string) });
         true
     }
 
-    fn waiting(&self) -> Option<String> {
+    fn waiting(&self) -> Option<Ask> {
         self.0.lock().clone()
     }
 
@@ -83,9 +93,9 @@ impl QuitAsked {
     }
 }
 
-/// Brings the main window forward with the question whether to quit `name`. Nothing quits without the click there.
+/// Brings the main window forward with the question whether to quit an app. Nothing quits without the click there.
 /// `false` when another question is still open, which is brought forward instead.
-pub fn request(app: &AppHandle, name: &str) -> bool {
+pub fn request(app: &AppHandle, name: Option<&str>) -> bool {
     let taken = app.state::<QuitAsked>().ask(name);
     crate::window::show_main(app);
     if taken && let Err(e) = app.emit("quit-asked", ()) {
@@ -96,11 +106,11 @@ pub fn request(app: &AppHandle, name: &str) -> bool {
 
 #[tauri::command]
 pub fn quit_ask(app: AppHandle, name: String) -> bool {
-    request(&app, &name)
+    request(&app, Some(&name))
 }
 
 #[tauri::command]
-pub fn quit_asked(asked: State<QuitAsked>) -> Option<String> {
+pub fn quit_asked(asked: State<QuitAsked>) -> Option<Ask> {
     asked.waiting()
 }
 
@@ -116,12 +126,13 @@ mod tests {
     #[test]
     fn one_question_at_a_time() {
         let asked = QuitAsked::default();
-        assert!(!asked.ask("  "), "no name, no question");
-        assert!(asked.ask("Docker"));
-        assert!(!asked.ask("Xcode"), "the first is still waiting");
-        assert_eq!(asked.waiting().as_deref(), Some("Docker"));
+        assert!(!asked.ask(Some("  ")), "no name, no question");
+        assert!(asked.ask(Some("Docker")));
+        assert!(!asked.ask(None), "the first is still waiting");
+        assert_eq!(asked.waiting(), Some(Ask { app: Some("Docker".into()) }));
         asked.answered();
-        assert!(asked.ask("Xcode"));
-        assert!(!QuitAsked::default().ask(&"x".repeat(MAX_NAME + 1)));
+        assert!(asked.ask(None));
+        assert_eq!(asked.waiting(), Some(Ask { app: None }));
+        assert!(!QuitAsked::default().ask(Some(&"x".repeat(MAX_NAME + 1))));
     }
 }

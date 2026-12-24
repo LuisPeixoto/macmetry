@@ -383,3 +383,6 @@ export interface ThunderboltDevice { name: string; vendor: string | null }
 export interface Accessory { name: string; percent: number | null; left: number | null; right: number | null; case: number | null }
 export interface SlowDevice { name: string; speed_mbps: number; supports_mbps: number; hub: string | null }
 export interface Peripherals { usb: UsbDevice[]; thunderbolt: ThunderboltDevice[]; accessories: Accessory[]; slow: SlowDevice[] }
+
+/** A question asked from outside the main window: quit this app, or with no name the one weighing most. */
+export interface QuitAsk { app: string | null }
