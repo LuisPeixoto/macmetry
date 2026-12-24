@@ -110,18 +110,20 @@ struct MenuSettings {
 /// Windows that only show a few totals. They stay on screen for hours, so they are no reason to read every process.
 pub const LIGHT_WINDOWS: [&str; 2] = ["widgets", "compact"];
 
-/// What the windows on screen need: the readings at all, and the processes with them.
-#[derive(Debug, Default, PartialEq)]
-struct Audience {
-    readings: bool,
-    processes: bool,
+/// How often a window on screen is told the readings, in ticks. The light ones are glanced at, and drawing them every
+/// second costs more than all of the reading does.
+fn every(label: &str, interval_ms: u32) -> u64 {
+    let period_ms = match label {
+        "widgets" => 5_000,
+        "compact" => 2_000,
+        _ => 0,
+    };
+    u64::from((period_ms / interval_ms.max(1)).max(1))
 }
 
-fn audience<'a>(visible: impl Iterator<Item = &'a str>) -> Audience {
-    visible.fold(Audience::default(), |seen, label| Audience {
-        readings: true,
-        processes: seen.processes || !LIGHT_WINDOWS.contains(&label),
-    })
+/// Whether any window on screen is a reason to read the processes.
+fn wants_processes<'a>(mut visible: impl Iterator<Item = &'a str>) -> bool {
+    visible.any(|label| !LIGHT_WINDOWS.contains(&label))
 }
 
 pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
@@ -161,13 +163,14 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                 )
             };
             let windows = app.webview_windows();
-            let seen =
-                audience(windows.iter().filter(|(_, w)| w.is_visible().unwrap_or(false)).map(|(l, _)| l.as_str()));
+            let detailed = wants_processes(
+                windows.iter().filter(|(_, w)| w.is_visible().unwrap_or(false)).map(|(l, _)| l.as_str()),
+            );
             // Processes cost the most to read, so they are read every other tick, and only when someone can see them.
             // The popover sums what each app uses, which the busiest processes alone would understate.
             let popover_open = windows.get("popover").is_some_and(|w| w.is_visible().unwrap_or(false));
             let mut snapshot = sampler.sample(SampleOptions {
-                processes: seen.processes && tick.is_multiple_of(2),
+                processes: detailed && tick.is_multiple_of(2),
                 all_processes: popover_open || shared.all_processes.load(Ordering::Relaxed),
                 ..Default::default()
             });
@@ -304,8 +307,11 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                 }
             }
 
-            if seen.readings {
-                let _ = app.emit("snapshot", &snapshot);
+            // Only to the windows on screen: a hidden page would draw for nobody.
+            for (label, window) in &windows {
+                if tick.is_multiple_of(every(label, interval)) && window.is_visible().unwrap_or(false) {
+                    let _ = app.emit_to(label.as_str(), "snapshot", &snapshot);
+                }
             }
             let history: Vec<LivePoint> = if menu.charts.is_empty() {
                 Vec::new()
@@ -349,11 +355,19 @@ mod tests {
 
     #[test]
     fn a_widget_alone_does_not_make_the_app_read_processes() {
-        let audience_of = |labels: &[&'static str]| audience(labels.iter().copied());
-        assert_eq!(audience_of(&[]), Audience::default());
-        assert_eq!(audience_of(&["widgets", "compact"]), Audience { readings: true, processes: false });
-        assert_eq!(audience_of(&["widgets", "popover"]), Audience { readings: true, processes: true });
-        assert_eq!(audience_of(&["main"]), Audience { readings: true, processes: true });
+        let wanted = |labels: &[&'static str]| wants_processes(labels.iter().copied());
+        assert!(!wanted(&[]));
+        assert!(!wanted(&["widgets", "compact"]));
+        assert!(wanted(&["widgets", "popover"]));
+        assert!(wanted(&["main"]));
+    }
+
+    #[test]
+    fn light_windows_are_told_less_often() {
+        assert_eq!(every("main", 1_000), 1);
+        assert_eq!(every("widgets", 1_000), 5);
+        assert_eq!(every("compact", 500), 4);
+        assert_eq!(every("widgets", 5_000), 1);
     }
 
     #[test]
