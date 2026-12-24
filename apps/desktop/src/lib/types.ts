@@ -311,6 +311,8 @@ export interface Settings {
   widgets_enabled: boolean;
   widgets: string[];
   compact_on_top: boolean;
+  fleet_enabled: boolean;
+  fleet_name: string;
   hide_dock_icon: boolean;
   keep_running: boolean;
   notifications: boolean;

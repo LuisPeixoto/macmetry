@@ -26,6 +26,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSArray", "NSDictionary", "NSGeometry", "NSLocale", "NSAppleEventDescriptor", "NSScriptCommand", "NSScriptCommandDescription", "NSValue", "objc2-core-foundation"] }
 macmetry-core.workspace = true
 macmetry-disk.workspace = true
+macmetry-fleet = { path = "../../../crates/macmetry-fleet" }
 macmetry-store.workspace = true
 macmetry-sys.workspace = true
 parking_lot.workspace = true

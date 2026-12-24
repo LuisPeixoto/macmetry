@@ -2604,6 +2604,7 @@ dependencies = [
  "base64 0.22.1",
  "macmetry-core",
  "macmetry-disk",
+ "macmetry-fleet",
  "macmetry-store",
  "macmetry-sys",
  "objc2",

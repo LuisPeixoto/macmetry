@@ -41,6 +41,10 @@ pub struct Settings {
     pub widgets: Vec<String>,
     /// Keep the compact window in front of the others.
     pub compact_on_top: bool,
+    /// Talk to paired Macs on the local network. Off unless turned on: it opens a port.
+    pub fleet_enabled: bool,
+    /// What this Mac is called on the others; empty for its model.
+    pub fleet_name: String,
     /// Hide the Dock icon and live only in the menu bar.
     pub hide_dock_icon: bool,
     /// Closing the window keeps macmetry running (recording and alerting) in the menu bar.
@@ -90,6 +94,8 @@ impl Default for Settings {
             widgets_enabled: false,
             widgets: CARDS.map(String::from).to_vec(),
             compact_on_top: false,
+            fleet_enabled: false,
+            fleet_name: String::new(),
             hide_dock_icon: false,
             keep_running: true,
             notifications: true,
@@ -161,6 +167,9 @@ impl Settings {
         }
         seen.clear();
         self.widgets.retain(|i| seen.insert(i.clone()));
+        if !self.fleet_name.is_empty() {
+            self.fleet_name = macmetry_fleet::clean_name(&self.fleet_name);
+        }
         if self.alerts.len() > MAX_RULES {
             return Err(format!("There can be at most {MAX_RULES} alert rules."));
         }
@@ -206,7 +215,7 @@ mod tests {
         assert_eq!(s.interval_ms, 1_000);
         assert_eq!(s.theme, "light", "a new install starts light");
         assert!(s.keep_running && s.record_history && s.record_apps);
-        assert!(!s.network_probe, "nothing is sent unless asked for");
+        assert!(!s.network_probe && !s.fleet_enabled, "nothing is sent or listened for unless asked");
         assert_eq!(s.alerts.iter().filter(|r| r.enabled).count(), 3, "only the protective alerts start on");
     }
 

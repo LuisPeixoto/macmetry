@@ -25,6 +25,7 @@ pub fn apply_settings(app: &AppHandle, settings: &Settings) {
     // First, so a window opened here gets the theme below.
     crate::widgets::apply(app, settings);
     crate::compact::apply(app, settings);
+    crate::fleet::apply(app, settings);
     let theme = theme_of(settings);
     for window in app.webview_windows().values() {
         let _ = window.set_theme(theme);

@@ -6,5 +6,11 @@
 	<true/>
 	<key>OSAScriptingDefinition</key>
 	<string>macmetry.sdef</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Used only when My Macs is turned on, to find and read the Macs you paired on your local network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_macmetry._tcp</string>
+	</array>
 </dict>
 </plist>
