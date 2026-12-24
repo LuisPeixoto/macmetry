@@ -1,9 +1,12 @@
 //! The sampling thread: measures every interval, keeps the live buffer, records the history, checks the alerts, tells
 //! the windows and updates the menu bar title.
 
+use crate::signals;
 use crate::state::{LivePoint, Shared};
 use crate::title::menu_bar_title;
-use macmetry_core::alerts::{EventKind, Rule};
+use macmetry_core::AppGroup;
+use macmetry_core::alerts::{EventKind, Rule, culprit};
+use macmetry_core::apps::AppReading;
 use macmetry_core::{Happening, HappeningKind, Watcher};
 use macmetry_sys::process::AppRecorder;
 use macmetry_sys::sampler::{SampleOptions, Sampler};
@@ -17,6 +20,24 @@ use tauri_plugin_notification::NotificationExt;
 /// How often the history is tidied (aggregated and pruned).
 const MAINTENANCE_MS: u64 = 60_000;
 
+/// How often the signals for the alert rules are worked out.
+const SIGNALS_MS: u64 = 60_000;
+
+/// What each app used in the last minute, shaped like the groups of the live list.
+fn as_groups(readings: &[AppReading]) -> Vec<AppGroup> {
+    readings
+        .iter()
+        .map(|r| AppGroup {
+            name: r.name.clone(),
+            cpu_pct: r.cpu_pct,
+            memory_bytes: r.memory_bytes,
+            disk_read_bps: r.read_bytes as f64 / 60.0,
+            disk_write_bps: r.written_bytes as f64 / 60.0,
+            ..Default::default()
+        })
+        .collect()
+}
+
 /// What the interface hears when an alert fires or clears.
 #[derive(Debug, Clone, Serialize)]
 pub struct AlertPayload {
@@ -26,6 +47,16 @@ pub struct AlertPayload {
     pub message: String,
     pub value: f64,
     pub at_ms: u64,
+    /// The app behind it, when one can be named.
+    pub app: Option<String>,
+}
+
+/// The text of a notification: what happened and, when known, who was behind it.
+fn notice(alert: &AlertPayload) -> String {
+    match &alert.app {
+        Some(app) => format!("{} \u{2014} {app}", alert.message),
+        None => alert.message.clone(),
+    }
 }
 
 fn any_window_visible(app: &AppHandle) -> bool {
@@ -39,6 +70,9 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
         let mut apps: Option<AppRecorder> = None;
         let mut watcher = Watcher::default();
         let mut booted = false;
+        // What each app used in the last minute it was read, and what was worked out from the history.
+        let mut last_apps: Vec<AppGroup> = Vec::new();
+        let (mut signals, mut last_signals) = (None, 0u64);
         let mut next = Instant::now() + Duration::from_millis(u64::from(shared.settings.read().interval_ms));
         while !shared.stop.load(Ordering::Relaxed) {
             // Wait in short steps so quitting is never held up by a long interval.
@@ -61,12 +95,19 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
             };
             let visible = any_window_visible(&app);
             // Processes cost the most to read, so they are read every other tick, and only when someone can see them.
-            let snapshot = sampler.sample(SampleOptions {
+            let mut snapshot = sampler.sample(SampleOptions {
                 processes: visible && tick.is_multiple_of(2),
                 all_processes: shared.all_processes.load(Ordering::Relaxed),
                 ..Default::default()
             });
             tick += 1;
+            if snapshot.timestamp_ms.saturating_sub(last_signals) >= SIGNALS_MS {
+                last_signals = snapshot.timestamp_ms;
+                let rules: Vec<Rule> = shared.alerts.lock().rules().to_vec();
+                let store = shared.store.lock();
+                signals = Some(signals::work_out(&rules, store.as_ref(), &snapshot, &last_apps));
+            }
+            snapshot.signals.clone_from(&signals);
 
             shared.live.lock().push(LivePoint::from_snapshot(&snapshot));
             if let Some(cpu) = &snapshot.cpu {
@@ -112,14 +153,17 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
 
             if record_apps {
                 let recorder = apps.get_or_insert_with(AppRecorder::new);
-                if let Some(busiest) = recorder.due()
-                    && let Some(store) = shared.store.lock().as_ref()
-                    && let Err(e) = store.record_apps(snapshot.timestamp_ms, &busiest)
-                {
-                    tracing::warn!("Could not record the apps: {e}");
+                if let Some(busiest) = recorder.due() {
+                    last_apps = as_groups(&busiest);
+                    if let Some(store) = shared.store.lock().as_ref()
+                        && let Err(e) = store.record_apps(snapshot.timestamp_ms, &busiest)
+                    {
+                        tracing::warn!("Could not record the apps: {e}");
+                    }
                 }
             } else {
                 apps = None;
+                last_apps.clear();
             }
 
             let events = shared.alerts.lock().evaluate(&snapshot);
@@ -133,7 +177,15 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                     message: rule.message(event.value),
                     value: event.value,
                     at_ms: event.at_ms,
+                    app: (event.kind == EventKind::Fired)
+                        .then(|| culprit(rule.metric, &last_apps, signals.as_ref()))
+                        .flatten(),
                 };
+                if event.kind == EventKind::Fired {
+                    shared.active.lock().insert(payload.rule_id.clone(), payload.clone());
+                } else {
+                    shared.active.lock().remove(&payload.rule_id);
+                }
                 let _ = app.emit("alert", &payload);
                 if record && let Some(store) = shared.store.lock().as_ref() {
                     let kind = if event.kind == EventKind::Fired {
@@ -143,6 +195,7 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                     };
                     let happening = Happening {
                         subject: Some(event.rule_id.clone()),
+                        app: payload.app.clone(),
                         value: Some(event.value),
                         ..Happening::new(event.at_ms, kind)
                     };
@@ -151,7 +204,7 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                     }
                 }
                 if notifications && event.kind == EventKind::Fired {
-                    let shown = app.notification().builder().title(&rule.name).body(&payload.message).show();
+                    let shown = app.notification().builder().title(&rule.name).body(notice(&payload)).show();
                     if let Err(e) = shown {
                         tracing::warn!("Could not show a notification: {e}");
                     }
