@@ -372,3 +372,9 @@ export interface Wifi { rssi_dbm: number; noise_dbm: number | null; channel: num
 export interface NetworkLink { interface: string | null; kind: InterfaceKind | null; link_bps: number | null; router: string | null; dns: string[]; vpn: string[]; wifi: Wifi | null }
 export interface Connection { protocol: string; address: string; port: number }
 export interface Latency { router_ms: number | null; dns_ms: number | null }
+
+export interface UsbDevice { id: number; name: string; vendor: string | null; speed_mbps: number | null; supports_mbps: number | null; hub: boolean; parent: number | null }
+export interface ThunderboltDevice { name: string; vendor: string | null }
+export interface Accessory { name: string; percent: number | null; left: number | null; right: number | null; case: number | null }
+export interface SlowDevice { name: string; speed_mbps: number; supports_mbps: number; hub: string | null }
+export interface Peripherals { usb: UsbDevice[]; thunderbolt: ThunderboltDevice[]; accessories: Accessory[]; slow: SlowDevice[] }

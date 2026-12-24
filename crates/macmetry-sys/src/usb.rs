@@ -8,7 +8,7 @@ use crate::error::Result;
 use crate::iokit::{self, Service};
 use crate::value::Value;
 use macmetry_core::peripherals::{UsbDevice, bos_speed_mbps, device_name};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// `tIOUSBHostConnectionSpeed`, in Mb/s.
 fn speed_mbps(code: i64) -> Option<f64> {
@@ -49,8 +49,28 @@ fn hub_above(service: &Service, devices: &HashSet<u64>) -> Option<u64> {
     None
 }
 
-/// Every USB device plugged in, hubs included.
+/// Reads the bus, asking each device what it supports only the first time it is seen.
+#[derive(Debug, Default)]
+pub struct Reader {
+    /// By registry id, which macOS never gives to a second device.
+    asked: HashMap<u64, Option<f64>>,
+}
+
+impl Reader {
+    /// Every USB device plugged in, hubs included.
+    pub fn devices(&mut self) -> Result<Vec<UsbDevice>> {
+        let found = read(&mut self.asked)?;
+        self.asked.retain(|id, _| found.iter().any(|d| d.id == *id));
+        Ok(found)
+    }
+}
+
+/// Every USB device plugged in, hubs included, asking each one afresh.
 pub fn devices() -> Result<Vec<UsbDevice>> {
+    read(&mut HashMap::new())
+}
+
+fn read(asked: &mut HashMap<u64, Option<f64>>) -> Result<Vec<UsbDevice>> {
     let services = iokit::services("IOUSBHostDevice")?;
     let ids: HashSet<u64> = services.iter().filter_map(Service::entry_id).collect();
     let mut out = Vec::new();
@@ -61,7 +81,8 @@ pub fn devices() -> Result<Vec<UsbDevice>> {
         found.parent = hub_above(service, &ids);
         // Only USB 2.01 and later have the descriptor.
         if properties.get("bcdUSB").and_then(Value::as_i64).is_some_and(|v| v >= 0x0201) {
-            found.supports_mbps = plugin::bos(service).as_deref().and_then(bos_speed_mbps);
+            found.supports_mbps =
+                *asked.entry(id).or_insert_with(|| plugin::bos(service).as_deref().and_then(bos_speed_mbps));
         }
         // What it is doing now it can plainly do.
         if let (Some(now), Some(said)) = (found.speed_mbps, found.supports_mbps) {

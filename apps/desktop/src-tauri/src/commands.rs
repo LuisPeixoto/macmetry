@@ -6,6 +6,7 @@ use crate::network::{self, Latency};
 use crate::settings::{self, Settings};
 use crate::shortcuts;
 use crate::state::{AppState, LivePoint};
+use macmetry_core::peripherals::Peripherals;
 use macmetry_core::report::Report;
 use macmetry_core::series::{to_csv, to_json};
 use macmetry_core::traffic::speeds;
@@ -13,6 +14,7 @@ use macmetry_core::{AppSpeed, Connection, Diagnosis, Forecast, Happening, Networ
 use macmetry_core::{Drain, HeatColumn, KeepingAwake, Metric, Series, Snapshot, SystemInfo, Unit};
 use macmetry_store::{AppAt, AppMeasure, NetworkUsage, PeriodStats};
 use macmetry_store::{AppEnergy, AppGrowth, AppPoint, AppTotal, BatteryDay, DayBytes, DayEnergy, diagnose_now};
+use macmetry_sys::accessories;
 use macmetry_sys::awake;
 use macmetry_sys::connection;
 use macmetry_sys::reports;
@@ -467,6 +469,12 @@ pub async fn network_usage(state: State<'_, AppState>) -> Result<NetworkUsage, S
 #[tauri::command]
 pub async fn network_link() -> Result<NetworkLink, String> {
     connection::read().map_err(|e| e.to_string())
+}
+
+/// What is plugged in and how full the accessories' batteries are.
+#[tauri::command]
+pub async fn peripherals(state: State<'_, AppState>) -> Result<Peripherals, String> {
+    Ok(accessories::peripherals(&mut state.shared.usb.lock()))
 }
 
 #[tauri::command]

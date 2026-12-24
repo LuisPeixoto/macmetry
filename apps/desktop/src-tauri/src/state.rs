@@ -9,6 +9,7 @@ use macmetry_core::{CoreHeat, Metric, ProcessSample, Ring, Snapshot, SystemInfo}
 use macmetry_store::Store;
 use macmetry_sys::net_apps::{NetMonitor, TrafficMeter};
 use macmetry_sys::sampler::{Capabilities, Sampler};
+use macmetry_sys::usb;
 use parking_lot::{Mutex, RwLock};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -80,6 +81,7 @@ pub struct Shared {
     /// The network screen's own meter, so what it shows does not disturb what is recorded.
     pub net_meter: Mutex<Option<TrafficMeter>>,
     pub prober: Mutex<Prober>,
+    pub usb: Mutex<usb::Reader>,
     pub stop: AtomicBool,
     /// Set while a screen that lists every process is open.
     pub all_processes: AtomicBool,
@@ -119,6 +121,7 @@ impl AppState {
             net: Mutex::new(NetWatch::default()),
             net_meter: Mutex::new(None),
             prober: Mutex::new(Prober::default()),
+            usb: Mutex::default(),
             stop: AtomicBool::new(false),
             all_processes: AtomicBool::new(false),
         });

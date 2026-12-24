@@ -6,8 +6,9 @@
 use crate::command;
 use crate::error::Result;
 use crate::iokit;
+use crate::usb;
 use crate::value::Value;
-use macmetry_core::peripherals::{Accessory, ThunderboltDevice, device_name};
+use macmetry_core::peripherals::{Accessory, Peripherals, ThunderboltDevice, device_name};
 use serde_json::Value as Json;
 use std::time::Duration;
 
@@ -80,6 +81,11 @@ fn thunderbolt_from(properties: &Value) -> Option<ThunderboltDevice> {
     properties.get("Depth")?.as_i64().filter(|&d| d > 0)?;
     let text = |key: &str| properties.get(key).and_then(Value::as_str).map(device_name).filter(|s| !s.is_empty());
     Some(ThunderboltDevice { name: text("Device Model Name")?, vendor: text("Device Vendor Name") })
+}
+
+/// Everything at once. A source that cannot be read is left empty.
+pub fn peripherals(usb: &mut usb::Reader) -> Peripherals {
+    Peripherals::new(usb.devices().unwrap_or_default(), thunderbolt().unwrap_or_default(), batteries())
 }
 
 /// The Thunderbolt devices plugged in.

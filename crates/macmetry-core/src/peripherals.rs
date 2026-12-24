@@ -39,6 +39,42 @@ impl Accessory {
     }
 }
 
+/// One device held back, as a screen or a tool says it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Slow {
+    pub name: String,
+    pub speed_mbps: f64,
+    pub supports_mbps: f64,
+    /// The hub that is too slow for it, when one is.
+    pub hub: Option<String>,
+}
+
+/// Everything plugged in or paired that macOS says something about.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct Peripherals {
+    pub usb: Vec<UsbDevice>,
+    pub thunderbolt: Vec<ThunderboltDevice>,
+    pub accessories: Vec<Accessory>,
+    pub slow: Vec<Slow>,
+}
+
+impl Peripherals {
+    pub fn new(usb: Vec<UsbDevice>, thunderbolt: Vec<ThunderboltDevice>, accessories: Vec<Accessory>) -> Self {
+        let slow = slow_ports(&usb)
+            .into_iter()
+            .filter_map(|s| {
+                Some(Slow {
+                    name: s.device.name.clone(),
+                    speed_mbps: s.device.speed_mbps?,
+                    supports_mbps: s.device.supports_mbps?,
+                    hub: s.hub.map(|h| h.name.clone()),
+                })
+            })
+            .collect();
+        Self { usb, thunderbolt, accessories, slow }
+    }
+}
+
 /// A device running slower than it can.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SlowPort<'a> {
