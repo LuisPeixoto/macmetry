@@ -2,12 +2,11 @@
 
 use crate::menu_image::{self, Segment};
 use crate::settings::MENU_ITEMS;
-use crate::state::Shared;
+use crate::state::AppState;
 use crate::window::{apply_glass, show_main};
 use objc2::MainThreadMarker;
 use objc2_app_kit::NSAccessibility;
 use objc2_foundation::NSString;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::image::Image;
@@ -85,7 +84,7 @@ fn apply(app: &AppHandle, old: &Bar, new: &Bar) {
     for (item, _) in &old.split {
         drop(app.remove_tray_by_id(&split_id(item)));
     }
-    let language = app.state::<Arc<Shared>>().settings.read().language.clone();
+    let language = app.state::<AppState>().shared.settings.read().language.clone();
     // macOS puts each new item to the left of the ones before it.
     for (item, readings) in new.split.iter().rev() {
         match build_item(app, item, &new.order, &language) {
