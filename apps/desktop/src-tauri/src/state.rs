@@ -43,6 +43,11 @@ pub struct NetWatch {
 }
 
 impl NetWatch {
+    /// The monitor if it is running. Asking through this never starts one that was stopped.
+    pub fn current(&self) -> Option<Arc<NetMonitor>> {
+        self.monitor.clone()
+    }
+
     /// The monitor, started when it is not running yet.
     pub fn start(&mut self) -> Option<Arc<NetMonitor>> {
         if self.monitor.is_none() && !self.unavailable {
