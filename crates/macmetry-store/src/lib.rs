@@ -24,6 +24,7 @@ mod drives;
 mod energy;
 mod error;
 mod events;
+mod forecast;
 mod normal;
 mod paths;
 mod timeline;
