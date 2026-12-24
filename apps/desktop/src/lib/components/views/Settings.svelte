@@ -61,7 +61,7 @@
   <div class="stack">
     {#if error}<p class="msg">{error}</p>{/if}
 
-    <Card title={t("settings.appearance")} icon="settings">
+    <Card title={t("settings.general")} icon="settings">
       <SettingRow label={t("settings.language")} description={t("settings.language_text")}>
         <Select label={t("settings.language")} value={s.language} onchange={(v) => set({ language: v })}
           options={[{ value: "system", label: t("settings.system") }, { value: "en", label: "English" }, { value: "pt-BR", label: "Português (Brasil)" }]} />
@@ -70,13 +70,13 @@
         <Segmented label={t("settings.theme")} value={s.theme} onchange={(v) => set({ theme: v })}
           options={[{ value: "system", label: t("settings.system") }, { value: "dark", label: t("settings.dark") }, { value: "light", label: t("settings.light") }]} />
       </SettingRow>
-    </Card>
-
-    <Card title={t("settings.sampling")} icon="history">
       <SettingRow label={t("settings.interval")} description={t("settings.interval_text")}>
         <Segmented label={t("settings.interval")} value={String(s.interval_ms)} onchange={(v) => set({ interval_ms: Number(v) })}
           options={[500, 1000, 2000, 5000].map((ms) => ({ value: String(ms), label: `${ms / 1000} s` }))} />
       </SettingRow>
+    </Card>
+
+    <Card title={t("settings.history")} icon="history">
       <SettingRow label={t("settings.record")} description={t("settings.record_text")}>
         <Toggle label={t("settings.record")} checked={s.record_history} onchange={(v) => set({ record_history: v })} />
       </SettingRow>
@@ -84,19 +84,38 @@
         <Button disabled={appsForgotten} onclick={forgetApps}>{appsForgotten ? t("settings.forgotten") : t("settings.forget_apps")}</Button>
         <Toggle label={t("settings.record_apps")} checked={s.record_apps} disabled={!s.record_history} onchange={(v) => set({ record_apps: v })} />
       </SettingRow>
-    </Card>
-
-    <Card title={t("nav.network")} icon="network">
-      <SettingRow label={t("settings.probe")} description={t("settings.probe_text")}>
-        <Toggle label={t("settings.probe")} checked={s.network_probe} onchange={(v) => set({ network_probe: v })} />
-      </SettingRow>
-    </Card>
-
-    <Card title={t("settings.disk")} icon="disk">
       <SettingRow label={t("settings.remember")} description={t("settings.remember_text")}>
         <Button disabled={forgotten} onclick={forget}>{forgotten ? t("settings.forgotten") : t("settings.forget")}</Button>
         <Toggle label={t("settings.remember")} checked={s.remember_scans} onchange={(v) => set({ remember_scans: v })} />
       </SettingRow>
+      <SettingRow label={t("settings.folder")} description={t("settings.folder_text")}>
+        <code>{live.info?.data_dir ?? ""}</code>
+      </SettingRow>
+      <SettingRow label={t("settings.history_size")} description={stats ? t("settings.history_rows", { n: fmt.num(stats.raw_rows + stats.minute_rows) }) : undefined}>
+        <b class="num">{stats ? fmt.disk(stats.file_bytes) : "–"}</b>
+      </SettingRow>
+      <SettingRow label={t("settings.delete_history")} description={t("settings.delete_history_text")}>
+        <Button kind="danger" onclick={wipe}><Icon name="trash" size={14} />{confirming ? t("settings.confirm_delete") : t("settings.delete")}</Button>
+        {#if confirming}<Button onclick={() => (confirming = false)}>{t("alerts.cancel")}</Button>{/if}
+      </SettingRow>
+    </Card>
+
+    <!-- Everything that can use the network, together. All of it starts off. -->
+    <Card title={t("settings.network_privacy")} icon="network">
+      <SettingRow label={t("settings.probe")} description={t("settings.probe_text")}>
+        <Toggle label={t("settings.probe")} checked={s.network_probe} onchange={(v) => set({ network_probe: v })} />
+      </SettingRow>
+      <SettingRow label={t("fleet.turn_on")} description={t("fleet.turn_on_text")}>
+        <Toggle label={t("fleet.turn_on")} checked={s.fleet_enabled} onchange={(v) => set({ fleet_enabled: v })} />
+      </SettingRow>
+      <SettingRow label={t("export.prometheus")} description={t("export.prometheus_text")}>
+        <Toggle label={t("export.prometheus")} checked={s.prometheus_enabled} onchange={(v) => set({ prometheus_enabled: v })} />
+      </SettingRow>
+      <SettingRow label={t("export.otlp")} description={t("export.otlp_text")}>
+        <span class="muted">{t(s.otlp_enabled ? "startup.on" : "startup.off")}</span>
+        <Button onclick={() => nav.go("fleet")}>{t("nav.fleet")}</Button>
+      </SettingRow>
+      <SettingRow label={t("settings.accounts")}><b>{t("settings.none")}</b></SettingRow>
     </Card>
 
     <Card title={t("settings.energy")} icon="battery">
@@ -123,17 +142,11 @@
       </SettingRow>
     </Card>
 
-    <Card title={t("settings.data")} icon="disk">
-      <SettingRow label={t("settings.folder")} description={t("settings.folder_text")}>
-        <code>{live.info?.data_dir ?? ""}</code>
-      </SettingRow>
-      <SettingRow label={t("settings.history_size")} description={stats ? t("settings.history_rows", { n: fmt.num(stats.raw_rows + stats.minute_rows) }) : undefined}>
-        <b class="num">{stats ? fmt.disk(stats.file_bytes) : "–"}</b>
-      </SettingRow>
-      <SettingRow label={t("settings.delete_history")} description={t("settings.delete_history_text")}>
-        <Button kind="danger" onclick={wipe}><Icon name="trash" size={14} />{confirming ? t("settings.confirm_delete") : t("settings.delete")}</Button>
-        {#if confirming}<Button onclick={() => (confirming = false)}>{t("alerts.cancel")}</Button>{/if}
-      </SettingRow>
+    <!-- What holds for the MCP server however it is started; there is nothing to switch here. -->
+    <Card title={t("settings.assistants")} icon="info">
+      <SettingRow label={t("settings.mcp_tools")}><b>{t("settings.mcp_read_only")}</b></SettingRow>
+      <SettingRow label={t("settings.mcp_paths")} description={t("settings.mcp_paths_text")}><b>{t("settings.mcp_not_sent")}</b></SettingRow>
+      <SettingRow label={t("settings.mcp_addresses")}><b>{t("settings.mcp_never_sent")}</b></SettingRow>
     </Card>
 
     <Card title={t("settings.about")} icon="info">
