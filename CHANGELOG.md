@@ -5,6 +5,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Network and peripherals.
+
+### Added
+
+- **Network by app**: what each app moves now, today and this month, and its open connections.
+- **The connection**: link speed, router, DNS servers, VPN, and on Wi-Fi the signal, noise, channel and rate.
+- **Latency** to your router and DNS server, off until you turn it on in Settings.
+- **Peripherals** view: USB and Thunderbolt devices, a warning when a USB device runs slower than it says it can, and
+  the batteries of accessories.
+- **Command line** `network` and `devices`; **MCP** tools `network_usage` and `devices`, without addresses.
+
+### Changed
+
+- The history keeps each app's network bytes by day for 62 days, while the app memory is on.
+- macmetry can now send something over the network, only the latency probe and only when you turn it on.
+
 ## [0.6.0] - 2026-12-24
 
 Why is my Mac slow?

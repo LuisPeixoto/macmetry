@@ -108,7 +108,7 @@ Design:
 - **Comparing two time ranges**, such as before and after an update.
 - **Forecasts**, such as when the disk will be full, and a **health report** of the Mac as HTML or PDF.
 
-## Phase 7: Network and peripherals (v0.7)
+## ✅ Phase 7: Network and peripherals (v0.7)
 
 Design:
 [Network](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM#artboard-Rede) ·
@@ -119,6 +119,8 @@ Design:
   latency and DNS probes the user turns on.
 - **Peripherals**: battery of Bluetooth devices, and USB and Thunderbolt devices with the speed they really
   connected at.
+
+Not confirmed on hardware, and carried forward: Wi-Fi quality, an active VPN, Thunderbolt and Bluetooth batteries.
 
 ## Phase 8: At a glance (v0.8)
 
@@ -137,7 +139,7 @@ Design:
 [Settings](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM#artboard-Ajustes)
 
 - **Uninstaller and startup items**, on the same safe removal as the disk map.
-- **Several Macs in one panel**, over the local network and off by default. macmetry makes no network connections today,
+- **Several Macs in one panel**, over the local network and off by default. macmetry makes no network connections today beyond the latency probe you can turn on,
   so the privacy promise is reviewed first.
 - **Export to Prometheus and OpenTelemetry** for people who monitor a fleet of Macs.
 

@@ -41,6 +41,8 @@ itself and checked in CI so it cannot go stale.
 | `energy_usage` | How much energy did it use, and what did it cost? |
 | `keeping_awake` | What is stopping the Mac from sleeping? |
 | `drive_health` | Are the drives healthy? (no serial numbers) |
+| `network_usage` | Which app is using the network, now, today and this month? |
+| `devices` | What is plugged in, and is anything on a slow port? |
 | `diagnose` | Why is my Mac slow? |
 | `timeline` | What happened to my Mac this week? |
 | `history_query` | What happened over the last hour or day? |
@@ -66,6 +68,8 @@ They only read. None removes anything, writes anything or asks for a password.
 
 - **File and folder paths**, unless you start the server with `--allow-disk-paths`.
 - **Network addresses** of your interfaces are removed from every snapshot. Speeds and totals are kept.
+- **Your router, DNS servers, VPN name and what apps connect to** are never sent. `network_usage` gives names, bytes and
+  the quality of the connection.
 - **The reason a program gave to keep the Mac awake**, which can name a document or a site.
 - The server **never writes** to the history; it opens it read-only.
 - Process names and users are included, because they are what explains a slow Mac. If that matters to you, ask for

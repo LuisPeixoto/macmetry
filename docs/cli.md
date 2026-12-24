@@ -17,6 +17,8 @@ macmetry <command> [options]
 | `battery` | Charge, health, capacity, cycles, cells and power |
 | `energy` | kWh per day and its cost, from the history |
 | `awake` | What keeps the Mac or its display awake |
+| `network` | The [connection](network.md); `--apps` adds what each app moves |
+| `devices` | [USB and Thunderbolt devices](peripherals.md), slow ports and accessory batteries |
 | `why` | Why the Mac may be slow now, with the evidence |
 | `events` | What happened: restarts, sleeps, heat, alerts, crashes, spikes |
 | `compare` | The last days beside the ones before |

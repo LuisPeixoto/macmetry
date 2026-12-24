@@ -47,5 +47,7 @@ save it. A measurement with no value at a time is an empty cell. See [Command li
 and the MCP server open it **read-only**, so they can never change it. **Settings > Delete the history** removes
 everything.
 
+What each app received and sent over the network is kept by day for 62 days, with the app's name.
+
 The history holds numbers, timestamps and, unless turned off, the names of apps. It never holds paths, users, network
 addresses or the reason a program gave to keep the Mac awake.

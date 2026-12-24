@@ -41,11 +41,15 @@ a command line and an MCP server.
   says what you can do ([guide](docs/diagnosis.md)).
 - **A timeline** of restarts, sleep, heat, crashes, alerts and processor spikes, with two periods side by side
   ([guide](docs/timeline.md)).
+- **[Network](docs/network.md) by app**: what each one moves now, today and this month, its open connections, and how
+  good your connection is.
+- **[Peripherals](docs/peripherals.md)**: USB devices running slower than they could, and accessory batteries.
 - **Alerts** that say who is behind them: a disk filling up or predicted to fail, a sensor too hot, memory pressure.
   They can run a Shortcut, if you choose one.
 - **A command line** (`macmetry snapshot`, `watch`, `top`, `history`, `export`...) and an **MCP server** so an AI
   assistant can answer "why is my Mac slow?" from real readings. Every MCP tool only reads.
-- **Private.** Everything stays on your Mac. No network connections, no accounts, no tracking.
+- **Private.** Everything stays on your Mac. No accounts, no tracking and no network connections, except a latency
+  probe to your own router and DNS server that stays off until you turn it on.
 - **English and Brazilian Portuguese**, light by default, dark if you choose.
 
 ## Screenshots
@@ -70,6 +74,10 @@ The disk view (also demo data):
 
 | | |
 |---|---|
+| ![Network](docs/images/demo-network.png) <br> **Network**, by app | ![Peripherals](docs/images/demo-peripherals.png) <br> **Peripherals**, and what runs slow |
+
+| | |
+|---|---|
 | ![Overview](docs/images/demo-overview.png) <br> **Overview**, with the range of each reading | ![App page](docs/images/demo-app.png) <br> **App page**, one app over time |
 | ![Energy and battery](docs/images/demo-energy.png) <br> **Energy and battery**, kWh, cost and what keeps the Mac awake | |
 | ![Why is my Mac slow?](docs/images/demo-diagnosis.png) <br> **Why is it slow?**, with the evidence | ![Timeline](docs/images/demo-timeline.png) <br> **Timeline**, and two periods side by side |
@@ -88,6 +96,8 @@ macmetry info                                  # what Mac is this
 macmetry snapshot                              # everything, once
 macmetry watch                                 # a live view in the terminal
 macmetry top --sort memory --limit 10          # the busiest processes
+macmetry network --apps                        # the connection, and who is using it
+macmetry devices                               # USB and Thunderbolt, and what is on a slow port
 macmetry history --metric cpu.total --since 6h # a chart from the recorded history
 macmetry export --metric cpu.total --metric temp.max --from -6h -o heat.csv
 macmetry mcp                                   # an MCP server for an AI assistant
@@ -116,6 +126,8 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 | [Getting started](docs/getting-started.md) | Install, first run, build from source |
 | [Why is my Mac slow?](docs/diagnosis.md) | The diagnosis, what is usual, forecasts and the health report |
 | [Timeline](docs/timeline.md) | What happened, and comparing periods |
+| [Network](docs/network.md) | The connection, use by app and the optional latency probe |
+| [Peripherals](docs/peripherals.md) | Devices, slow ports and accessory batteries |
 | [Metrics](docs/metrics.md) | What every number means |
 | [Energy and battery](docs/energy.md) | kWh, cost, battery history and what keeps the Mac awake |
 | [Processes](docs/processes.md), [the app page](docs/apps.md) | Columns, grouping, quitting and one app over time |
