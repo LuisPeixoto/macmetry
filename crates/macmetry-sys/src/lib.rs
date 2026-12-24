@@ -41,6 +41,8 @@ pub mod mach;
 #[cfg(target_os = "macos")]
 pub mod memory;
 #[cfg(target_os = "macos")]
+pub mod net_apps;
+#[cfg(target_os = "macos")]
 pub mod network;
 #[cfg(target_os = "macos")]
 pub mod open_files;

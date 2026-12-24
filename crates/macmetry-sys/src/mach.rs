@@ -13,6 +13,13 @@ unsafe extern "C" {
     static mach_task_self_: u32;
     fn mach_host_self() -> u32;
     fn mach_timebase_info(info: *mut TimebaseInfo) -> i32;
+    fn mach_absolute_time() -> u64;
+}
+
+/// The mach clock, which stops while the Mac sleeps.
+pub fn now() -> u64 {
+    // SAFETY: the call has no preconditions.
+    unsafe { mach_absolute_time() }
 }
 
 /// This process's task port.

@@ -21,6 +21,7 @@ macmetry-mcp = { path = "crates/macmetry-mcp" }
 macmetry-disk = { path = "crates/macmetry-disk" }
 
 anyhow = "1"
+block2 = "0.6"
 clap = { version = "4", features = ["derive", "env"] }
 dirs = "6"
 libc = "0.2"

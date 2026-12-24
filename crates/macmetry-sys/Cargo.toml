@@ -10,6 +10,7 @@ rust-version.workspace = true
 
 [dependencies]
 macmetry-core.workspace = true
+block2.workspace = true
 libc.workspace = true
 parking_lot.workspace = true
 plist.workspace = true
