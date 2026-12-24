@@ -15,10 +15,10 @@ export default defineConfig({
     hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
     watch: { ignored: ["**/src-tauri/**"] },
   },
-  // Two pages: the main window and the menu bar popover.
+  // One page for each kind of window.
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 1500,
-    rollupOptions: { input: { main: resolve(__dirname, "index.html"), popover: resolve(__dirname, "popover.html") } },
+    rollupOptions: { input: { main: resolve(__dirname, "index.html"), popover: resolve(__dirname, "popover.html"), widgets: resolve(__dirname, "widgets.html") } },
   },
 });
