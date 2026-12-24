@@ -35,6 +35,19 @@ pub struct Connection {
     pub port: u16,
 }
 
+/// How good the Wi-Fi connection is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct Wifi {
+    /// Signal strength; closer to zero is stronger.
+    pub rssi_dbm: i32,
+    pub noise_dbm: Option<i32>,
+    pub channel: Option<u32>,
+    pub band_ghz: Option<f64>,
+    pub width_mhz: Option<u32>,
+    /// The rate the radio is sending at.
+    pub rate_mbps: Option<f64>,
+}
+
 /// How this Mac reaches the network now. It names the router and the DNS servers, so it stays on this Mac.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct NetworkLink {
@@ -47,6 +60,8 @@ pub struct NetworkLink {
     pub dns: Vec<String>,
     /// The tunnels a VPN is using. The ones macOS keeps for itself are not VPNs.
     pub vpn: Vec<String>,
+    /// Only while joined to a Wi-Fi network.
+    pub wifi: Option<Wifi>,
 }
 
 /// What each app moved between two readings of its totals. An app whose totals went back (the monitor was restarted)
