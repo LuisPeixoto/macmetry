@@ -23,5 +23,5 @@ the menu of the menu bar item. Drag it anywhere; turn on **Keep in front** to ha
 
 ## Cost
 
-A widget or compact window on screen receives the totals every reading but does not make macmetry read processes.
-Each is a web view, which takes some memory while it is open.
+Widgets are updated every 5 seconds and the compact window every 2, and neither makes macmetry read processes. On
+an 8-core Intel Mac Pro each added about half a percent of one core and 45 MB of memory while on screen.
