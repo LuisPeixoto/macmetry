@@ -312,6 +312,18 @@ pub fn leftovers(app: &InstalledApp, installed: &[InstalledApp], home: &Path, sy
     found
 }
 
+/// The paths to hand to a removal plan for this app: the bundle and the chosen leftovers, and which of them the
+/// rules must be told to allow. Refuses an app that is kept, and any path that is not one of its removable leftovers.
+pub fn removal(app: &InstalledApp, found: &[Leftover], chosen: &[String]) -> Result<(Vec<String>, Vec<PathBuf>), Keep> {
+    if let Some(keep) = app.keep {
+        return Err(keep);
+    }
+    let granted: Vec<&Leftover> = found.iter().filter(|l| l.removable && chosen.contains(&l.path)).collect();
+    let mut paths = vec![app.path.clone()];
+    paths.extend(granted.iter().map(|l| l.path.clone()));
+    Ok((paths, granted.iter().map(|l| PathBuf::from(&l.path)).collect()))
+}
+
 /// Where apps are installed for one person.
 pub fn app_folders(home: &Path) -> Vec<PathBuf> {
     vec![PathBuf::from("/Applications"), home.join("Applications")]
@@ -408,6 +420,51 @@ mod tests {
         assert!(!by("Application Support/Player").suggested(), "found by name");
         assert!(!by("TEAM.com.example.player").suggested(), "made to be shared");
         assert!(!by("LaunchDaemons/com.example.player.plist").removable);
+    }
+
+    #[test]
+    fn a_plan_takes_the_chosen_leftovers_and_nothing_else_from_the_library() {
+        use crate::remove::{Mode, Refusal, Remover, Rules};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (apps, home) = (root.join("apps"), root.join("home"));
+        bundle(&apps, "Player", "com.example.player");
+        let l = home.join("Library");
+        touch(l.join("Preferences/com.example.player.plist"));
+        touch(l.join("Preferences/com.example.other.plist"));
+        touch(l.join("Application Support/Player/save"));
+        let installed = list_apps(std::slice::from_ref(&apps));
+        let found = leftovers(&installed[0], &installed, &home, &root.join("system"));
+        let mine = l.join("Preferences/com.example.player.plist").display().to_string();
+        let other = l.join("Preferences/com.example.other.plist").display().to_string();
+        let (paths, granted) = removal(&installed[0], &found, &[mine.clone(), other.clone()]).unwrap();
+        assert_eq!(paths, [installed[0].path.clone(), mine.clone()], "another app's file cannot be slipped in");
+
+        let mut rules = Rules::for_home(&home, &home.join(".data"));
+        // The temporary folder is under /private, which is sealed on a real Mac.
+        rules.sealed.retain(|p| p.starts_with(&home));
+        rules.exact.retain(|p| p.starts_with(&home));
+        let mut remover = Remover::new(rules);
+        assert_eq!(remover.plan(&paths).unwrap().refused, [(mine.clone(), Refusal::Protected)], "no grant, no removal");
+        let plan = remover.plan_trash(&paths, granted.clone()).unwrap();
+        assert!(plan.refused.is_empty() && plan.items.len() == 2, "{plan:?}");
+        assert!(remover.execute(&plan.token, Mode::Permanent).is_err(), "only to the Trash");
+        assert!(Path::new(&mine).exists() && Path::new(&installed[0].path).exists());
+        // The grant is for one item: not the file beside it, nor the folder that holds it.
+        let beside = remover.plan_trash(&[other], granted.clone()).unwrap();
+        assert!(beside.items.is_empty(), "{beside:?}");
+        let above = remover.plan_trash(&[l.join("Preferences").display().to_string()], granted).unwrap();
+        assert!(above.items.is_empty(), "{above:?}");
+    }
+
+    #[test]
+    fn apple_apps_and_macmetry_are_not_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        bundle(dir.path(), "Notes", "com.apple.Notes");
+        bundle(dir.path(), "macmetry", OWN_ID);
+        for app in list_apps(&[dir.path().to_path_buf()]) {
+            assert!(removal(&app, &[], &[]).is_err(), "{}", app.name);
+        }
     }
 
     #[test]
