@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaPath, bandPath, byteTicks, extent, lastValue, linePath, loadLevel, nearestIndex, niceStep, niceTicks, yRange, lonePoints } from "./chart.ts";
+import { areaPath, bandPath, byteTicks, extent, lastValue, linePath, loadLevel, nearestIndex, niceStep, niceTicks, yRange, lonePoints, tickIndexes } from "./chart.ts";
 
 test("ticks fall on round numbers and cover the data", () => {
   assert.deepEqual(niceTicks(0, 100, 4), [0, 25, 50, 75, 100], "0..100 in quarters");
@@ -102,4 +102,13 @@ test("a value with nothing beside it is found, so it can be drawn as a dot", () 
   assert.deepEqual(lonePoints([1, 2, null, 3, null, null, 4]), [3, 6]);
   assert.deepEqual(lonePoints([1, 2, 3]), []);
   assert.deepEqual(lonePoints([null, null]), []);
+});
+
+test("a short history never labels the same point twice", () => {
+  for (let n = 0; n <= 12; n++) {
+    const found = tickIndexes(n, 6);
+    assert.equal(new Set(found).size, found.length, `${n} points`);
+    assert.equal(found.length, Math.min(n, 6));
+  }
+  assert.deepEqual(tickIndexes(101, 3), [0, 50, 100]);
 });

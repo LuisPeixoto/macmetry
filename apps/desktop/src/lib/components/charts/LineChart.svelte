@@ -1,7 +1,7 @@
 <script lang="ts">
   // The main time chart: thin lines, recessive grid, a crosshair with a tooltip, a legend when there are two or more
   // series, and a table view for anyone who prefers numbers. Missing values break the line; they are never drawn as 0.
-  import { areaPath, bandPath, byteTicks, extent, lastValue, linePath, lonePoints, nearestIndex, niceTicks, yRange, type Value } from "../../chart.ts";
+  import { areaPath, bandPath, byteTicks, extent, lastValue, linePath, lonePoints, nearestIndex, niceTicks, tickIndexes, yRange, type Value } from "../../chart.ts";
   import { fmt } from "../../stores/fmt.svelte.ts";
   import { t } from "../../stores/i18n.svelte.ts";
   import type { Unit } from "../../types.ts";
@@ -45,11 +45,7 @@
   const paths = $derived(series.map((s) => ({ s, line: linePath(s.values, x, y), lone: lonePoints(s.values), area: fill ? areaPath(s.values, x, y, M.t + innerH) : "", band: s.band ? bandPath(s.band.min, s.band.max, x, y) : "" })));
   const showSeconds = $derived(resolutionMs < 60_000);
   const longRange = $derived(n > 1 && times[n - 1] - times[0] > 20 * 3600_000);
-  const xTicks = $derived.by(() => {
-    if (n < 2) return n ? [0] : [];
-    const count = Math.max(2, Math.min(6, Math.floor(innerW / 110)));
-    return Array.from({ length: count }, (_, k) => Math.round((k / (count - 1)) * (n - 1)));
-  });
+  const xTicks = $derived(tickIndexes(n, Math.max(2, Math.min(6, Math.floor(innerW / 110)))));
   const stamp = (ms: number) => (ownStamp ? ownStamp(ms) : longRange ? fmt.dateTime(ms) : fmt.clock(ms, showSeconds));
   const fmtValue = (v: Value) => (format && v !== null ? format(v) : fmt.value(unit, v));
 

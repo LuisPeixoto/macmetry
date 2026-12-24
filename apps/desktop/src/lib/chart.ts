@@ -128,3 +128,10 @@ export function bandPath(min: Value[], max: Value[], x: (i: number) => number, y
   }
   return d;
 }
+
+/** Which of `n` points get a time label, spread evenly: at most `wanted`, and never the same point twice. */
+export function tickIndexes(n: number, wanted: number): number[] {
+  const count = Math.min(n, wanted);
+  if (count < 2) return n ? [0] : [];
+  return Array.from({ length: count }, (_, k) => Math.round((k / (count - 1)) * (n - 1)));
+}
