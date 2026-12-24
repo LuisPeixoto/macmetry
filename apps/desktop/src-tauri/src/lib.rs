@@ -6,6 +6,7 @@ mod commands;
 mod compact;
 mod disk;
 mod engine;
+mod fleet;
 mod graphics;
 mod health;
 mod icons;
@@ -44,6 +45,7 @@ pub fn run() {
         .manage(state)
         .manage(disk::DiskState::new())
         .manage(apps::AppsState::new())
+        .manage(fleet::FleetState::default())
         .manage(icons::IconCache::default())
         .manage(signatures::SignatureCache::default())
         .manage(quit::QuitState::default())
@@ -101,6 +103,12 @@ pub fn run() {
             graphics::gpu_processes,
             graphics::connected_displays,
             apps::apps_installed,
+            fleet::fleet_status,
+            fleet::fleet_pair_open,
+            fleet::fleet_pair_with,
+            fleet::fleet_pair_decide,
+            fleet::fleet_pair_close,
+            fleet::fleet_unpair,
             startup::startup_list,
             startup::startup_set,
             startup::startup_open_settings,

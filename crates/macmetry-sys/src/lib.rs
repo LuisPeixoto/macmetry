@@ -16,6 +16,7 @@ pub mod accessories;
 pub mod awake;
 #[cfg(target_os = "macos")]
 pub mod battery;
+pub mod bonjour;
 #[cfg(target_os = "macos")]
 pub mod cf;
 #[cfg(target_os = "macos")]

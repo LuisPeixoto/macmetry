@@ -16,6 +16,8 @@ export function defaultSettings(): Settings {
     widgets_enabled: false,
     widgets: ["cpu", "memory", "battery", "disk", "temp", "network"],
     compact_on_top: false,
+    fleet_enabled: false,
+    fleet_name: "",
     hide_dock_icon: false,
     keep_running: true,
     notifications: true,
