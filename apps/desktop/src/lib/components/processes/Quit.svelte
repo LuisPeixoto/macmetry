@@ -1,5 +1,6 @@
 <script lang="ts">
   // Quitting what is selected: ask first, and only offer to force what did not leave.
+  import { onMount } from "svelte";
   import { getBackend } from "../../api.ts";
   import { t } from "../../stores/i18n.svelte.ts";
   import { live } from "../../stores/live.svelte.ts";
@@ -7,7 +8,13 @@
   import Dialog from "../disk/Dialog.svelte";
   import Button from "../ui/Button.svelte";
 
-  let { pids, name, app }: { pids: number[]; name: string; app: boolean } = $props();
+  let { pids, name, app, auto = false, onanswer }: {
+    pids: number[]; name: string; app: boolean;
+    /** Open the question at once, for a request made elsewhere. */
+    auto?: boolean;
+    /** The question was closed, with a yes or a no. */
+    onanswer?: (confirmed: boolean) => void;
+  } = $props();
 
   /** How long an app has to leave before forcing is offered. */
   const PATIENCE_MS = 5000;
@@ -25,10 +32,18 @@
     catch (e) { error = String(e); }
   }
 
+  onMount(() => { if (auto) void prepare(false); });
+
+  function cancel() {
+    plan = null;
+    onanswer?.(false);
+  }
+
   async function confirm() {
     const chosen = plan;
     plan = null;
     if (!chosen) return;
+    onanswer?.(true);
     try {
       const sent = await (await getBackend()).quitExecute(chosen.token);
       error = sent.filter((s) => s.error).map((s) => `${s.name}: ${s.error}`).join(" · ");
@@ -55,7 +70,7 @@
 </div>
 
 {#if plan}
-  <Dialog title={t(plan.force ? "quit.force_title" : "quit.title", { name })} danger={plan.force} onclose={() => (plan = null)}>
+  <Dialog title={t(plan.force ? "quit.force_title" : "quit.title", { name })} danger={plan.force} onclose={cancel}>
     {#if plan.targets.length}
       <p>{t(plan.force ? "quit.force_text" : "quit.text")}</p>
       <ul>{#each plan.targets as target (target.pid)}<li>{target.name} <span class="muted">PID {target.pid}</span></li>{/each}</ul>
@@ -64,7 +79,7 @@
       <p class="muted">{t(`quit.refused.${reason}`, { n: plan.refused.filter((r) => r.reason === reason).length })}</p>
     {/each}
     <div class="buttons">
-      <Button onclick={() => (plan = null)}>{t("quit.cancel")}</Button>
+      <Button onclick={cancel}>{t("quit.cancel")}</Button>
       {#if plan.targets.length}
         <Button kind={plan.force ? "danger" : "primary"} onclick={confirm}>{t(plan.force ? "quit.force_confirm" : "quit.confirm")}</Button>
       {/if}

@@ -164,9 +164,11 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
             let seen =
                 audience(windows.iter().filter(|(_, w)| w.is_visible().unwrap_or(false)).map(|(l, _)| l.as_str()));
             // Processes cost the most to read, so they are read every other tick, and only when someone can see them.
+            // The popover sums what each app uses, which the busiest processes alone would understate.
+            let popover_open = windows.get("popover").is_some_and(|w| w.is_visible().unwrap_or(false));
             let mut snapshot = sampler.sample(SampleOptions {
                 processes: seen.processes && tick.is_multiple_of(2),
-                all_processes: shared.all_processes.load(Ordering::Relaxed),
+                all_processes: popover_open || shared.all_processes.load(Ordering::Relaxed),
                 ..Default::default()
             });
             tick += 1;

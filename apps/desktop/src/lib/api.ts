@@ -85,6 +85,12 @@ export interface Backend {
   onWidgetsUnlocked(callback: (unlocked: boolean) => void): Promise<() => void>;
   /** The settings were saved, by this window or another. */
   onSettings(callback: (settings: Settings) => void): Promise<() => void>;
+  /** Asks in the main window whether to quit an app. `false` when a question is already open there. */
+  quitAsk(name: string): Promise<boolean>;
+  /** The app still waiting for an answer. */
+  quitAsked(): Promise<string | null>;
+  quitAnswered(): Promise<void>;
+  onQuitAsked(callback: () => void): Promise<() => void>;
   compactOpen(): Promise<void>;
   compactClose(): Promise<void>;
   onSnapshot(callback: (snapshot: Snapshot) => void): Promise<() => void>;
@@ -148,6 +154,10 @@ async function tauriBackend(): Promise<Backend> {
     widgetsMove: (unlocked) => invoke("widgets_move", { unlocked }),
     widgetsUnlocked: () => invoke("widgets_unlocked"),
     onWidgetsUnlocked: (cb) => listen<boolean>("widgets-unlocked", (e) => cb(e.payload)),
+    quitAsk: (name) => invoke("quit_ask", { name }),
+    quitAsked: () => invoke("quit_asked"),
+    quitAnswered: () => invoke("quit_answered"),
+    onQuitAsked: (cb) => listen("quit-asked", () => cb()),
     compactOpen: () => invoke("compact_open"),
     compactClose: () => invoke("compact_close"),
     onSettings: (cb) => listen<Settings>("settings", (e) => cb(e.payload)),

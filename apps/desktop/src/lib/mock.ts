@@ -409,6 +409,17 @@ export class MockBackend {
   async widgetsUnlocked() { return this.unlocked; }
   async onWidgetsUnlocked(cb: (unlocked: boolean) => void) { this.unlockListeners.add(cb); return () => { this.unlockListeners.delete(cb); }; }
   async onSettings() { return () => {}; }
+  private asked: string | null = null;
+  private askListeners = new Set<() => void>();
+  async quitAsk(name: string) {
+    if (this.asked) return false;
+    this.asked = name;
+    this.askListeners.forEach((f) => f());
+    return true;
+  }
+  async quitAsked() { return this.asked; }
+  async quitAnswered() { this.asked = null; }
+  async onQuitAsked(cb: () => void) { this.askListeners.add(cb); return () => { this.askListeners.delete(cb); }; }
   async compactOpen() {}
   async compactClose() {}
   async alertStatus() { return [] as string[]; }

@@ -6,7 +6,7 @@ use objc2_app_kit::NSRunningApplication;
 use parking_lot::Mutex;
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 #[derive(Clone, Default)]
 pub struct QuitState(Arc<Mutex<Quitter>>);
@@ -53,4 +53,75 @@ pub fn quit_plan(quit: State<QuitState>, pids: Vec<i32>, force: bool) -> Result<
 pub fn quit_execute(quit: State<QuitState>, token: String) -> Result<Vec<Sent>, String> {
     let (targets, force) = quit.0.lock().confirm(&token)?;
     Ok(send(targets, force))
+}
+
+/// The longest app name a request may carry.
+const MAX_NAME: usize = 200;
+
+/// An app someone asked to quit, from outside the main window. It only opens the confirmation there, one at a time.
+#[derive(Default)]
+pub struct QuitAsked(parking_lot::Mutex<Option<String>>);
+
+impl QuitAsked {
+    /// Takes the request unless one is already waiting for an answer.
+    fn ask(&self, name: &str) -> bool {
+        let name = name.trim();
+        let mut waiting = self.0.lock();
+        if waiting.is_some() || name.is_empty() || name.len() > MAX_NAME {
+            return false;
+        }
+        *waiting = Some(name.to_string());
+        true
+    }
+
+    fn waiting(&self) -> Option<String> {
+        self.0.lock().clone()
+    }
+
+    fn answered(&self) {
+        *self.0.lock() = None;
+    }
+}
+
+/// Brings the main window forward with the question whether to quit `name`. Nothing quits without the click there.
+/// `false` when another question is still open, which is brought forward instead.
+pub fn request(app: &AppHandle, name: &str) -> bool {
+    let taken = app.state::<QuitAsked>().ask(name);
+    crate::window::show_main(app);
+    if taken && let Err(e) = app.emit("quit-asked", ()) {
+        tracing::warn!("Could not ask about quitting: {e}");
+    }
+    taken
+}
+
+#[tauri::command]
+pub fn quit_ask(app: AppHandle, name: String) -> bool {
+    request(&app, &name)
+}
+
+#[tauri::command]
+pub fn quit_asked(asked: State<QuitAsked>) -> Option<String> {
+    asked.waiting()
+}
+
+#[tauri::command]
+pub fn quit_answered(asked: State<QuitAsked>) {
+    asked.answered();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_question_at_a_time() {
+        let asked = QuitAsked::default();
+        assert!(!asked.ask("  "), "no name, no question");
+        assert!(asked.ask("Docker"));
+        assert!(!asked.ask("Xcode"), "the first is still waiting");
+        assert_eq!(asked.waiting().as_deref(), Some("Docker"));
+        asked.answered();
+        assert!(asked.ask("Xcode"));
+        assert!(!QuitAsked::default().ask(&"x".repeat(MAX_NAME + 1)));
+    }
 }
