@@ -107,8 +107,21 @@ struct MenuSettings {
     charts: Vec<String>,
 }
 
-fn any_window_visible(app: &AppHandle) -> bool {
-    app.webview_windows().values().any(|w| w.is_visible().unwrap_or(false))
+/// Windows that only show a few totals. They stay on screen for hours, so they are no reason to read every process.
+pub const LIGHT_WINDOWS: [&str; 2] = ["widgets", "compact"];
+
+/// What the windows on screen need: the readings at all, and the processes with them.
+#[derive(Debug, Default, PartialEq)]
+struct Audience {
+    readings: bool,
+    processes: bool,
+}
+
+fn audience<'a>(visible: impl Iterator<Item = &'a str>) -> Audience {
+    visible.fold(Audience::default(), |seen, label| Audience {
+        readings: true,
+        processes: seen.processes || !LIGHT_WINDOWS.contains(&label),
+    })
 }
 
 pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
@@ -147,10 +160,12 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                     s.notifications,
                 )
             };
-            let visible = any_window_visible(&app);
+            let windows = app.webview_windows();
+            let seen =
+                audience(windows.iter().filter(|(_, w)| w.is_visible().unwrap_or(false)).map(|(l, _)| l.as_str()));
             // Processes cost the most to read, so they are read every other tick, and only when someone can see them.
             let mut snapshot = sampler.sample(SampleOptions {
-                processes: visible && tick.is_multiple_of(2),
+                processes: seen.processes && tick.is_multiple_of(2),
                 all_processes: shared.all_processes.load(Ordering::Relaxed),
                 ..Default::default()
             });
@@ -287,7 +302,7 @@ pub fn spawn(app: AppHandle, shared: Arc<Shared>, mut sampler: Sampler) {
                 }
             }
 
-            if visible {
+            if seen.readings {
                 let _ = app.emit("snapshot", &snapshot);
             }
             let history: Vec<LivePoint> = if menu.charts.is_empty() {
@@ -328,6 +343,15 @@ mod tests {
             memory: Some(Memory { total: 100, used: 40, ..Default::default() }),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_widget_alone_does_not_make_the_app_read_processes() {
+        let audience_of = |labels: &[&'static str]| audience(labels.iter().copied());
+        assert_eq!(audience_of(&[]), Audience::default());
+        assert_eq!(audience_of(&["widgets", "compact"]), Audience { readings: true, processes: false });
+        assert_eq!(audience_of(&["widgets", "popover"]), Audience { readings: true, processes: true });
+        assert_eq!(audience_of(&["main"]), Audience { readings: true, processes: true });
     }
 
     #[test]
