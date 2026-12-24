@@ -23,7 +23,7 @@ mod energy;
 mod error;
 mod paths;
 
-pub use apps::{APP_RETENTION_MS, AppEnergy, AppGrowth, AppPoint, AppTotal, DayBytes, SLOT_MS};
+pub use apps::{APP_RETENTION_MS, AppAt, AppEnergy, AppGrowth, AppMeasure, AppPoint, AppTotal, DayBytes, SLOT_MS};
 pub use battery::{BATTERY_RETENTION_DAYS, BatteryDay};
 pub use drives::DRIVE_RETENTION_DAYS;
 pub use energy::{DayEnergy, ENERGY_RETENTION_MS, EnergyBasis, EnergyReport, MAX_REPORT_DAYS, ReportDay};
