@@ -26,7 +26,13 @@ pub fn otlp_url(address: &str) -> Result<String> {
         return Err(bad("That is not an address."));
     }
     let host = match authority.strip_prefix('[') {
-        Some(v6) => v6.split(']').next().unwrap_or_default(),
+        Some(v6) => {
+            let (host, after) = v6.split_once(']').ok_or_else(|| bad("That is not an address."))?;
+            if !after.is_empty() && !after.strip_prefix(':').is_some_and(|p| p.parse::<u16>().is_ok()) {
+                return Err(bad("That is not an address."));
+            }
+            host
+        }
         None => authority.split(':').next().unwrap_or_default(),
     };
     if !secure && !matches!(host, "localhost" | "127.0.0.1" | "::1") {
@@ -76,6 +82,8 @@ mod tests {
             "localhost:4318",
             "https://",
             "https://a b",
+            "http://[::1]evil.example",
+            "http://[::1",
         ] {
             assert!(otlp_url(bad).is_err(), "{bad}");
         }
