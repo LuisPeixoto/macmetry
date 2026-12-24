@@ -451,7 +451,8 @@ pub fn stop_network(state: State<AppState>) {
 /// The connections one app has open. They name who it talks to, so they are only read when asked and never kept.
 #[tauri::command]
 pub async fn network_connections(state: State<'_, AppState>, name: String) -> Result<Vec<Connection>, String> {
-    let Some(monitor) = state.shared.net.lock().start() else { return Ok(Vec::new()) };
+    // Not `start`: a reading still in flight when the screen closes must not leave the watch running.
+    let Some(monitor) = state.shared.net.lock().current() else { return Ok(Vec::new()) };
     monitor.connections(&name).map_err(|e| e.to_string())
 }
 
