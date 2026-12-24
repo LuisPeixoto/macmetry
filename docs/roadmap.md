@@ -88,7 +88,7 @@ Design:
 Not in v0.5: **energy per app on Intel**, where the kernel counts none and nothing is estimated. The battery and the
 Apple silicon energy readings are tested with made-up data only, and still need a real laptop.
 
-## Phase 6: Why is my Mac slow? (v0.6)
+## ✅ Phase 6: Why is my Mac slow? (v0.6)
 
 Design:
 [Why is my Mac slow?](https://claude.ai/artifact/Dpo1Y8KjQB48WFGAXWgapM#artboard-Diagnostico) ·

@@ -65,6 +65,10 @@ The Disk screen also shows, without a history key:
 | `power.cpu`, `power.gpu`, `power.system` | Watts, where the Mac reports them |
 | `power.parts` | The processor, graphics and other parts that report their power, added together. Less than the whole Mac |
 | `thermal.pressure` | 0 nominal, 1 moderate, 2 heavy, 3 throttling, 4 cooling down |
+| `temp.above_usual` | Degrees the hottest sensor is above its usual at this hour (desktop app) |
+| `apps.unusual` | How many apps are far above their usual (desktop app) |
+| `apps.memory_growth` | The memory the fastest growing app gained over six hours (desktop app) |
+| `apps.awake_on_battery` | Apps keeping the Mac awake while on battery (desktop app) |
 
 The GPU screen also shows **Renderer** and **Tiler** use where the driver reports them (Apple silicon), use **by
 process**, and the connected displays with resolution and refresh rate. Displays' serial numbers are not read.

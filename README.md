@@ -37,7 +37,12 @@ a command line and an MCP server.
 - **A menu bar item** with live numbers and a popover for a quick look. It keeps recording when the window is closed.
 - **A history** of the last 30 days, with the lowest and highest value of each moment so a short spike is never averaged
   away, and **CSV and JSON export**.
-- **Alerts** with system notifications: a disk filling up or predicted to fail, a sensor too hot, memory pressure.
+- **Why is my Mac slow?** A diagnosis in plain words that names the app, compares with what is usual on your Mac and
+  says what you can do ([guide](docs/diagnosis.md)).
+- **A timeline** of restarts, sleep, heat, crashes, alerts and processor spikes, with two periods side by side
+  ([guide](docs/timeline.md)).
+- **Alerts** that say who is behind them: a disk filling up or predicted to fail, a sensor too hot, memory pressure.
+  They can run a Shortcut, if you choose one.
 - **A command line** (`macmetry snapshot`, `watch`, `top`, `history`, `export`...) and an **MCP server** so an AI
   assistant can answer "why is my Mac slow?" from real readings. Every MCP tool only reads.
 - **Private.** Everything stays on your Mac. No network connections, no accounts, no tracking.
@@ -67,6 +72,7 @@ The disk view (also demo data):
 |---|---|
 | ![Overview](docs/images/demo-overview.png) <br> **Overview**, with the range of each reading | ![App page](docs/images/demo-app.png) <br> **App page**, one app over time |
 | ![Energy and battery](docs/images/demo-energy.png) <br> **Energy and battery**, kWh, cost and what keeps the Mac awake | |
+| ![Why is my Mac slow?](docs/images/demo-diagnosis.png) <br> **Why is it slow?**, with the evidence | ![Timeline](docs/images/demo-timeline.png) <br> **Timeline**, and two periods side by side |
 
 ## Install
 
@@ -108,6 +114,8 @@ fixtures and need confirmation on real hardware**: reports are welcome.
 | | |
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, first run, build from source |
+| [Why is my Mac slow?](docs/diagnosis.md) | The diagnosis, what is usual, forecasts and the health report |
+| [Timeline](docs/timeline.md) | What happened, and comparing periods |
 | [Metrics](docs/metrics.md) | What every number means |
 | [Energy and battery](docs/energy.md) | kWh, cost, battery history and what keeps the Mac awake |
 | [Processes](docs/processes.md), [the app page](docs/apps.md) | Columns, grouping, quitting and one app over time |

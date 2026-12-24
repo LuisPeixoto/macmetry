@@ -30,11 +30,31 @@ Only those that protect your Mac and your data start on:
 | A drive is wearing out | above 80% of its rated life, off |
 | A drive's spare is low | below 20%, off |
 | A drive is hot | above 70 °C, for 5 minutes, off |
+| Hotter than usual | the hottest sensor 15 °C above its usual, for 5 minutes, off |
+| An app is far above its usual | for 5 minutes, off |
+| An app's memory keeps growing | by more than 2 GB over six hours, off |
+| Something keeps the Mac awake on battery | an app holds off sleep, for 10 minutes, off |
+
+The last four compare with [what is usual](diagnosis.md#what-is-usual) or with what each app used, so they need that
+history. Only the desktop app checks them.
 
 Drives are read every half hour, so these can take that long to fire. See [Drive health](drive-health.md). If you
 already had settings when these were added, they were appended to your rules once.
 
 **Alerts > Restore the suggested alerts** brings these back.
+
+## Who, and what you can do
+
+When one app stands out, the notification and the alert name it, from what each app used in the last minute. While an
+alert is on, **Alerts** offers to quit that app (you confirm first), to silence the rule for an hour, and to run its
+Shortcut. A silence lasts until the hour is up or macmetry is quit. Past alerts are listed while history is recorded.
+
+## Running a Shortcut
+
+A rule can name one of your Shortcuts, chosen under **Edit**. None does until you choose one. It then **runs by itself
+each time the alert fires**, at most once per "stay quiet afterwards" period, without asking. macmetry runs only
+`/usr/bin/shortcuts` with the name, which must be in your list, feeds it nothing, and stops it after 60 seconds. What
+the Shortcut does is up to the Shortcut. The command line and the MCP server can neither set one nor run one.
 
 ## Notifications
 

@@ -41,6 +41,8 @@ itself and checked in CI so it cannot go stale.
 | `energy_usage` | How much energy did it use, and what did it cost? |
 | `keeping_awake` | What is stopping the Mac from sleeping? |
 | `drive_health` | Are the drives healthy? (no serial numbers) |
+| `diagnose` | Why is my Mac slow? |
+| `timeline` | What happened to my Mac this week? |
 | `history_query` | What happened over the last hour or day? |
 | `list_metrics` | Which metrics exist? |
 | `watch_start`, `watch_read`, `watch_stop` | What changes while I do something? |
